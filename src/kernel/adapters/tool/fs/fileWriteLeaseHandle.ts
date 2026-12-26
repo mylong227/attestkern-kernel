@@ -11,7 +11,7 @@
  */
 import { open, readFile, type FileHandle } from 'node:fs/promises';
 import type { AsyncFileLock } from '../../../util/api/locks.ts';
-import { AtomicFileWriter } from '../../../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../../../util/api/fileAccess.ts';
 import { FileErrorCode } from '../../../../foundation/fileErrorCode.ts';
 import { TextBom } from '../../../../foundation/textBom.ts';
 import type { FileWriteLease } from "./fileWriteLeaseHandle/fileWriteLease.ts";
@@ -57,7 +57,7 @@ export class FileWriteLeaseHandle implements FileWriteLease {
   public async write(content: string): Promise<void> {
     this.guard();
     const onDisk = await this.hasBomOnDisk();
-    await AtomicFileWriter.write(this.absolutePath, onDisk ? TextBom.prepend(content) : content, {
+    await atomicFileWriter.write(this.absolutePath, onDisk ? TextBom.prepend(content) : content, {
       preserveMode: true,
       // fencing 压到 rename 前一刻：写前 guard 与真正替换之间仍可能被接管，而
       // AtomicFileWriter 的 rename 重试窗口可达 ~1.5s（盘满/AV 占用时恰好并发）。
@@ -74,7 +74,7 @@ export class FileWriteLeaseHandle implements FileWriteLease {
     if (current === undefined) return;
     this.guard();
     const onDisk = await this.hasBomOnDisk();
-    await AtomicFileWriter.write(
+    await atomicFileWriter.write(
       `${this.absolutePath}.bak`,
       onDisk ? TextBom.prepend(current) : current,
       { preserveMode: false, beforeRenameAttempt: () => this.guard() },
@@ -87,7 +87,7 @@ export class FileWriteLeaseHandle implements FileWriteLease {
    */
   public async remove(): Promise<void> {
     this.guard();
-    await AtomicFileWriter.remove(this.absolutePath);
+    await atomicFileWriter.remove(this.absolutePath);
   }
 
   /**

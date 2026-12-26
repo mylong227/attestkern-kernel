@@ -126,14 +126,14 @@ test('R4/p07-6：plugin.dir 相对基准 = workspaceRoot（不再跟随进程 cw
       ConfigPathResolver.resolve('plugin.dir', 'plugins', dir),
       join(dir, 'plugins'),
     );
-    const explicit = PluginStackAssembler.assemble(
+    const explicit = new PluginStackAssembler().assemble(
       configOf(dir, { enabled: true, dir: 'plugins' }),
       toolsStub,
       sandboxStub,
     );
     assert.equal(explicit?.pluginsDir, join(dir, 'plugins'), '显式相对值必须落在工作区内');
 
-    const fallback = PluginStackAssembler.assemble(
+    const fallback = new PluginStackAssembler().assemble(
       configOf(dir, { enabled: true }),
       toolsStub,
       sandboxStub,
@@ -158,7 +158,7 @@ test('R4/p07-6：相对路径越界在装配期 fail-closed；绝对路径是显
     );
     assert.throws(
       () =>
-        PluginStackAssembler.assemble(
+        new PluginStackAssembler().assemble(
           configOf(dir, { enabled: true, dir: '../plugins' }),
           toolsStub,
           sandboxStub,

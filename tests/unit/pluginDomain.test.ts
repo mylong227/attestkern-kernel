@@ -181,12 +181,12 @@ test('WorkerCapabilityBroker：fs.read/write 工作区围栏 + 权限断言', as
 test('PluginStackAssembler：缺省关（undefined）；开启时产出切片且权限白名单生效', async () => {
   const base = { workspaceRoot: mkdtempSync(join(tmpdir(), 'stack-')) } as unknown as AttestConfig;
   try {
-    assert.equal(PluginStackAssembler.assemble(base, new RegistryToolPort(), new PassthroughSandbox()), undefined);
+    assert.equal(new PluginStackAssembler().assemble(base, new RegistryToolPort(), new PassthroughSandbox()), undefined);
     assert.equal(
-      PluginStackAssembler.assemble({ ...base, plugin: { enabled: false } } as AttestConfig, new RegistryToolPort(), new PassthroughSandbox()),
+      new PluginStackAssembler().assemble({ ...base, plugin: { enabled: false } } as AttestConfig, new RegistryToolPort(), new PassthroughSandbox()),
       undefined,
     );
-    const stack = PluginStackAssembler.assemble(
+    const stack = new PluginStackAssembler().assemble(
       { ...base, plugin: { enabled: true, permissions: ['fs.read'] } } as unknown as AttestConfig,
       new RegistryToolPort(),
       new PassthroughSandbox(),

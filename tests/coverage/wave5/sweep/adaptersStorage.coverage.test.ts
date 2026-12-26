@@ -18,7 +18,9 @@ import {
   SessionAttachmentSpiller,
 } from '../../../../src/kernel/adapters/storage/sessionAttachmentSpiller.ts';
 import { SqliteStorage } from '../../../../src/kernel/adapters/storage/sqliteStorage.ts';
-import { SessionArchiveLayout } from '../../../../src/kernel/util/sessionArchiveLayout.ts';
+import { SessionArchiveLayout } from '../../../../src/kernel/adapters/storage/sessionArchiveLayout.ts';
+
+const sessionArchives = new SessionArchiveLayout();
 import type { FileAttachment } from '../../../../src/contracts/ports/model/fileAttachment.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
@@ -134,7 +136,7 @@ test('jsonlStorage：归档副本可 load；不可读文件抛错不是空历史
   try {
     const storage = new JsonlStorage(temp.path);
     const archived = eventsOf('cold', ['c1']);
-    const archivedFile = SessionArchiveLayout.archivedFileOf(temp.path, 'cold');
+    const archivedFile = sessionArchives.archivedFileOf(temp.path, 'cold');
     mkdirSync(SessionArchiveLayout.archiveDirOf(temp.path), { recursive: true });
     writeFileSync(archivedFile, `${JSON.stringify(archived[0])}\n`, 'utf8');
     assert.deepEqual(await storage.load('cold'), archived);

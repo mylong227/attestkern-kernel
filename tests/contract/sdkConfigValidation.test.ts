@@ -19,6 +19,22 @@ const resolveConfig = async (workspaceRoot: string, config: Partial<AttestConfig
   }
 };
 
+test('非法切片在装配回执前拒绝，宿主不触发回执初始化', async () => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'sdk-before-receipts-'));
+  let reads = 0;
+  try {
+    for (const config of [{ spillPreviewBytes: 24_001 }, { subagentConcurrency: 0 }, { memoryConsolidateMaxFacts: -1 }]) {
+      await assert.rejects(AttestKernel.create({
+        workspaceRoot, config, telemetry: false,
+        receipts: { sign: false, get issuerId() { reads += 1; return 'probe'; } },
+      }), { code: ErrorCode.CONFIG_ERROR });
+    }
+    assert.equal(reads, 0);
+  } finally {
+    rmSync(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
 test('SDK 保留布尔防护开关和显式档位，启动后宿主修改阈值不改变快照', async () => {
   const root = mkdtempSync(join(tmpdir(), 'sdk-guard-'));
   try {
@@ -77,6 +93,14 @@ test('SDK 在启动时指出不合法的防护阈值、计数和单价，拒绝�
       ['promptInjectionGuardThresholds', { memory: 1.5 }],
       ['promptInjectionGuardThresholds', { unknown: Number.MAX_SAFE_INTEGER + 1 }],
       ['goalMaxIterations', 0],
+      ['subagentConcurrency', 0],
+      ['subagentMaxDepth', -1],
+      ['subagentMaxSteps', 1.5],
+      ['turnDiff', 'false'],
+      ['spillAdapter', 'disk'],
+      ['spillMaxFiles', -1],
+      ['memoryConsolidate', 1],
+      ['memoryConsolidateMaxFacts', -1],
       ['turnTokenBudget', -1],
       ['selfVerify', { enabled: true, timeoutMs: 0.1 }],
       ['routePricing', { bad: { inputPer1M: -1, outputPer1M: 1 } }],

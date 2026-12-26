@@ -19,7 +19,7 @@
  *   两个并发读-改-写都在对方 rename 前完成 read 时，后写者覆盖前写者（样本静默丢失）。
  */
 import { readFile } from 'node:fs/promises';
-import { AtomicFileWriter } from './concurrency/atomicFileWriter.ts';
+import { atomicFileWriter } from './concurrency/atomicFileWriter.ts';
 
 export class JsonlBoundedLog<T> {
   /**
@@ -73,7 +73,7 @@ export class JsonlBoundedLog<T> {
     const body = kept.map((entry) => JSON.stringify(entry)).join('\n');
     // 2026-11-08 审计 P1：固定 `<path>.tmp` 会被并发写者互相截断；共享写入器用唯一
     // 临时名并重试 Windows EPERM。显式 mode 保持旧实现的「新文件恒 0600」口径。
-    await AtomicFileWriter.write(this.path, kept.length === 0 ? '' : `${body}\n`, {
+    await atomicFileWriter.write(this.path, kept.length === 0 ? '' : `${body}\n`, {
       mode: 0o600,
       preserveMode: false,
     });

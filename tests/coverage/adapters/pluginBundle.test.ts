@@ -228,11 +228,13 @@ test('PluginBundler：HMAC 打包 / 解包验签 / 错误密钥拒绝 / 补丁�
   assert.deepEqual(unpacked.installed, ['alpha']);
   const sentinel = join(outPlugins, 'alpha', 'previous.txt');
   writeFileSync(sentinel, 'previous');
-  const reinstall = () => PluginBundler.unpackBundle({
+  const writer = new AtomicFileWriter();
+  const installer = new PluginBundler(writer);
+  const reinstall = () => installer.unpackBundle({
     zipPath: packed.path, pluginsDir: outPlugins, workspaceDir: workspace, keyFile,
   });
-  const rename = AtomicFileWriter.renamePathSync;
-  const swap = vi.spyOn(AtomicFileWriter, 'renamePathSync')
+  const rename = writer.renamePathSync.bind(writer);
+  const swap = vi.spyOn(writer, 'renamePathSync')
     .mockImplementationOnce((from, to) => rename(from, to))
     .mockImplementationOnce(() => { throw new Error('swap failed'); });
   try {

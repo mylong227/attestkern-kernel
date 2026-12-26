@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { Routine } from '../../contracts/ports/schedule/routine.ts';
 import type { RoutineSchedule } from '../../contracts/ports/schedule/routineSchedule.ts';
-import { AtomicFileWriter } from '../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../util/api/fileAccess.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import type { RoutineStoreData } from './routineStore/routineStoreData.ts';
 
@@ -87,7 +87,7 @@ export class RoutineStore {
 
   /** 同步原子写入。 */
   public save(store: RoutineStoreData, guard: () => void): void {
-    AtomicFileWriter.writeSync(this.path, JSON.stringify(store, null, 2), {
+    atomicFileWriter.writeSync(this.path, JSON.stringify(store, null, 2), {
       durable: true,
       beforeRenameAttempt: () => guard(),
     });
@@ -95,7 +95,7 @@ export class RoutineStore {
 
   /** 异步原子写入。 */
   public async saveAsync(store: RoutineStoreData, guard: () => void): Promise<void> {
-    await AtomicFileWriter.write(this.path, JSON.stringify(store, null, 2), {
+    await atomicFileWriter.write(this.path, JSON.stringify(store, null, 2), {
       durable: true,
       beforeRenameAttempt: () => guard(),
     });

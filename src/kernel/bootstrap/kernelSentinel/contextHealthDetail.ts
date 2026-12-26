@@ -1,4 +1,3 @@
-
 /** context 分区（M61 引入，M64/M94 扩展）：语义召回诚实标记 + prompt cache 读数 + 工具结果预算读数。 */
 export interface ContextHealthDetail extends Record<string, unknown> {
   /** 语义召回：requested=配置/env 请求；active=嵌入端口实际在位。requested&&!active ⇒ SEMANTIC_RECALL_DEGRADED。 */

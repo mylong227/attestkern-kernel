@@ -7,6 +7,7 @@ export class ToolExecutionProjection {
   public static rawOf(config: AttestConfig) {
     return {
       toolCallTimeoutMs: config.toolCallTimeoutMs,
+      turnDiff: config.turnDiff,
       spillMaxInlineBytes: config.spillMaxInlineBytes,
       spillPreviewBytes: config.spillPreviewBytes,
     };

@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'vitest';
 
-import { AtomicFileWriter } from '../../src/kernel/util/concurrency/atomicFileWriter.ts';
+import { atomicFileWriter } from '../../src/kernel/util/concurrency/atomicFileWriter.ts';
 import { JsonFileKv } from '../../src/kernel/adapters/kv/jsonFileKv.ts';
 import { MemoryKv } from '../../src/kernel/adapters/kv/memoryKv.ts';
 import { SqliteKv } from '../../src/kernel/adapters/kv/sqliteKv.ts';
@@ -52,7 +52,7 @@ describe('AtomicFileWriter（2026-11-08 审计 P1/P2）', () => {
     try {
       const target = join(dir, 'state.json');
       let attempts = 0;
-      await AtomicFileWriter.write(target, '完整内容', {
+      await atomicFileWriter.write(target, '完整内容', {
         beforeRenameAttempt: (attempt) => {
           attempts += 1;
           if (attempt === 0) throw permissionError();
@@ -75,7 +75,7 @@ describe('AtomicFileWriter（2026-11-08 审计 P1/P2）', () => {
     try {
       const target = join(dir, 'features.json');
       let attempts = 0;
-      AtomicFileWriter.writeSync(target, '{"ok":true}\n', {
+      atomicFileWriter.writeSync(target, '{"ok":true}\n', {
         beforeRenameAttempt: (attempt) => {
           attempts += 1;
           if (attempt === 0) throw permissionError();
@@ -97,7 +97,7 @@ describe('AtomicFileWriter（2026-11-08 审计 P1/P2）', () => {
     try {
       const target = join(dir, 'same.txt');
       const payloads = ['A'.repeat(200_000), 'B'.repeat(200_000), 'C'.repeat(200_000)];
-      await Promise.all(payloads.map((payload) => AtomicFileWriter.write(target, payload)));
+      await Promise.all(payloads.map((payload) => atomicFileWriter.write(target, payload)));
       const final = readFileSync(target, 'utf8');
       assert.ok(payloads.includes(final), '最终内容必须是完整的一份写入');
     } finally {

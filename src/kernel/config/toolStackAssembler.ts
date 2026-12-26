@@ -18,7 +18,10 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 组合宿主端口或内置工具包，并将插件及只读缓存接到对应的入口。 */
 export class ToolStackAssembler {
-  public constructor(private readonly builtins = new BuiltinTools()) {}
+  public constructor(
+    private readonly builtins = new BuiltinTools(),
+    private readonly plugins = new PluginStackAssembler(),
+  ) {}
 
   public assemble(
     partial: AttestConfig,
@@ -92,7 +95,7 @@ export class ToolStackAssembler {
       },
     });
     // 插件注册和回收始终落在未装饰的原表上。
-    const pluginStack = PluginStackAssembler.assemble(partial, wired.registry, ports.sandbox);
+    const pluginStack = this.plugins.assemble(partial, wired.registry, ports.sandbox);
     // M56 确定性读缓存：toolCache.enabled 才包装饰器（失效锚点 = 协调器写代次；
     // 白名单默认读族，审批语义不变——缓存层在审批门之后的注册表出口）。
     // 2026-12-11：锚点必须与**写侧**同源——fs 写工具经 `withWrite`/`withWriteMany` 推进代次，

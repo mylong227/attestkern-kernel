@@ -8,7 +8,8 @@
  * 与 `tests/helpers/childProcess.ts` 保持同一套返回值约定，便于测试与源码对齐。
  */
 
-import { spawn } from 'node:child_process';
+import { spawn, type SpawnOptions } from 'node:child_process';
+import type { LaunchProcess } from './asyncChildProcess/launchProcess.ts';
 import type { RunProcessOptions } from "./asyncChildProcess/runProcessOptions.ts";
 import type { SpawnSyncLikeResult } from "./asyncChildProcess/spawnSyncLikeResult.ts";
 export type { RunProcessOptions } from "./asyncChildProcess/runProcessOptions.ts";
@@ -25,6 +26,13 @@ import type { SpawnSyncLikeUtf8Result } from "./asyncChildProcess/spawnSyncLikeU
  * 不随退出码非 0 抛错（与 `spawnSync` 一致），由调用方读 `status` 判断。
  */
 export class AsyncChildProcess {
+  public constructor(private readonly launch: LaunchProcess = spawn) {}
+
+  /** 保留流式输出，由调用方决定等待和终止策略。 */
+  public start(file: string, args: readonly string[], options: SpawnOptions): ReturnType<LaunchProcess> {
+    return this.launch(file, args, { ...options, windowsHide: true });
+  }
+
   /**
    * 异步等价 `spawnSync`（UTF-8 形态）：stdout/stderr 为字符串。
    * @param file 可执行文件（或命令）。
@@ -32,7 +40,7 @@ export class AsyncChildProcess {
    * @param options 透传给 `spawn` 的 `SpawnOptions`（已强制 `windowsHide:true`）。
    * @returns 进程结果，结构对齐 `spawnSync` 返回值。
    */
-  public static spawnSyncAsync(
+  public spawnSyncAsync(
     file: string,
     args: ReadonlyArray<string>,
     options: RunProcessOptions & { readonly encoding: 'utf8' },
@@ -44,7 +52,7 @@ export class AsyncChildProcess {
    * @param options 透传给 `spawn` 的 `SpawnOptions`。
    * @returns 进程结果，结构对齐 `spawnSync` 返回值。
    */
-  public static spawnSyncAsync(
+  public spawnSyncAsync(
     file: string,
     args?: ReadonlyArray<string>,
     options?: RunProcessOptions,
@@ -56,7 +64,7 @@ export class AsyncChildProcess {
    * @param options 透传给 `spawn` 的 `SpawnOptions`（已强制 `windowsHide:true`）。
    * @returns 进程结果，结构对齐 `spawnSync` 返回值（UTF-8 形态为字符串，否则为 Buffer）。
    */
-  public static spawnSyncAsync(
+  public spawnSyncAsync(
     file: string,
     args: ReadonlyArray<string> = [],
     options: RunProcessOptions = {},
@@ -64,7 +72,7 @@ export class AsyncChildProcess {
     return new Promise<SpawnSyncLikeResult>((resolve) => {
       const useUtf8 = options.encoding === 'utf8';
       const maxBufferBytes = options.maxBufferBytes ?? DEFAULT_MAX_BUFFER_BYTES;
-      const proc = spawn(file, [...args], { ...options, windowsHide: true });
+      const proc = this.start(file, args, options);
       const out: Array<Buffer | string> = [];
       const err: Array<Buffer | string> = [];
       let outBytes = 0;
@@ -138,13 +146,13 @@ export class AsyncChildProcess {
    * @param options 透传给 `spawn` 的 `SpawnOptions`。
    * @returns 标准输出（字符串）。
    */
-  public static async execFileAsync(
+  public async execFileAsync(
     file: string,
     args: ReadonlyArray<string> = [],
     options: RunProcessOptions = {},
   ): Promise<string> {
     const merged: RunProcessOptions = { ...options, encoding: options.encoding ?? 'utf8' };
-    const result = await AsyncChildProcess.spawnSyncAsync(file, args, merged);
+    const result = await this.spawnSyncAsync(file, args, merged);
     if (result.error !== undefined || result.signal !== null || result.status !== 0) {
       const thrown =
         result.error ??

@@ -11,10 +11,10 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, test } from 'vitest';
+import { afterEach, test, vi } from 'vitest';
 
 import { AttestError, ErrorCode } from '../../../../src/contracts/errors/attestError.ts';
-import { AtomicFileWriter } from '../../../../src/kernel/util/concurrency/atomicFileWriter.ts';
+import { AtomicFileWriter, atomicFileWriter, atomicFileSystem } from '../../../../src/kernel/util/concurrency/atomicFileWriter.ts';
 
 const roots: string[] = [];
 
@@ -29,16 +29,18 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-test('目标为目录即失败；非对象错误码读取返回 undefined', () => {
+test('目标为目录即失败，非对象错误保持原样且不重试', async () => {
   const root = rootOf();
   const directory = join(root, 'target');
   mkdirSync(directory);
   assert.throws(
-    () => AtomicFileWriter.writeSync(directory, 'x'),
+    () => atomicFileWriter.writeSync(directory, 'x'),
     (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INTERNAL_ERROR,
   );
-  const internal = AtomicFileWriter as unknown as { codeOf: (error: unknown) => string | undefined };
-  assert.equal(internal.codeOf('primitive-error'), undefined);
+  const rename = vi.fn<typeof atomicFileSystem.rename>().mockRejectedValue('primitive-error');
+  const writer = new AtomicFileWriter({ ...atomicFileSystem, rename });
+  await assert.rejects(writer.write(join(root, 'error.txt'), 'data'), (reason) => reason === 'primitive-error');
+  assert.equal(rename.mock.calls.length, 1);
 });
 
 test('POSIX 模式读取目录与目录 fsync 的可选分支', async () => {
@@ -47,24 +49,29 @@ test('POSIX 模式读取目录与目录 fsync 的可选分支', async () => {
   mkdirSync(directory);
   const file = join(root, 'file.txt');
   writeFileSync(file, 'x');
-  const original = process.platform;
-  Object.defineProperty(process, 'platform', { value: 'linux', configurable: true });
-  const internal = AtomicFileWriter as unknown as {
-    modeOf: (target: string) => Promise<number | undefined>;
-    modeOfSync: (target: string) => number | undefined;
-    syncDirectory: (target: string) => Promise<void>;
-    assertReplaceableTarget: (target: string) => void;
-  };
-  try {
-    assert.equal(await internal.modeOf(directory), undefined);
-    assert.equal(internal.modeOfSync(directory), undefined);
-    assert.equal(typeof await internal.modeOf(file), 'number');
-    assert.equal(typeof internal.modeOfSync(file), 'number');
-    await internal.syncDirectory(file);
-    assert.throws(() => internal.assertReplaceableTarget(`${root}\u0000bad`));
-  } finally {
-    Object.defineProperty(process, 'platform', { value: original, configurable: true });
-  }
+  let directorySyncs = 0;
+  const writer = new AtomicFileWriter({
+    ...atomicFileSystem,
+    open: async (path, flags, mode) => {
+      if (path === root && flags === 'r') {
+        directorySyncs += 1;
+        throw new Error('文件系统不支持目录 fsync');
+      }
+      return atomicFileSystem.open(path, flags, mode);
+    },
+  }, { platform: 'linux', pid: process.pid });
+  await assert.rejects(writer.write(directory, 'x'), { code: ErrorCode.INTERNAL_ERROR });
+  assert.throws(() => writer.writeSync(directory, 'x'), { code: ErrorCode.INTERNAL_ERROR });
+  await writer.write(file, 'new', { durable: true });
+  assert.equal(directorySyncs, 1);
+  assert.equal(readFileSync(file, 'utf8'), 'new');
+  writer.writeSync(file, 'sync');
+  assert.equal(readFileSync(file, 'utf8'), 'sync');
+  const denied = new AtomicFileWriter({
+    ...atomicFileSystem, statSync: () => { throw new Error('stat denied'); },
+  }, { platform: 'win32', pid: process.pid });
+  assert.throws(() => denied.writeSync(file, 'bad'), /stat denied/);
+  assert.equal(readFileSync(file, 'utf8'), 'sync');
 });
 
 /** 造一个带指定 code 的错误（模拟 Windows 占用）。 */
@@ -73,33 +80,33 @@ const errorWithCode = (code: string): Error & { readonly code: string } =>
 
 test('write：自动创建父目录并落盘（文本）', async () => {
   const target = join(rootOf(), 'deep', 'nest', 'file.txt');
-  await AtomicFileWriter.write(target, 'hello 世界');
+  await atomicFileWriter.write(target, 'hello 世界');
   assert.equal(readFileSync(target, 'utf8'), 'hello 世界');
 });
 
 test('writeBytes：二进制原样落盘（可覆盖同名内容寻址文件）', async () => {
   const target = join(rootOf(), 'blob.bin');
   const first = Uint8Array.from([0, 1, 2, 255]);
-  await AtomicFileWriter.writeBytes(target, first);
+  await atomicFileWriter.writeBytes(target, first);
   assert.deepEqual([...readFileSync(target)], [...first]);
   const second = Uint8Array.from([9, 9]);
-  await AtomicFileWriter.writeBytes(target, second);
+  await atomicFileWriter.writeBytes(target, second);
   assert.deepEqual([...readFileSync(target)], [...second]);
 });
 
 test('writeSync：同步入口语义一致', () => {
   const target = join(rootOf(), 'sync', 'file.txt');
-  AtomicFileWriter.writeSync(target, 'sync-content');
+  atomicFileWriter.writeSync(target, 'sync-content');
   assert.equal(readFileSync(target, 'utf8'), 'sync-content');
 });
 
 test('durable：异步与同步都走 fsync 分支且内容正确', async () => {
   const root = rootOf();
   const asyncTarget = join(root, 'durable-async.txt');
-  await AtomicFileWriter.write(asyncTarget, 'durable-async', { durable: true });
+  await atomicFileWriter.write(asyncTarget, 'durable-async', { durable: true });
   assert.equal(readFileSync(asyncTarget, 'utf8'), 'durable-async');
   const syncTarget = join(root, 'durable-sync.txt');
-  AtomicFileWriter.writeSync(syncTarget, 'durable-sync', { durable: true });
+  atomicFileWriter.writeSync(syncTarget, 'durable-sync', { durable: true });
   assert.equal(readFileSync(syncTarget, 'utf8'), 'durable-sync');
 });
 
@@ -107,7 +114,7 @@ test('rename 可重试：前两次 EPERM 后第三次成功（临时文件不残
   const root = rootOf();
   const target = join(root, 'retry.txt');
   const attempts: number[] = [];
-  await AtomicFileWriter.write(target, 'retried', {
+  await atomicFileWriter.write(target, 'retried', {
     beforeRenameAttempt: (attempt) => {
       attempts.push(attempt);
       if (attempt < 2) throw errorWithCode('EPERM');
@@ -122,7 +129,7 @@ test('rename 可重试（同步版）：EBUSY 重试后成功', () => {
   const root = rootOf();
   const target = join(root, 'retry-sync.txt');
   const attempts: number[] = [];
-  AtomicFileWriter.writeSync(target, 'retried-sync', {
+  atomicFileWriter.writeSync(target, 'retried-sync', {
     beforeRenameAttempt: (attempt) => {
       attempts.push(attempt);
       if (attempt === 0) throw errorWithCode('EBUSY');
@@ -138,7 +145,7 @@ test('rename 不可重试：错误原样上抛且临时文件被清理（异步�
   const target = join(root, 'fatal.txt');
   const fatal = errorWithCode('EXDEV');
   await assert.rejects(
-    AtomicFileWriter.write(target, 'x', {
+    atomicFileWriter.write(target, 'x', {
       beforeRenameAttempt: () => {
         throw fatal;
       },
@@ -154,7 +161,7 @@ test('rename 不可重试（同步）：临时文件清理后重抛', () => {
   const fatal = errorWithCode('EINVAL');
   assert.throws(
     () =>
-      AtomicFileWriter.writeSync(target, 'x', {
+      atomicFileWriter.writeSync(target, 'x', {
         beforeRenameAttempt: () => {
           throw fatal;
         },
@@ -168,7 +175,7 @@ test('rename 抛出非对象值（字符串）：错误码视为不可重试，�
   const target = join(rootOf(), 'string-throw.txt');
   assert.throws(
     () =>
-      AtomicFileWriter.writeSync(target, 'x', {
+      atomicFileWriter.writeSync(target, 'x', {
         beforeRenameAttempt: () => {
           throw 'plain-string';
         },
@@ -181,7 +188,7 @@ test('durable + 失败：临时文件清理仍执行（finally 覆盖）', async
   const root = rootOf();
   const target = join(root, 'durable-fail.txt');
   await assert.rejects(
-    AtomicFileWriter.write(target, 'x', {
+    atomicFileWriter.write(target, 'x', {
       durable: true,
       beforeRenameAttempt: () => {
         throw errorWithCode('EACCES');
@@ -197,7 +204,7 @@ test('writeSync durable + 失败：临时文件清理仍执行', () => {
   const target = join(root, 'durable-fail-sync.txt');
   assert.throws(
     () =>
-      AtomicFileWriter.writeSync(target, 'x', {
+      atomicFileWriter.writeSync(target, 'x', {
         durable: true,
         beforeRenameAttempt: () => {
           throw errorWithCode('EEXIST');
@@ -211,13 +218,13 @@ test('mode 选项与 preserveMode：显式模式优先，preserveMode=false 时�
   const root = rootOf();
   const target = join(root, 'perm.txt');
   writeFileSync(target, 'old', 'utf8');
-  await AtomicFileWriter.write(target, 'new', { mode: 0o600 });
+  await atomicFileWriter.write(target, 'new', { mode: 0o600 });
   assert.equal(readFileSync(target, 'utf8'), 'new');
-  await AtomicFileWriter.write(target, 'newer', { preserveMode: false });
+  await atomicFileWriter.write(target, 'newer', { preserveMode: false });
   assert.equal(readFileSync(target, 'utf8'), 'newer');
-  AtomicFileWriter.writeSync(target, 'sync-new', { mode: 0o644 });
+  atomicFileWriter.writeSync(target, 'sync-new', { mode: 0o644 });
   assert.equal(readFileSync(target, 'utf8'), 'sync-new');
-  AtomicFileWriter.writeSync(target, 'sync-newer', { preserveMode: false });
+  atomicFileWriter.writeSync(target, 'sync-newer', { preserveMode: false });
   assert.equal(readFileSync(target, 'utf8'), 'sync-newer');
 });
 
@@ -228,7 +235,7 @@ test('renamePathSync：目录换入在 Windows 占用错误后重试成功', () 
   mkdirSync(from);
   writeFileSync(join(from, 'index.js'), 'export default {};');
   const attempts: number[] = [];
-  AtomicFileWriter.renamePathSync(from, to, (attempt) => {
+  atomicFileWriter.renamePathSync(from, to, (attempt) => {
     attempts.push(attempt);
     if (attempt === 0) throw errorWithCode('EPERM');
   });
@@ -239,8 +246,8 @@ test('renamePathSync：目录换入在 Windows 占用错误后重试成功', () 
 
 test('remove：不存在的文件视为成功；删除目录等非 ENOENT 错误原样抛', async () => {
   const root = rootOf();
-  await AtomicFileWriter.remove(join(root, 'missing.txt'));
+  await atomicFileWriter.remove(join(root, 'missing.txt'));
   const directory = join(root, 'dir');
   mkdirSync(directory);
-  await assert.rejects(AtomicFileWriter.remove(directory));
+  await assert.rejects(atomicFileWriter.remove(directory));
 });

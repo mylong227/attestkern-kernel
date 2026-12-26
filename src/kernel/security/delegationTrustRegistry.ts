@@ -4,7 +4,7 @@ import type {
   DelegationRevocationPort, DelegationTrustStore, DelegationVerifierPort,
 } from '../../contracts/ports/runtime/delegation/delegation.ts';
 import type { DelegationTrustSnapshot } from '../../contracts/ports/runtime/delegation/delegationTrustSnapshot.ts';
-import { AtomicFileWriter } from '../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../util/api/fileAccess.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import { PublicKeyDelegationVerifier } from './publicKeyDelegationVerifier.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
@@ -118,7 +118,7 @@ export class DelegationTrustRegistry implements DelegationTrustStore, Delegation
    */
   public save(path: string): void {
     mkdirSync(dirname(path), { recursive: true });
-    AtomicFileWriter.writeSync(path, JSON.stringify(this.toJSON()));
+    atomicFileWriter.writeSync(path, JSON.stringify(this.toJSON()));
   }
 
   /**

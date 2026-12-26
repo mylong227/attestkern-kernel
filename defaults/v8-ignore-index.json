@@ -110,6 +110,16 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
+    "file": "src/foundation/headTailTrimmer.ts",
+    "line": 7,
+    "directive": "/* v8 ignore next 1 */",
+    "target": "private constructor() {}",
+    "owner": "src/foundation",
+    "category": "private-constructor",
+    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
+    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
+  },
+  {
     "file": "src/foundation/ipAddress.ts",
     "line": 96,
     "directive": "/* v8 ignore next */",
@@ -621,7 +631,7 @@
   },
   {
     "file": "src/kernel/adapters/memory/memoryExtractor.ts",
-    "line": 299,
+    "line": 300,
     "directive": "/* v8 ignore next 3 */",
     "target": "if (!Array.isArray(arr)) {\n        return [];\n      }",
     "owner": "src/kernel/adapters/memory",
@@ -837,16 +847,6 @@
     "owner": "src/kernel/adapters/storage",
     "category": "defensive-unreachable",
     "evidence": "结构不可达：循环条件保证队列非空，shift 必有值。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/adapters/storage/jsonlStorage.ts",
-    "line": 368,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "const line = lines[i] ?? '';",
-    "owner": "src/kernel/adapters/storage",
-    "category": "defensive-unreachable",
-    "evidence": "i < lines.length，下标必命中；`?? ''` 只为类型收口。",
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
@@ -1580,16 +1580,6 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
-    "file": "src/kernel/config/pluginStackAssembler.ts",
-    "line": 26,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/config",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
     "file": "src/kernel/config/rbacConfigValidator.ts",
     "line": 24,
     "directive": "/* v8 ignore next */",
@@ -2098,16 +2088,6 @@
     "category": "private-constructor",
     "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/maintenance/maintenanceRunner.ts",
-    "line": 294,
-    "directive": "/* v8 ignore next 2 */",
-    "target": "(maintenance.sessions?.deletedGroups.length ?? 0) +\n      (maintenance.sessions?.deletedAttachments.length ?? 0);",
-    "owner": "src/kernel/maintenance",
-    "category": "io-boundary",
-    "evidence": "结构不可达：`enabled=true` 时 run 必给 sessions（`SessionGc.run` 的异常路径由上面的 catch 兜住并让 sessions 保持 null——那是不可达的防御分支，故此处只有类型收窄）。",
-    "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
   },
   {
     "file": "src/kernel/maintenance/serveInstance.ts",
@@ -2798,16 +2778,6 @@
     "category": "defensive-unreachable",
     "evidence": "循环条件保证 cache.size > 1 ⇒ 迭代器必有值，`done` 的假分支不可达（类型收口）。",
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/foundation/headTailTrimmer.ts",
-    "line": 7,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "private constructor() {}",
-    "owner": "src/foundation",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
     "file": "src/kernel/util/pathBoundary.ts",

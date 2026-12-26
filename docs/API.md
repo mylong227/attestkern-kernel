@@ -456,10 +456,14 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 
 **合计 131 个字段（110 个用户可写 + 21 个仅解析后存在）。**
 
-**已迁移配置切片（32 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
+**已迁移配置切片（41 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
 
 | 切片 | owner | 字段 | 基类型 | 约束 | 默认值 | 文件键 |
 | --- | --- | --- | --- | --- | --- | --- |
+| `agentLimits` | `extensions-autonomy` | `goalMaxIterations` | `number` | `int positive` | `DEFAULT_GOAL_MAX_ITERATIONS` | `` |
+| `agentLimits` | `extensions-autonomy` | `subagentConcurrency` | `number` | `int positive` | `DEFAULT_MAX_CONCURRENCY` | `` |
+| `agentLimits` | `extensions-autonomy` | `subagentMaxDepth` | `number` | `int nonnegative` | `DEFAULT_MAX_DEPTH` | `` |
+| `agentLimits` | `extensions-autonomy` | `subagentMaxSteps` | `number` | `int nonnegative` | `DEFAULT_SUBAGENT_MAX_STEPS` | `` |
 | `costBudget` | `model-access` | `costBudgetOnExceed` | `costBudgetOnExceedSchema` | `` | `'fail'` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
 | `costBudget` | `model-access` | `costBudgetSoftRatio` | `number` | `gt=0 max=1` | `DEFAULT_SOFT_RATIO` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
 | `costBudget` | `model-access` | `costBudgetUsd` | `number` | `positive` | `` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
@@ -471,6 +475,8 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `limits` | `tools` | `media` | `section('media', entries)` | `prefault` | `` | `limits` |
 | `limits` | `tools` | `preview` | `section('preview', entries)` | `prefault` | `` | `limits` |
 | `limits` | `tools` | `tools` | `section('tools', entries)` | `prefault` | `` | `limits` |
+| `memoryConsolidation` | `context-memory` | `memoryConsolidate` | `boolean` | `` | `false` | `` |
+| `memoryConsolidation` | `context-memory` | `memoryConsolidateMaxFacts` | `number` | `int nonnegative` | `MemoryExtractor.DEFAULT_MAX_FACTS_PER_TURN` | `` |
 | `modelAccess` | `model-access` | `baseDelayMs` | `number` | `int min=0` | `DEFAULT_RETRY_POLICY.baseDelayMs` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
 | `modelAccess` | `model-access` | `circuitEnabled` | `boolean` | `` | `true` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
 | `modelAccess` | `model-access` | `failureThreshold` | `number` | `int min=1` | `DEFAULT_FAILURE_THRESHOLD` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
@@ -489,9 +495,12 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `runtimePolicy` | `runtime-core` | `skillBudgetChars` | `count` | `` | `DEFAULT_RUNTIME_POLICY.skillBudgetChars` | `` |
 | `runtimePolicy` | `runtime-core` | `softTokenBudget` | `count` | `` | `` | `` |
 | `runtimePolicy` | `runtime-core` | `turnTokenBudget` | `count` | `` | `DEFAULT_RUNTIME_POLICY.turnTokenBudget` | `` |
+| `spillStorage` | `persistence` | `spillAdapter` | `enum` | `` | `'file'` | `` |
+| `spillStorage` | `persistence` | `spillMaxFiles` | `number` | `int nonnegative` | `DEFAULT_SPILL_MAX_FILES` | `` |
 | `toolExecution` | `tools` | `spillMaxInlineBytes` | `number` | `int nonnegative` | `16 * 1024` | `` |
 | `toolExecution` | `tools` | `spillPreviewBytes` | `number` | `int min=0 max` | `2 * 1024` | `` |
 | `toolExecution` | `tools` | `toolCallTimeoutMs` | `number` | `int min=0 max=2147483647` | `ConfigPolicyDefaults.toolCallTimeoutMs` | `` |
+| `toolExecution` | `tools` | `turnDiff` | `boolean` | `` | `true` | `` |
 <!-- config-table:end -->
 
 `ATTESTKERN_REPO_MAP_TTL_MS` 仅从环境读取，主运行实例和子代理各自在启动时确定语料索引的复核间隔。未设置、负数或非有限数值回退到 30 秒。沿用原有数值转换，支持非负小数，空串和纯空白按 0 处理。0 表示每次查询都安排后台复核，前台仍可立即返回旧索引。多个实例共用引擎时，同一工作区待执行的复核合并为一次，采用最短间隔。直接构造 `CorpusIndexCache` 时，显式传入的有限非负 `ttlMs` 向下取整并优先使用。

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { AtomicFileWriter } from '../../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../../util/api/fileAccess.ts';
 import type { SessionSummary } from './sessionSummaryBuilder.ts';
 import type { SummaryPayload } from './sessionSummarySidecar/summaryPayload.ts';
 import type { StoredSessionSummary } from './sessionSummarySidecar/storedSessionSummary.ts';
@@ -13,7 +13,7 @@ const SUMMARY_VERSION = 1;
 export class SessionSummarySidecar {
   public constructor(
     private readonly read: (path: string, encoding: 'utf8') => Promise<string> = readFile,
-    private readonly write: (path: string, content: string) => Promise<void> = AtomicFileWriter.write,
+    private readonly write: (path: string, content: string) => Promise<void> = (path, content) => atomicFileWriter.write(path, content),
   ) {}
 
   public static sessionSummaryPath(jsonlFile: string): string {

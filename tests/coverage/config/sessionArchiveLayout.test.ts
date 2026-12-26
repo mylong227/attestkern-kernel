@@ -1,5 +1,5 @@
 /**
- * 域 B 覆盖补测：`SessionArchiveLayout`（`util/sessionArchiveLayout.ts`）。
+ * 域 B 覆盖补测：`SessionArchiveLayout`（`adapters/storage/sessionArchiveLayout.ts`）。
  *
  * 归档是「把文件真挪走」的冷存储：本判据钉住四条不变量——
  * ① 任意时刻文件只在主目录或 `archive/` 之一（挪动是 rename）；
@@ -25,7 +25,9 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, test } from 'vitest';
 
-import { SessionArchiveLayout } from '../../../src/kernel/util/sessionArchiveLayout.ts';
+import { SessionArchiveLayout } from '../../../src/kernel/adapters/storage/sessionArchiveLayout.ts';
+
+const sessionArchives = new SessionArchiveLayout();
 
 /** 每个用例独立的临时根（`attestkern-cov-b-` 前缀）。 */
 let root: string;
@@ -52,76 +54,76 @@ test('路径规则：archive 子目录 + 主/归档文件路径同源（含 Wind
   const dir = dirOf();
   assert.equal(SessionArchiveLayout.archiveDirOf(dir), join(dir, 'archive'));
   assert.equal(
-    SessionArchiveLayout.mainFileOf(dir, 'sess_1'),
+    sessionArchives.mainFileOf(dir, 'sess_1'),
     join(dir, 'sess_1.jsonl'),
   );
   assert.equal(
-    SessionArchiveLayout.archivedFileOf(dir, 'sess_1'),
+    sessionArchives.archivedFileOf(dir, 'sess_1'),
     join(dir, 'archive', 'sess_1.jsonl'),
   );
-  const odd = SessionArchiveLayout.mainFileOf(dir, 'checkpoint:s1:label');
+  const odd = sessionArchives.mainFileOf(dir, 'checkpoint:s1:label');
   assert.equal(basename(odd).includes(':'), false, '含冒号的合成 id 必须编码成可落盘文件名');
 });
 
 test('find / isArchived：主目录优先，其次归档目录；两处都没有返回 undefined', () => {
   const dir = dirOf();
-  assert.equal(SessionArchiveLayout.find(dir, 's1'), undefined);
-  assert.equal(SessionArchiveLayout.isArchived(dir, 's1'), false);
+  assert.equal(sessionArchives.find(dir, 's1'), undefined);
+  assert.equal(sessionArchives.isArchived(dir, 's1'), false);
 
-  const archived = writeAt(SessionArchiveLayout.archivedFileOf(dir, 's1'), 'archived');
-  assert.equal(SessionArchiveLayout.find(dir, 's1'), archived);
-  assert.equal(SessionArchiveLayout.isArchived(dir, 's1'), true);
+  const archived = writeAt(sessionArchives.archivedFileOf(dir, 's1'), 'archived');
+  assert.equal(sessionArchives.find(dir, 's1'), archived);
+  assert.equal(sessionArchives.isArchived(dir, 's1'), true);
 
-  const main = writeAt(SessionArchiveLayout.mainFileOf(dir, 's1'), 'main');
-  assert.equal(SessionArchiveLayout.find(dir, 's1'), main, '主目录优先（即使归档里也有一份）');
+  const main = writeAt(sessionArchives.mainFileOf(dir, 's1'), 'main');
+  assert.equal(sessionArchives.find(dir, 's1'), main, '主目录优先（即使归档里也有一份）');
 });
 
 test('archive：缺失 → missing；有文件 → moved（真挪走）；再归档 → noop', () => {
   const dir = dirOf();
-  assert.equal(SessionArchiveLayout.archive(dir, 'missing'), 'missing');
+  assert.equal(sessionArchives.archive(dir, 'missing'), 'missing');
 
-  const main = writeAt(SessionArchiveLayout.mainFileOf(dir, 's1'), 'hello');
-  assert.equal(SessionArchiveLayout.archive(dir, 's1'), 'moved');
+  const main = writeAt(sessionArchives.mainFileOf(dir, 's1'), 'hello');
+  assert.equal(sessionArchives.archive(dir, 's1'), 'moved');
   assert.equal(existsSync(main), false, '归档后主目录必须没有该文件（否则归档不是一件真事）');
   assert.equal(
-    readFileSync(SessionArchiveLayout.archivedFileOf(dir, 's1'), 'utf8'),
+    readFileSync(sessionArchives.archivedFileOf(dir, 's1'), 'utf8'),
     'hello',
   );
 
-  assert.equal(SessionArchiveLayout.archive(dir, 's1'), 'noop');
+  assert.equal(sessionArchives.archive(dir, 's1'), 'noop');
 });
 
 test('restore：缺失 → missing；归档中 → moved（挪回）；本就在主目录 → noop', () => {
   const dir = dirOf();
-  assert.equal(SessionArchiveLayout.restore(dir, 'missing'), 'missing');
+  assert.equal(sessionArchives.restore(dir, 'missing'), 'missing');
 
-  writeAt(SessionArchiveLayout.mainFileOf(dir, 's1'), 'hello');
-  assert.equal(SessionArchiveLayout.restore(dir, 's1'), 'noop', '本就在主目录');
+  writeAt(sessionArchives.mainFileOf(dir, 's1'), 'hello');
+  assert.equal(sessionArchives.restore(dir, 's1'), 'noop', '本就在主目录');
 
-  SessionArchiveLayout.archive(dir, 's1');
-  assert.equal(SessionArchiveLayout.restore(dir, 's1'), 'moved');
-  assert.equal(readFileSync(SessionArchiveLayout.mainFileOf(dir, 's1'), 'utf8'), 'hello');
+  sessionArchives.archive(dir, 's1');
+  assert.equal(sessionArchives.restore(dir, 's1'), 'moved');
+  assert.equal(readFileSync(sessionArchives.mainFileOf(dir, 's1'), 'utf8'), 'hello');
 
-  writeAt(SessionArchiveLayout.archivedFileOf(dir, 's2'), 'x');
-  assert.equal(SessionArchiveLayout.restore(dir, 's2'), 'moved');
+  writeAt(sessionArchives.archivedFileOf(dir, 's2'), 'x');
+  assert.equal(sessionArchives.restore(dir, 's2'), 'moved');
 });
 
 test('archive：上一次搬运被打断（两边都有且大小相同）⇒ 清掉主目录那份并保持 noop', () => {
   const dir = dirOf();
-  writeAt(SessionArchiveLayout.mainFileOf(dir, 's1'), 'same');
-  writeAt(SessionArchiveLayout.archivedFileOf(dir, 's1'), 'same');
-  assert.equal(SessionArchiveLayout.archive(dir, 's1'), 'noop');
-  assert.equal(existsSync(SessionArchiveLayout.mainFileOf(dir, 's1')), false);
-  assert.equal(existsSync(SessionArchiveLayout.archivedFileOf(dir, 's1')), true);
+  writeAt(sessionArchives.mainFileOf(dir, 's1'), 'same');
+  writeAt(sessionArchives.archivedFileOf(dir, 's1'), 'same');
+  assert.equal(sessionArchives.archive(dir, 's1'), 'noop');
+  assert.equal(existsSync(sessionArchives.mainFileOf(dir, 's1')), false);
+  assert.equal(existsSync(sessionArchives.archivedFileOf(dir, 's1')), true);
 });
 
 test('archive：两边都有但大小不同 ⇒ 半截的目标侧被删，源侧完整挪过去', () => {
   const dir = dirOf();
-  writeAt(SessionArchiveLayout.mainFileOf(dir, 's1'), 'complete-content');
-  writeAt(SessionArchiveLayout.archivedFileOf(dir, 's1'), 'trunc');
-  assert.equal(SessionArchiveLayout.archive(dir, 's1'), 'moved');
+  writeAt(sessionArchives.mainFileOf(dir, 's1'), 'complete-content');
+  writeAt(sessionArchives.archivedFileOf(dir, 's1'), 'trunc');
+  assert.equal(sessionArchives.archive(dir, 's1'), 'moved');
   assert.equal(
-    readFileSync(SessionArchiveLayout.archivedFileOf(dir, 's1'), 'utf8'),
+    readFileSync(sessionArchives.archivedFileOf(dir, 's1'), 'utf8'),
     'complete-content',
     '目标侧的半截副本不得留下（否则归档内容被静默截断）',
   );
@@ -129,10 +131,10 @@ test('archive：两边都有但大小不同 ⇒ 半截的目标侧被删，源�
 
 test('moveFile：源不存在 → missing；非 EXDEV 的 rename 失败原样上抛', () => {
   const dir = dirOf();
-  assert.equal(SessionArchiveLayout.moveFile(join(dir, 'absent'), join(dir, 'x')), 'missing');
+  assert.equal(sessionArchives.moveFile(join(dir, 'absent'), join(dir, 'x')), 'missing');
   const src = writeAt(join(dir, 'src.txt'), 'a');
   assert.throws(() =>
-    SessionArchiveLayout.moveFile(src, join(dir, 'out', 'dst.txt'), () => {
+    sessionArchives.moveFile(src, join(dir, 'out', 'dst.txt'), () => {
       throw new Error('EACCES: permission denied');
     }),
   );
@@ -152,7 +154,7 @@ test('moveFile：EXDEV ⇒ 复制 + 校验后删源（文件只在目标侧，�
     }
     renameSync(from, to);
   };
-  assert.equal(SessionArchiveLayout.moveFile(src, dest, renameImpl), 'moved');
+  assert.equal(sessionArchives.moveFile(src, dest, renameImpl), 'moved');
   assert.equal(existsSync(src), false, '复制校验通过后必须删源');
   assert.equal(readFileSync(dest, 'utf8'), 'payload');
   assert.equal(statSync(dest).size, 'payload'.length);
@@ -172,7 +174,7 @@ test('sweepTempFiles：只删超龄的 .tmp（主目录与 archive 都扫），�
   utimesSync(oldMain, old, old);
   utimesSync(oldArchive, old, old);
 
-  assert.equal(SessionArchiveLayout.sweepTempFiles(dir), 2);
+  assert.equal(sessionArchives.sweepTempFiles(dir), 2);
   assert.equal(existsSync(oldMain), false);
   assert.equal(existsSync(oldArchive), false);
   assert.equal(existsSync(freshMain), true, '刚创建的临时文件可能属于在跑的搬运，不能删');
@@ -180,17 +182,17 @@ test('sweepTempFiles：只删超龄的 .tmp（主目录与 archive 都扫），�
 });
 
 test('sweepTempFiles：目录不存在时返回 0（不抛错）', () => {
-  assert.equal(SessionArchiveLayout.sweepTempFiles(join(root, 'absent')), 0);
+  assert.equal(sessionArchives.sweepTempFiles(join(root, 'absent')), 0);
 });
 
 test('ensureMain：主目录已在 → main；仅归档有 → restored；两处都没有 → absent', () => {
   const dir = dirOf();
-  assert.equal(SessionArchiveLayout.ensureMain(dir, 's1'), 'absent');
+  assert.equal(sessionArchives.ensureMain(dir, 's1'), 'absent');
 
-  writeAt(SessionArchiveLayout.archivedFileOf(dir, 's2'), 'archived');
-  assert.equal(SessionArchiveLayout.ensureMain(dir, 's2'), 'restored');
-  assert.equal(existsSync(SessionArchiveLayout.mainFileOf(dir, 's2')), true);
+  writeAt(sessionArchives.archivedFileOf(dir, 's2'), 'archived');
+  assert.equal(sessionArchives.ensureMain(dir, 's2'), 'restored');
+  assert.equal(existsSync(sessionArchives.mainFileOf(dir, 's2')), true);
 
-  writeAt(SessionArchiveLayout.mainFileOf(dir, 's3'), 'main');
-  assert.equal(SessionArchiveLayout.ensureMain(dir, 's3'), 'main');
+  writeAt(sessionArchives.mainFileOf(dir, 's3'), 'main');
+  assert.equal(sessionArchives.ensureMain(dir, 's3'), 'main');
 });

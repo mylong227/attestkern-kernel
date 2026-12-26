@@ -3,8 +3,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 import { WorkflowLayerPolicy } from '../../../../src/kernel/autonomy/workflowLayerPolicy.ts';
-import { AtomicFileWriter } from '../../../../src/kernel/util/concurrency/atomicFileWriter.ts';
-import { SessionArchiveLayout } from '../../../../src/kernel/util/sessionArchiveLayout.ts';
+import { atomicFileWriter } from '../../../../src/kernel/util/concurrency/atomicFileWriter.ts';
+import { SessionArchiveLayout } from '../../../../src/kernel/adapters/storage/sessionArchiveLayout.ts';
+
+const sessionArchives = new SessionArchiveLayout();
 import { WorkspaceGuard } from '../../../../src/kernel/util/workspaceGuard.ts';
 import { ProcessPlatform, TempWorkspace } from '../../wave4/sandbox/sandboxTestKit.ts';
 
@@ -15,11 +17,11 @@ test.each(['win32', 'darwin', 'linux'] as const)('按 %s 目录规则同步创�
   const root = temp.create('session');
   const restore = ProcessPlatform.override(platform);
   try {
-    const path = SessionArchiveLayout.mainFileOf(root, 'Alpha');
-    AtomicFileWriter.writeSync(path, 'first\n', { durable: true });
+    const path = sessionArchives.mainFileOf(root, 'Alpha');
+    atomicFileWriter.writeSync(path, 'first\n', { durable: true });
     assert.equal(readFileSync(path, 'utf8'), 'first\n');
-    assert.equal(SessionArchiveLayout.mainFileOf(root, 'Alpha'), path);
-    await AtomicFileWriter.write(path, 'second\n', { durable: true });
+    assert.equal(sessionArchives.mainFileOf(root, 'Alpha'), path);
+    await atomicFileWriter.write(path, 'second\n', { durable: true });
     assert.equal(readFileSync(path, 'utf8'), 'second\n');
     assert.equal(readdirSync(root).length, 1);
   } finally { restore(); }

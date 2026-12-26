@@ -7,15 +7,12 @@
  *     （诊断器不能成为第二个故障源，但绝不吞错——问题码必在）；
  *  3. **只读**：哨兵不取消会话、不写账本、不改状态——纯观测。
  */
-import type { BudgetHealthDetail } from '../../contracts/ports/composition/kernelHealth/budgetHealthDetail.ts';
-import type { ContextHealthDetail } from '../../contracts/ports/composition/kernelHealth/contextHealthDetail.ts';
+import type { BudgetHealthDetail } from './kernelSentinel/budgetHealthDetail.ts';
+import type { ContextHealthDetail } from './kernelSentinel/contextHealthDetail.ts';
 import type { KernelHealthReport } from '../../contracts/ports/composition/kernelHealth/kernelHealthReport.ts';
 import type { KernelHealthSection } from '../../contracts/ports/composition/kernelHealth/kernelHealthSection.ts';
-import type { PluginsHealthDetail } from '../../contracts/ports/composition/kernelHealth/pluginsHealthDetail.ts';
-import type { ReceiptsHealthDetail } from '../../contracts/ports/composition/kernelHealth/receiptsHealthDetail.ts';
-import type { SandboxHealthDetail } from '../../contracts/ports/composition/kernelHealth/sandboxHealthDetail.ts';
-import type { SessionsHealthDetail } from '../../contracts/ports/composition/kernelHealth/sessionsHealthDetail.ts';
-import type { TelemetryHealthDetail } from '../../contracts/ports/composition/kernelHealth/telemetryHealthDetail.ts';
+import type { ReceiptsHealthDetail } from './kernelSentinel/receiptsHealthDetail.ts';
+import type { TelemetryHealthDetail } from './kernelSentinel/telemetryHealthDetail.ts';
 import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
 import { API_VERSION } from '../../contracts/version.ts';
 import { SemanticRecallConfigValidator } from '../config/semanticRecallConfigValidator.ts';
@@ -164,7 +161,7 @@ export class KernelSentinel {
   /** sessions 分区：在跑会话清单（只读观测）。 */
   private sessionsSection(): SectionResult {
     const running = this.input.kernel.agent.runningSessionIds();
-    const detail: SessionsHealthDetail = { running: [...running] };
+    const detail: { readonly running: readonly string[] } = { running: [...running] };
     return { status: 'ok', problems: [], detail };
   }
 
@@ -174,13 +171,13 @@ export class KernelSentinel {
     if (stack === undefined) {
       return { status: 'absent', problems: [] };
     }
-    const detail: PluginsHealthDetail = { count: stack.names().length };
+    const detail: { readonly count: number } = { count: stack.names().length };
     return { status: 'ok', problems: [], detail };
   }
 
   /** sandbox 分区：沙箱名（总有——fail-closed 默认档也是实name）。 */
   private sandboxSection(): SectionResult {
-    const detail: SandboxHealthDetail = { name: this.input.kernel.runtime.sandbox.name };
+    const detail: { readonly name: string } = { name: this.input.kernel.runtime.sandbox.name };
     return { status: 'ok', problems: [], detail };
   }
 

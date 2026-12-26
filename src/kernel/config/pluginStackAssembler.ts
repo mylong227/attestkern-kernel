@@ -22,9 +22,10 @@ import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
 import { ConfigPathResolver } from './configPathResolver.ts';
 
 export class PluginStackAssembler {
-  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
-  /* v8 ignore next */
-  private constructor() {}
+  public constructor(
+    private readonly resolvePath = ConfigPathResolver.resolve,
+    private readonly loaders = () => import('../plugin/install/loaders.ts'),
+  ) {}
 
   /**
    * 装配插件切片。
@@ -33,7 +34,7 @@ export class PluginStackAssembler {
    * @param sandbox 运行时沙箱端口（远程插件宿主据此取得 OS 级隔离；缺它即 fail-closed 拒载）。
    * @returns 切片；未开启时 undefined。
    */
-  public static assemble(
+  public assemble(
     partial: AttestConfig,
     tools: ToolPort,
     sandbox: SandboxPort,
@@ -54,12 +55,12 @@ export class PluginStackAssembler {
     // 缺省值走同一解析器（`<ws>/.attestkern/plugins`），「缺省 vs 显式」不再两套基准。
     const pluginsDir =
       plugin.dir === undefined
-        ? ConfigPathResolver.resolve(
+        ? this.resolvePath(
             'plugin.dir',
             join('.attestkern', 'plugins'),
             partial.workspaceRoot,
           )
-        : ConfigPathResolver.resolve('plugin.dir', plugin.dir, partial.workspaceRoot);
+        : this.resolvePath('plugin.dir', plugin.dir, partial.workspaceRoot);
     const only = plugin.only;
     const workspaceRoot = partial.workspaceRoot;
     // 安装时固定权限和沙箱策略。延迟导入不能让后续环境变更放宽限制。
@@ -67,7 +68,7 @@ export class PluginStackAssembler {
     // 重复装载时重读目录和信任记录，沿用本宿主的 Worker 计数。
     let installed: import('../plugin/install/loaders.ts').InstalledPluginLoader | undefined;
     const load = async (): Promise<readonly string[]> => {
-      const { InstalledPluginLoader, PluginLoader } = await import('../plugin/install/loaders.ts');
+      const { InstalledPluginLoader, PluginLoader } = await this.loaders();
       const loader = installed ??= new InstalledPluginLoader(PluginLoader.remotePluginsAllowed(env));
       return KernelEnv.withSnapshot(env, () => loader.load(manager, pluginsDir, {
         only,

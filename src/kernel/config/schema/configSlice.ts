@@ -44,7 +44,9 @@ export class ConfigSlice<TSchema extends z.ZodType, TFileKey extends string = st
   public parseConfig(raw: unknown): z.infer<TSchema> {
     const result = this.schema.safeParse(raw);
     if (result.success) return result.data;
-    const paths = result.error.issues.map((issue) => issue.path.join('.') || '<root>');
+    // 只接收 SDK 输入的切片沿用宿主参数路径，错误信息不回显调用方的值。
+    const prefix = this.envKeys.length === 0 && this.fileKeys.length === 0 ? 'config.' : '';
+    const paths = result.error.issues.map((issue) => issue.path.length === 0 ? '<root>' : prefix + issue.path.join('.'));
     throw new AttestError(ErrorCode.CONFIG_ERROR, `配置切片 ${this.id} 解析失败，字段 ${paths.join(', ')}`);
   }
 

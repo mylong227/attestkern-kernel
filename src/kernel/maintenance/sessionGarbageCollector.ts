@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { SessionArchiveLayout } from '../util/api/sessionArchive.ts';
+import { SessionArchiveLayout } from '../adapters/storage/api/archive.ts';
 import type { SessionGcOptions } from "./sessionGc/sessionGcOptions.ts";
 import { SessionStorageLocation } from './sessionStorageLocation.ts';
 import type { SessionGcReport } from "./sessionGc/sessionGcReport.ts";

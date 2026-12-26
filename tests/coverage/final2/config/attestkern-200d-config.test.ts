@@ -494,7 +494,7 @@ test('SkillStackAssembler：工作区 SKILL.md 的 tags 透传进注册表', () 
 
 test('PluginStackAssembler：句柄的 registerService / uninstall / names 可用', async () => {
   const root = rootOf();
-  const stack = PluginStackAssembler.assemble(
+  const stack = new PluginStackAssembler().assemble(
     {
       workspaceRoot: root,
       plugin: { enabled: true, dir: join(root, 'plugins') },

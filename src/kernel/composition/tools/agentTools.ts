@@ -14,7 +14,7 @@ import { RunPlanTool } from '../../autonomy/tools/workflow/runPlanTool.ts';
 import { RunWorkflowTool } from '../../autonomy/tools/workflow/runWorkflowTool.ts';
 import { SubagentTool } from '../../autonomy/tools/workflow/subagentTool.ts';
 import { SubagentOrchestrator } from '../../subagent/subagentOrchestrator.ts';
-import { DEFAULT_SUBAGENT_MAX_STEPS } from '../../subagent/subagentTypes.ts';
+import { DEFAULT_SUBAGENT_MAX_STEPS } from '../../subagent/install/limits.ts';
 import { SimpleWorker } from '../../worker/simpleWorker.ts';
 import { WorkerRegistry } from '../../worker/workerRegistry.ts';
 import { WorkerOrchestrator } from '../../worker/workerOrchestrator.ts';

@@ -1,4 +1,4 @@
-import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
+import { atomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
@@ -490,7 +490,7 @@ export class AttestKernel {
       if (previous !== undefined && JSON.parse(previous)?.certificate?.sessionId !== sessionId) {
         throw new AttestError(ErrorCode.CONFLICT, '旧证书属于其他会话，请先归档');
       }
-      await AtomicFileWriter.write(path, JSON.stringify(signed, null, 2) + '\n', { mode: 0o600, durable: true });
+      await atomicFileWriter.write(path, JSON.stringify(signed, null, 2) + '\n', { mode: 0o600, durable: true });
     };
     try {
       if (this.storage.withSessionLock) await this.storage.withSessionLock(sessionId, issue);

@@ -1,4 +1,3 @@
-
 /** 六分区之一：回执链。 */
 export interface ReceiptsHealthDetail extends Record<string, unknown> {
   readonly issuerId: string;

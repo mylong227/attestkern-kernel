@@ -13,7 +13,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { AtomicFileWriter } from '../../../../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../../../../util/api/fileAccess.ts';
 import { ErrorMessage } from '../../../../../foundation/errorMessage.ts';
 import { log } from '../../../../util/api/logging.ts';
 import { TextBom } from '../../../../../foundation/textBom.ts';
@@ -36,7 +36,10 @@ export class PatchedFileJournal {
   /**
    * @param root 工作区根（日志与目标的归属边界）。
    */
-  public constructor(private readonly root: string) {}
+  public constructor(
+    private readonly root: string,
+    private readonly writer: Pick<typeof atomicFileWriter, 'write' | 'remove'> = atomicFileWriter,
+  ) {}
 
   /**
    * 落一份恢复日志。
@@ -51,7 +54,7 @@ export class PatchedFileJournal {
     const document: JournalDocument = { version: 1, entries };
     const relative = `${PatchedFileJournal.DIR}/${String(Date.now())}-${randomUUID()}.json`;
     try {
-      await AtomicFileWriter.write(resolve(this.root, relative), `${JSON.stringify(document)}\n`, {
+      await this.writer.write(resolve(this.root, relative), `${JSON.stringify(document)}\n`, {
         preserveMode: false,
       });
       return relative;
@@ -71,7 +74,7 @@ export class PatchedFileJournal {
       return;
     }
     try {
-      await AtomicFileWriter.remove(resolve(this.root, relative));
+      await this.writer.remove(resolve(this.root, relative));
     } catch (error) {
       log.warn('tool.patch_candidates.journal.clear_failed', {
         journal: relative,
@@ -174,10 +177,10 @@ export class PatchedFileJournal {
     }
     try {
       if (entry.original === null) {
-        await AtomicFileWriter.remove(absolute);
+        await this.writer.remove(absolute);
       } else {
         const content = raw !== undefined && TextBom.has(raw) ? TextBom.prepend(entry.original) : entry.original;
-        await AtomicFileWriter.write(absolute, content, { preserveMode: true });
+        await this.writer.write(absolute, content, { preserveMode: true });
       }
       log.warn('tool.patch_candidates.journal.recovered', { target: entry.target });
       return 'restored';

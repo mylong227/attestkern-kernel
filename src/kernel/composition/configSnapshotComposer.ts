@@ -22,6 +22,9 @@ import { runtimePolicyResolver } from '../config/runtimePolicyResolver.ts';
 import type { runtimePolicySlice } from '../config/slices/runtimePolicySlice.ts';
 import type { repoMapCacheSlice } from '../config/slices/repoMapCacheSlice.ts';
 import { ToolExecutionProjection } from '../config/slices/toolExecutionProjection.ts';
+import type { agentLimitsSlice } from '../config/slices/agentLimitsSlice.ts';
+import type { memoryConsolidationSlice } from '../config/slices/memoryConsolidationSlice.ts';
+import type { spillStorageSlice } from '../config/slices/spillStorageSlice.ts';
 import type { toolExecutionSlice } from '../config/slices/toolExecutionSlice.ts';
 import { ConfigPolicyDefaults } from '../core/configPolicyDefaults.ts';
 import { NativeTokenAccounting } from '../core/nativeTokenAccounting.ts';
@@ -92,6 +95,20 @@ export class ConfigSnapshotComposer {
       modelAccess: ModelAccessProjection.rawOf(partial),
       costBudget: CostBudgetProjection.rawOf(partial),
       limits: runtimeLimits.inputs(partial.limits, env),
+      agentLimits: {
+        subagentMaxDepth: partial.subagentMaxDepth,
+        subagentConcurrency: partial.subagentConcurrency,
+        subagentMaxSteps: partial.subagentMaxSteps,
+        goalMaxIterations: partial.goalMaxIterations,
+      },
+      memoryConsolidation: {
+        memoryConsolidate: partial.memoryConsolidate,
+        memoryConsolidateMaxFacts: partial.memoryConsolidateMaxFacts,
+      },
+      spillStorage: {
+        spillAdapter: partial.spillAdapter,
+        spillMaxFiles: partial.spillMaxFiles,
+      },
       toolExecution: ToolExecutionProjection.rawOf(partial),
       runtimePolicy: runtimePolicyResolver.rawOf(env),
       repoMapCache: RepoMapInjectorFactory.rawOf(env),
@@ -99,6 +116,9 @@ export class ConfigSnapshotComposer {
     const modelAccess = parsed.modelAccess as ModelAccessConfig;
     const costBudget = parsed.costBudget as CostBudgetConfig;
     const limits = parsed.limits as ReturnType<typeof runtimeLimits.resolve>;
+    const agentLimits = parsed.agentLimits as ReturnType<typeof agentLimitsSlice.parse>;
+    const memoryConsolidation = parsed.memoryConsolidation as ReturnType<typeof memoryConsolidationSlice.parse>;
+    const spillStorage = parsed.spillStorage as ReturnType<typeof spillStorageSlice.parse>;
     const execution = parsed.toolExecution as ReturnType<typeof toolExecutionSlice.parse>;
     const policy = parsed.runtimePolicy as ReturnType<typeof runtimePolicySlice.parse>;
     const cache = parsed.repoMapCache as ReturnType<typeof repoMapCacheSlice.parse>;
@@ -130,7 +150,10 @@ export class ConfigSnapshotComposer {
     // 子代端口可被宿主记录，完整进程环境不能随端口序列化。
     Object.defineProperty(startup, 'envSnapshot', { enumerable: false });
     Object.defineProperty(startup, 'slices', { enumerable: false });
-    return Object.freeze({ legacy, modelAccess, costBudget, limits, execution, startup: Object.freeze(startup) });
+    return Object.freeze({
+      legacy, modelAccess, costBudget, limits, execution, agentLimits, memoryConsolidation, spillStorage,
+      startup: Object.freeze(startup),
+    });
   }
 
   public static declarations(input: AttestConfig) {

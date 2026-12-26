@@ -24,7 +24,7 @@ import type { AttachmentSpillPort } from '../../../contracts/ports/context/attac
 import type { FileAttachment } from '../../../contracts/ports/model/fileAttachment.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { AttachmentContentAddress } from '../../util/api/identifiers.ts';
-import { AtomicFileWriter } from '../../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../../util/api/fileAccess.ts';
 import type { FilesPayload } from "./sessionAttachmentSpiller/filesPayload.ts";
 
 /** 触发外置的最小 base64 字符数：256K 字符 ≈ 192 KiB 原始字节。 */
@@ -142,7 +142,7 @@ export class SessionAttachmentSpiller implements AttachmentSpillPort {
     }
     const bytes = Buffer.from(data, 'base64');
     const name = AttachmentContentAddress.nameOf(bytes, SessionAttachmentSpiller.extensionOf(file));
-    await AtomicFileWriter.writeBytes(join(dir, name), bytes);
+    await atomicFileWriter.writeBytes(join(dir, name), bytes);
     const { data: _data, ...rest } = file;
     // 存**相对 sessions 根**的 POSIX 路径：搬移/备份整个 sessions 目录后仍可解析，
     // 不再依赖某台机器的绝对路径（读取方用 `StoragePort.location` 拼接）。

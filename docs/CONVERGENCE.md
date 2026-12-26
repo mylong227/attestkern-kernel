@@ -2,6 +2,32 @@
 
 运行 `npm run drift:check` 查看当前实测值、上限和超限项。风险指标由 `defaults/convergence-budget.json` 管理，只降不升。源码、脚本与文档体量仅供观察，不参与失败判定或预算写回。旧版迁移台账与额度说明见 [ADR-005](adr/ADR-005-gates-tests-and-budget-migration.md)。
 
+## 2026-12-26 第二批结构优化
+
+对照提交为 `2359597a`，已从 `origin/develop` 回读同一提交。环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。原工程依赖及锁文件保持不变，临时文件及 npm 缓存位于工程外。
+
+### 行为与边界
+
+| 范围 | 改动与证据 |
+| --- | --- |
+| 配置与启动 | [启动装配](../src/kernel/bootstrap/attestKernelAssembler.ts)先校验配置，再打开回执和宿主资源。独立的 [RuntimeConfigInstaller](../src/kernel/config/runtimeConfigInstaller.ts)复用快照，延迟就绪的端口单独传入。装配类最长方法由 142 行降至 96 行，类体由 444 行变成 445 行 |
+| 可调字段 | 代理 4 项、记忆 2 项、文件外溢 2 项、回合追踪 1 项共用启动解析。SDK 可调字段直接对应切片的数量由 14 提高到 23。其余 42 项已按[输入检查方式](CONFIG_OWNERSHIP.md#sdk-可调字段的复核范围)分组 |
+| 进程与存储 | [四个工具类](STATIC_REVIEW.md#责任归属)改为实例。用例覆盖 Windows 终止命令与 POSIX 进程组、控制台超时、归档内容不符、空间不足、源文件消失、同步与异步写入重试、插件目录恢复和补丁恢复 |
+| 契约 | 7 个健康详情移出 contracts，其中 3 个简单结构在使用点声明。A2A 任务归协议，trace 过滤条件并入查询请求。共 842 个契约文件，小于 500 字节的 329 个中，247 个有同名公开声明，61 个有多个外部源码引用文件，19 个仅一个，2 个无外部源码引用文件。沿用[首批分类限制](#契约微文件的复核范围)，未验证仓外内部路径导入 |
+| 白盒测试 | 原子写入和进程测试不再直接调用私有方法或替换进程全局平台。测试中双重类型断言由 1061 处降至 1054 处，其中 76 处紧接属性访问。属性访问也可能是公开方法，仍需逐条判断 |
+| 覆盖率豁免 | [三处撤销依据](adr/ADR-008-coverage-evidence.md#豁免与后续调整)已登记。上限同步降到 327，失效索引为 0 |
+
+### 第二批验证
+
+- 改动前，`npm test -- <目标测试文件>` 两组分别通过 140 和 64 项，退出码均为 0。[SDK 新增反例](../tests/contract/sdkConfigValidation.test.ts)单独运行时，首次在原实现观察到非法配置仍读取一次回执签发方，退出码 1。调整后读取次数为 0。迁移时还保留了既有 `config.<字段>` 错误路径断言。
+- 改动后，配置与启动、归档与命令、插件与巡检、原子写入四组分别通过 109、145、96、69 项，退出码均为 0。各组有重复用例，按全量测试结果统计总数。
+- `npm run verify:types`、`npm run verify:surface` 与 `npm run drift:check` 均退出 0。API 快照仍为 13 个入口、594 个符号、2450 条声明。配置检查确认 48 个不同的切片及关联字段名均有读取点。
+- 原工程 `npm run verify` 整链退出码 0。3269 个源码文件的运行时环、含类型环、跨层违规和核心具体依赖均为 0。75 项一致性检查确认 39 个预期失败，16 个变异全部检出。覆盖率测试 1111 个文件，8035 项通过，3 项跳过。语句 99.40%，分支 98.02%，函数 99.08%，行 99.64%。压力测试 9 个文件、24 项通过。
+- Windows 下未覆盖 POSIX 读权限和 Linux 只读目录的两个场景。原生模块已加载，未运行模块不可用的降级用例。与首批的三项跳过条件一致。
+- `npm run test:fast` 的 10 个文件、58 项测试通过，Vitest 用时 10.85 秒，退出码 0。计时仅代表本机这次运行。
+
+本批属于结构调整。最近的本地合并记录无法提供连续 2 至 3 个真实功能或扩展 PR 及性能对照。阶段 6.3 仍按[真实功能 PR 复核](#真实功能-pr-复核)验收。
+
 ## 2026-12-26 结构优化复核
 
 与 `21b032fd` 对照，环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。依赖版本与两个锁文件的安装记录一致。改动前用 `npm test -- <目标测试文件>` 记录 16 个文件的 218 项行为。改动后分别核对配置、存储与启动审计相关用例，三组为 224、96、143 项，退出码均为 0。各组存在交集，不能累加成全仓测试数。
@@ -64,7 +90,7 @@
 | CronSchedulePort、CronNextRun、CronValidation、RoutineRetryOptions | 4 | [调度配置](../src/contracts/ports/schedule/routineSchedulerOptions.ts) 允许注入调度端口和重试参数。保留替换边界 |
 | TraceEntry、ToolResourceDomainBinding | 2 | 分别是 trace 查询端口的返回元素和工具资源表的值类型，由契约间接引用 |
 
-无外部源码引用的三项中，[VectorSearchHit](../src/contracts/ports/context/vectorStorePort.ts) 是向量检索的返回元素，有[端口测试](../tests/unit/vectorStorePort.test.ts)。[TraceReadRequest](../src/contracts/ports/telemetry/traceIntrospection/traceReadRequest.ts) 继承 TraceFilter。在 `src` 和 `tests` 中未找到其他具名引用，已更正[接线记录](WIRING.md)。本轮保留这两个类型，仓外引用未验证。
+无外部源码引用的三项中，[VectorSearchHit](../src/contracts/ports/context/vectorStorePort.ts) 是向量检索的返回元素，有[端口测试](../tests/unit/vectorStorePort.test.ts)。[TraceReadRequest](../src/contracts/ports/telemetry/traceIntrospection/traceReadRequest.ts) 在首批继承 TraceFilter，第二批已将仅供该查询使用的过滤条件并入请求。在 `src` 和 `tests` 中未找到其他具名引用，已更正[接线记录](WIRING.md)。首批保留了这两个类型，仓外引用未验证。
 
 观测属性归并类型已按真实使用点移至 [AttributeCoalescer](../src/kernel/observability/attributeCoalescer.ts)，只使用一次的返回结构在方法签名内声明。
 

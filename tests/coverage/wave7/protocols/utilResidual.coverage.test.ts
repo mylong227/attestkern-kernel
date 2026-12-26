@@ -12,7 +12,7 @@ import { SessionFileCodec } from '../../../../src/kernel/util/sessionFileCodec.t
 const NODE = process.execPath;
 
 test('AsyncChildProcess.spawnSyncAsync：启动失败走 error 事件并带回已收集输出', async () => {
-  const result = await AsyncChildProcess.spawnSyncAsync('attestkern-cov-x-no-such-binary-7f3a', ['--probe']);
+  const result = await new AsyncChildProcess().spawnSyncAsync('attestkern-cov-x-no-such-binary-7f3a', ['--probe']);
   assert.notEqual(result.error, undefined);
   assert.equal(result.status, null);
   assert.equal(result.signal, null);
@@ -20,7 +20,7 @@ test('AsyncChildProcess.spawnSyncAsync：启动失败走 error 事件并带回�
 });
 
 test('AsyncChildProcess.spawnSyncAsync：Buffer 编码下按字节合并分片', async () => {
-  const result = await AsyncChildProcess.spawnSyncAsync(
+  const result = await new AsyncChildProcess().spawnSyncAsync(
     NODE,
     ['-e', "process.stdout.write('attestkern-cov-x'); process.stderr.write('err')"],
     { encoding: 'buffer' },

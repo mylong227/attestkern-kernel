@@ -1,5 +1,5 @@
 /**
- * wave5 sweep：`util/sessionArchiveLayout`（主目录 / archive 冷存储布局 + 搬迁保持不变量）。
+ * wave5 sweep：`adapters/storage/sessionArchiveLayout`（主目录 / archive 冷存储布局 + 搬迁保持不变量）。
  *
  * 全部落在 `attestkern-cov-t-` 临时目录；跨分区路径用注入的 `renameImpl` 模拟 EXDEV，
  * 不挂载真实分区、不跑子进程。
@@ -22,7 +22,9 @@ import { test } from 'vitest';
 import {
   ARCHIVE_DIR_NAME,
   SessionArchiveLayout,
-} from '../../../../src/kernel/util/sessionArchiveLayout.ts';
+} from '../../../../src/kernel/adapters/storage/sessionArchiveLayout.ts';
+
+const sessionArchives = new SessionArchiveLayout();
 
 /** 临时目录夹具（前缀 `attestkern-cov-t-`）。 */
 class TempArchive {
@@ -37,11 +39,11 @@ class TempArchive {
   }
 
   public main(sessionId: string, content: string): void {
-    writeFileSync(SessionArchiveLayout.mainFileOf(this.dir, sessionId), content, 'utf8');
+    writeFileSync(sessionArchives.mainFileOf(this.dir, sessionId), content, 'utf8');
   }
 
   public archived(sessionId: string, content: string): void {
-    const file = SessionArchiveLayout.archivedFileOf(this.dir, sessionId);
+    const file = sessionArchives.archivedFileOf(this.dir, sessionId);
     mkdirSync(SessionArchiveLayout.archiveDirOf(this.dir), { recursive: true });
     writeFileSync(file, content, 'utf8');
   }
@@ -55,9 +57,9 @@ test('archiveLayout：路径规则（主目录 / archive / 会话 id 编码）',
   const temp = TempArchive.create();
   try {
     assert.equal(SessionArchiveLayout.archiveDirOf(temp.dir), join(temp.dir, ARCHIVE_DIR_NAME));
-    assert.match(SessionArchiveLayout.mainFileOf(temp.dir, 'sess-1'), /sess-1\.jsonl$/u);
+    assert.match(sessionArchives.mainFileOf(temp.dir, 'sess-1'), /sess-1\.jsonl$/u);
     assert.match(
-      SessionArchiveLayout.archivedFileOf(temp.dir, 'sess-1'),
+      sessionArchives.archivedFileOf(temp.dir, 'sess-1'),
       /archive[\\/]sess-1\.jsonl$/u,
     );
   } finally {
@@ -68,22 +70,22 @@ test('archiveLayout：路径规则（主目录 / archive / 会话 id 编码）',
 test('archiveLayout：find / isArchived 的三种位置', () => {
   const temp = TempArchive.create();
   try {
-    assert.equal(SessionArchiveLayout.find(temp.dir, 'missing'), undefined);
-    assert.equal(SessionArchiveLayout.isArchived(temp.dir, 'missing'), false);
+    assert.equal(sessionArchives.find(temp.dir, 'missing'), undefined);
+    assert.equal(sessionArchives.isArchived(temp.dir, 'missing'), false);
 
     temp.main('live', 'live');
     assert.equal(
-      SessionArchiveLayout.find(temp.dir, 'live'),
-      SessionArchiveLayout.mainFileOf(temp.dir, 'live'),
+      sessionArchives.find(temp.dir, 'live'),
+      sessionArchives.mainFileOf(temp.dir, 'live'),
     );
-    assert.equal(SessionArchiveLayout.isArchived(temp.dir, 'live'), false);
+    assert.equal(sessionArchives.isArchived(temp.dir, 'live'), false);
 
     temp.archived('cold', 'cold');
     assert.equal(
-      SessionArchiveLayout.find(temp.dir, 'cold'),
-      SessionArchiveLayout.archivedFileOf(temp.dir, 'cold'),
+      sessionArchives.find(temp.dir, 'cold'),
+      sessionArchives.archivedFileOf(temp.dir, 'cold'),
     );
-    assert.equal(SessionArchiveLayout.isArchived(temp.dir, 'cold'), true);
+    assert.equal(sessionArchives.isArchived(temp.dir, 'cold'), true);
   } finally {
     temp.dispose();
   }
@@ -92,16 +94,16 @@ test('archiveLayout：find / isArchived 的三种位置', () => {
 test('archiveLayout：archive 的 moved / noop / missing', () => {
   const temp = TempArchive.create();
   try {
-    assert.equal(SessionArchiveLayout.archive(temp.dir, 'nope'), 'missing');
+    assert.equal(sessionArchives.archive(temp.dir, 'nope'), 'missing');
 
     temp.main('s1', 'payload');
-    assert.equal(SessionArchiveLayout.archive(temp.dir, 's1'), 'moved');
-    assert.equal(existsSync(SessionArchiveLayout.mainFileOf(temp.dir, 's1')), false);
-    assert.equal(readFileSync(SessionArchiveLayout.archivedFileOf(temp.dir, 's1'), 'utf8'), 'payload');
-    assert.equal(SessionArchiveLayout.archive(temp.dir, 's1'), 'noop');
+    assert.equal(sessionArchives.archive(temp.dir, 's1'), 'moved');
+    assert.equal(existsSync(sessionArchives.mainFileOf(temp.dir, 's1')), false);
+    assert.equal(readFileSync(sessionArchives.archivedFileOf(temp.dir, 's1'), 'utf8'), 'payload');
+    assert.equal(sessionArchives.archive(temp.dir, 's1'), 'noop');
 
     temp.archived('s2', 'only-archived');
-    assert.equal(SessionArchiveLayout.archive(temp.dir, 's2'), 'noop');
+    assert.equal(sessionArchives.archive(temp.dir, 's2'), 'noop');
   } finally {
     temp.dispose();
   }
@@ -110,13 +112,13 @@ test('archiveLayout：archive 的 moved / noop / missing', () => {
 test('archiveLayout：restore 的 moved / noop / missing', () => {
   const temp = TempArchive.create();
   try {
-    assert.equal(SessionArchiveLayout.restore(temp.dir, 'nope'), 'missing');
+    assert.equal(sessionArchives.restore(temp.dir, 'nope'), 'missing');
 
     temp.archived('s3', 'cold');
-    assert.equal(SessionArchiveLayout.restore(temp.dir, 's3'), 'moved');
-    assert.equal(readFileSync(SessionArchiveLayout.mainFileOf(temp.dir, 's3'), 'utf8'), 'cold');
+    assert.equal(sessionArchives.restore(temp.dir, 's3'), 'moved');
+    assert.equal(readFileSync(sessionArchives.mainFileOf(temp.dir, 's3'), 'utf8'), 'cold');
 
-    assert.equal(SessionArchiveLayout.restore(temp.dir, 's3'), 'noop');
+    assert.equal(sessionArchives.restore(temp.dir, 's3'), 'noop');
   } finally {
     temp.dispose();
   }
@@ -128,9 +130,9 @@ test('archiveLayout：moveFile 直接 rename / 源缺失 / 非 EXDEV 错误上�
     const src = join(temp.dir, 'src.txt');
     const dest = join(temp.dir, 'sub', 'dest.txt');
     writeFileSync(src, 'data', 'utf8');
-    assert.equal(SessionArchiveLayout.moveFile(src, dest), 'moved');
+    assert.equal(sessionArchives.moveFile(src, dest), 'moved');
     assert.equal(readFileSync(dest, 'utf8'), 'data');
-    assert.equal(SessionArchiveLayout.moveFile(join(temp.dir, 'gone.txt'), dest), 'missing');
+    assert.equal(sessionArchives.moveFile(join(temp.dir, 'gone.txt'), dest), 'missing');
 
     writeFileSync(src, 'again', 'utf8');
     const denied = (): void => {
@@ -138,7 +140,7 @@ test('archiveLayout：moveFile 直接 rename / 源缺失 / 非 EXDEV 错误上�
       error.code = 'EACCES';
       throw error;
     };
-    assert.throws(() => SessionArchiveLayout.moveFile(src, dest, denied), /access denied/u);
+    assert.throws(() => sessionArchives.moveFile(src, dest, denied), /access denied/u);
     assert.equal(existsSync(src), true);
   } finally {
     temp.dispose();
@@ -163,7 +165,7 @@ test('archiveLayout：EXDEV 走复制 → 校验 → 原子改名 → 删源', (
       writeFileSync(to, content, 'utf8');
       rmSync(from, { force: true });
     };
-    assert.equal(SessionArchiveLayout.moveFile(src, dest, renameImpl), 'moved');
+    assert.equal(sessionArchives.moveFile(src, dest, renameImpl), 'moved');
     assert.equal(renameCalls, 2);
     assert.equal(existsSync(src), false);
     assert.equal(readFileSync(dest, 'utf8'), 'cross-device');
@@ -175,7 +177,7 @@ test('archiveLayout：EXDEV 走复制 → 校验 → 原子改名 → 删源', (
 test('archiveLayout：sweepTempFiles 清理过期 .tmp、保留新文件、容错非目录', () => {
   const temp = TempArchive.create();
   try {
-    assert.equal(SessionArchiveLayout.sweepTempFiles(join(temp.dir, 'absent')), 0);
+    assert.equal(sessionArchives.sweepTempFiles(join(temp.dir, 'absent')), 0);
 
     mkdirSync(SessionArchiveLayout.archiveDirOf(temp.dir), { recursive: true });
     const oldTmp = join(temp.dir, 'old.tmp');
@@ -188,14 +190,14 @@ test('archiveLayout：sweepTempFiles 清理过期 .tmp、保留新文件、容�
     utimesSync(oldTmp, old, old);
     mkdirSync(join(SessionArchiveLayout.archiveDirOf(temp.dir), 'sub.none'), { recursive: true });
 
-    assert.equal(SessionArchiveLayout.sweepTempFiles(temp.dir), 1);
+    assert.equal(sessionArchives.sweepTempFiles(temp.dir), 1);
     assert.equal(existsSync(oldTmp), false);
     assert.equal(existsSync(freshTmp), true);
     assert.equal(existsSync(keep), true);
 
     const notDir = join(temp.dir, 'plain.txt');
     writeFileSync(notDir, 'x', 'utf8');
-    assert.equal(SessionArchiveLayout.sweepTempFiles(notDir), 0);
+    assert.equal(sessionArchives.sweepTempFiles(notDir), 0);
   } finally {
     temp.dispose();
   }
@@ -206,9 +208,9 @@ test('archiveLayout：清理上次中断的重复（同大小删源 / 不同大�
   try {
     same.main('dup', 'same');
     same.archived('dup', 'same');
-    assert.equal(SessionArchiveLayout.archive(same.dir, 'dup'), 'noop');
-    assert.equal(existsSync(SessionArchiveLayout.mainFileOf(same.dir, 'dup')), false);
-    assert.equal(existsSync(SessionArchiveLayout.archivedFileOf(same.dir, 'dup')), true);
+    assert.equal(sessionArchives.archive(same.dir, 'dup'), 'noop');
+    assert.equal(existsSync(sessionArchives.mainFileOf(same.dir, 'dup')), false);
+    assert.equal(existsSync(sessionArchives.archivedFileOf(same.dir, 'dup')), true);
   } finally {
     same.dispose();
   }
@@ -217,13 +219,13 @@ test('archiveLayout：清理上次中断的重复（同大小删源 / 不同大�
   try {
     different.main('dup', 'full-content');
     different.archived('dup', 'cut');
-    assert.equal(SessionArchiveLayout.archive(different.dir, 'dup'), 'moved');
+    assert.equal(sessionArchives.archive(different.dir, 'dup'), 'moved');
     const archived = readFileSync(
-      SessionArchiveLayout.archivedFileOf(different.dir, 'dup'),
+      sessionArchives.archivedFileOf(different.dir, 'dup'),
       'utf8',
     );
     assert.equal(archived, 'full-content');
-    assert.equal(statSync(SessionArchiveLayout.archivedFileOf(different.dir, 'dup')).size, 12);
+    assert.equal(statSync(sessionArchives.archivedFileOf(different.dir, 'dup')).size, 12);
   } finally {
     different.dispose();
   }
@@ -232,13 +234,13 @@ test('archiveLayout：清理上次中断的重复（同大小删源 / 不同大�
 test('archiveLayout：ensureMain 的 main / restored / absent', () => {
   const temp = TempArchive.create();
   try {
-    assert.equal(SessionArchiveLayout.ensureMain(temp.dir, 'nope'), 'absent');
+    assert.equal(sessionArchives.ensureMain(temp.dir, 'nope'), 'absent');
     temp.main('hot', 'hot');
-    assert.equal(SessionArchiveLayout.ensureMain(temp.dir, 'hot'), 'main');
+    assert.equal(sessionArchives.ensureMain(temp.dir, 'hot'), 'main');
     temp.archived('cold', 'cold');
-    assert.equal(SessionArchiveLayout.ensureMain(temp.dir, 'cold'), 'restored');
-    assert.equal(existsSync(SessionArchiveLayout.mainFileOf(temp.dir, 'cold')), true);
-    assert.equal(existsSync(SessionArchiveLayout.archivedFileOf(temp.dir, 'cold')), false);
+    assert.equal(sessionArchives.ensureMain(temp.dir, 'cold'), 'restored');
+    assert.equal(existsSync(sessionArchives.mainFileOf(temp.dir, 'cold')), true);
+    assert.equal(existsSync(sessionArchives.archivedFileOf(temp.dir, 'cold')), false);
   } finally {
     temp.dispose();
   }

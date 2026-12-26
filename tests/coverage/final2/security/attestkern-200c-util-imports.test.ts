@@ -127,8 +127,8 @@ import * as mod130 from '../../../../src/contracts/ports/config/runtimeLimits/li
 import * as mod131 from '../../../../src/contracts/ports/config/runtimeLimits/limitSection.ts';
 import * as mod132 from '../../../../src/contracts/ports/config/runtimeLimits/limitEntry.ts';
 import * as mod133 from '../../../../src/kernel/util/safePort.ts';
-import * as mod135 from '../../../../src/kernel/util/sessionArchiveLayout.ts';
-import * as mod136 from '../../../../src/kernel/util/sessionArchiveLayout/archiveMoveResult.ts';
+import * as mod135 from '../../../../src/kernel/adapters/storage/sessionArchiveLayout.ts';
+import * as mod136 from '../../../../src/kernel/adapters/storage/sessionArchiveLayout/archiveMoveResult.ts';
 import * as mod137 from '../../../../src/kernel/util/sessionEventValidator.ts';
 import * as mod138 from '../../../../src/kernel/util/sessionFileCodec.ts';
 import * as mod139 from '../../../../src/kernel/adapters/storage/sessionSummaryBuilder.ts';
@@ -298,8 +298,8 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/runtimeLimitsSchema/limitSection.ts', mod131],
   ['util/runtimeLimits/limitEntry.ts', mod132],
   ['util/safePort.ts', mod133],
-  ['util/sessionArchiveLayout.ts', mod135],
-  ['util/sessionArchiveLayout/archiveMoveResult.ts', mod136],
+  ['adapters/storage/sessionArchiveLayout.ts', mod135],
+  ['adapters/storage/sessionArchiveLayout/archiveMoveResult.ts', mod136],
   ['util/sessionEventValidator.ts', mod137],
   ['util/sessionFileCodec.ts', mod138],
   ['adapters/storage/sessionSummaryBuilder.ts', mod139],

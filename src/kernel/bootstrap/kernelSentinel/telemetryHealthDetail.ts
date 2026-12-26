@@ -1,5 +1,4 @@
-
-import type { TelemetryChainState } from '../../runtime/runtimeTelemetry/telemetryChainReport.ts';
+import type { TelemetryChainState } from '../../../contracts/ports/runtime/runtimeTelemetry/telemetryChainReport.ts';
 
 /** 六分区之一：遥测链。 */
 export interface TelemetryHealthDetail extends Record<string, unknown> {

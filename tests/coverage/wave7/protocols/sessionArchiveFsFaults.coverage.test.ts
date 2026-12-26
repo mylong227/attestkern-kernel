@@ -1,7 +1,7 @@
 /**
  * wave7 / cov-x：SessionArchiveLayout 跨分区搬运的故障面。
  *
- * 本文件 **mock `node:fs`**：用受控的 `statfsSync` / `copyFileSync` 注入
+ * 通过归档实例注入受控的 `statfsSync` / `copyFileSync`，覆盖
  * 「statfs 不可用 / 空间不足 / 复制内容损坏」三种只在异常环境出现的分支；
  * 临时目录一律 `attestkern-cov-x-` 前缀，用例结束递归清理。
  */
@@ -17,40 +17,11 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
-import type { StatsFs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, vi } from 'vitest';
 
-import { SessionArchiveLayout } from '../../../../src/kernel/util/sessionArchiveLayout.ts';
-
-/** 故障注入开关（mock 工厂与用例共享）。 */
-const faults = vi.hoisted(() => ({
-  statfs: 'ok' as 'ok' | 'throw' | 'full',
-  corruptCopy: false,
-}));
-
-vi.mock('node:fs', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('node:fs')>();
-  return {
-    ...actual,
-    statfsSync: (path: string): StatsFs => {
-      if (faults.statfs === 'throw') throw new Error('statfs 不可用');
-      if (faults.statfs === 'full') {
-        return { bavail: 0, bsize: 1 } as unknown as StatsFs;
-      }
-      return actual.statfsSync(path);
-    },
-    copyFileSync: (source: string, target: string, mode?: number): void => {
-      actual.copyFileSync(source, target, mode);
-      if (faults.corruptCopy) {
-        // 同长度但内容不同：命中「大小相同、哈希不同」的校验分支。
-        const original = actual.readFileSync(source);
-        actual.writeFileSync(target, 'x'.repeat(original.length));
-      }
-    },
-  };
-});
+import { archiveFiles, SessionArchiveLayout } from '../../../../src/kernel/adapters/storage/sessionArchiveLayout.ts';
 
 /** 建一个 `attestkern-cov-x-` 临时目录。 */
 const tempDirOf = (): string => mkdtempSync(join(tmpdir(), 'attestkern-cov-x-archive-'));
@@ -67,15 +38,16 @@ const crossDeviceRename = (src: string) => (from: string, to: string): void => {
 
 test('检查后源文件消失时，归档和恢复都不报告成功', () => {
   const dir = tempDirOf();
-  const move = vi.spyOn(SessionArchiveLayout, 'moveFile').mockReturnValue('missing');
+  const sessionArchives = new SessionArchiveLayout();
+  const move = vi.spyOn(sessionArchives, 'moveFile').mockReturnValue('missing');
   try {
-    const main = SessionArchiveLayout.mainFileOf(dir, 'active');
+    const main = sessionArchives.mainFileOf(dir, 'active');
     writeFileSync(main, 'active');
-    assert.equal(SessionArchiveLayout.archive(dir, 'active'), 'missing');
+    assert.equal(sessionArchives.archive(dir, 'active'), 'missing');
     mkdirSync(SessionArchiveLayout.archiveDirOf(dir), { recursive: true });
-    writeFileSync(SessionArchiveLayout.archivedFileOf(dir, 'saved'), 'archived');
-    assert.equal(SessionArchiveLayout.restore(dir, 'saved'), 'missing');
-    assert.equal(SessionArchiveLayout.ensureMain(dir, 'saved'), 'absent');
+    writeFileSync(sessionArchives.archivedFileOf(dir, 'saved'), 'archived');
+    assert.equal(sessionArchives.restore(dir, 'saved'), 'missing');
+    assert.equal(sessionArchives.ensureMain(dir, 'saved'), 'absent');
   } finally {
     move.mockRestore();
     rmSync(dir, { recursive: true, force: true });
@@ -88,15 +60,21 @@ test('moveFile：跨分区复制内容校验失败时抛可行动错误且保留
     const src = join(dir, 'payload.txt');
     const dest = join(dir, 'out', 'payload.txt');
     writeFileSync(src, 'hello');
-    faults.corruptCopy = true;
+    const sessionArchives = new SessionArchiveLayout({
+      ...archiveFiles,
+      copyFileSync: (source, target, mode) => {
+        archiveFiles.copyFileSync(source, target, mode);
+        // 保持长度不变，仅内容不同也必须拒绝覆盖。
+        writeFileSync(target, 'x'.repeat(readFileSync(source).length));
+      },
+    });
     assert.throws(
-      () => SessionArchiveLayout.moveFile(src, dest, crossDeviceRename(src)),
+      () => sessionArchives.moveFile(src, dest, crossDeviceRename(src)),
       /跨分区复制校验失败/u,
     );
     assert.equal(existsSync(src), true);
     assert.equal(readFileSync(src, 'utf8'), 'hello');
   } finally {
-    faults.corruptCopy = false;
     rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -107,12 +85,13 @@ test('moveFile：statfs 不可用时跳过空间预检，仍完成跨分区搬�
     const src = join(dir, 'payload.txt');
     const dest = join(dir, 'out', 'payload.txt');
     writeFileSync(src, 'hello');
-    faults.statfs = 'throw';
-    assert.equal(SessionArchiveLayout.moveFile(src, dest, crossDeviceRename(src)), 'moved');
+    const sessionArchives = new SessionArchiveLayout({
+      ...archiveFiles, statfsSync: () => { throw new Error('statfs 不可用'); },
+    });
+    assert.equal(sessionArchives.moveFile(src, dest, crossDeviceRename(src)), 'moved');
     assert.equal(readFileSync(dest, 'utf8'), 'hello');
     assert.equal(existsSync(src), false);
   } finally {
-    faults.statfs = 'ok';
     rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -123,29 +102,34 @@ test('moveFile：目标分区空间不足时先失败，源文件原样保留', 
     const src = join(dir, 'payload.txt');
     const dest = join(dir, 'out', 'payload.txt');
     writeFileSync(src, 'hello');
-    faults.statfs = 'full';
+    const sessionArchives = new SessionArchiveLayout({
+      ...archiveFiles, statfsSync: () => ({ bavail: 0, bsize: 1 }),
+    });
     assert.throws(
-      () => SessionArchiveLayout.moveFile(src, dest, crossDeviceRename(src)),
+      () => sessionArchives.moveFile(src, dest, crossDeviceRename(src)),
       /空间不足/u,
     );
     assert.equal(existsSync(src), true);
     assert.equal(existsSync(dest), false);
   } finally {
-    faults.statfs = 'ok';
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('cleanupInterrupted：历史重复清理读盘失败时只告警、不阻断归档主流程', () => {
+test('历史副本无法读取时保留源文件，后续搬运仍可尝试', () => {
   const dir = tempDirOf();
   try {
-    writeFileSync(join(dir, 'src.jsonl'), 'payload');
-    // 目标侧同名同路径在真实布局里是文件；传目录让 hashOf 读盘失败，验证 catch 兜底。
-    const internals = SessionArchiveLayout as unknown as {
-      cleanupInterrupted(source: string, destination: string): void;
-    };
-    internals.cleanupInterrupted(join(dir, 'src.jsonl'), dir);
-    assert.equal(existsSync(join(dir, 'src.jsonl')), true, '清理失败不得删除源文件');
+    const read = vi.fn((): never => { throw new Error('读取中断'); });
+    const sessionArchives = new SessionArchiveLayout({ ...archiveFiles, readFileSync: read });
+    const main = sessionArchives.mainFileOf(dir, 'active');
+    mkdirSync(SessionArchiveLayout.archiveDirOf(dir));
+    writeFileSync(main, 'payload');
+    writeFileSync(sessionArchives.archivedFileOf(dir, 'active'), 'older');
+    const move = vi.spyOn(sessionArchives, 'moveFile').mockReturnValue('missing');
+    assert.equal(sessionArchives.archive(dir, 'active'), 'missing');
+    assert.equal(read.mock.calls.length, 1);
+    assert.equal(move.mock.calls.length, 1);
+    assert.equal(readFileSync(main, 'utf8'), 'payload');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -158,8 +142,26 @@ test('sweepTempFiles：名字以 .tmp 结尾的目录清理失败不阻断主流
     const legacy = join(dir, 'stale.tmp');
     mkdirSync(legacy, { recursive: true });
     utimesSync(legacy, new Date(0), new Date(0));
-    assert.equal(SessionArchiveLayout.sweepTempFiles(dir), 0);
+    const sessionArchives = new SessionArchiveLayout();
+    assert.equal(sessionArchives.sweepTempFiles(dir), 0);
     assert.equal(existsSync(legacy), true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('两个归档实例按各自时钟判断临时文件年龄', () => {
+  const dir = tempDirOf();
+  try {
+    const file = join(dir, 'sessions.tmp');
+    writeFileSync(file, 'pending');
+    utimesSync(file, new Date(10_000), new Date(10_000));
+    const recent = new SessionArchiveLayout(archiveFiles, () => 10_999);
+    const old = new SessionArchiveLayout(archiveFiles, () => 11_000);
+    assert.equal(recent.sweepTempFiles(dir, 1_000), 0);
+    assert.equal(existsSync(file), true);
+    assert.equal(old.sweepTempFiles(dir, 1_000), 1);
+    assert.equal(existsSync(file), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

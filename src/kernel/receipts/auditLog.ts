@@ -6,7 +6,7 @@ import type { AuditChainReport } from '../../contracts/ports/server/auditChainRe
 import type { AuditEvent } from '../../contracts/ports/server/auditEvent.ts';
 import type { AuditLogOptions } from '../../contracts/ports/server/auditLogOptions.ts';
 import { AuditChainFieldGuard } from './auditChainFieldGuard.ts';
-import { AtomicFileWriter } from '../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../util/api/fileAccess.ts';
 import { FileLock } from '../util/api/locks.ts';
 import { DurableJsonlAppender } from '../util/api/jsonl.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
@@ -392,7 +392,7 @@ export class AuditLog {
     if (!existsSync(target)) {
       throw new AttestError(ErrorCode.STORAGE_CORRUPT, '审计日志目标不存在，拒绝写链头');
     }
-    AtomicFileWriter.writeSync(
+    atomicFileWriter.writeSync(
       `${target}.head.json`,
       JSON.stringify({ seq: this.seq, prev: this.prev, size: statSync(target).size }),
       { durable: this.durable, ...(guard === undefined ? {} : { beforeRenameAttempt: guard }) },
@@ -454,7 +454,7 @@ export class AuditLog {
   private writeHeadState(seq: number, prev: string): void {
     const target = this.target!;
     if (!existsSync(target)) writeFileSync(target, '', { flag: 'wx' });
-    AtomicFileWriter.writeSync(`${target}.head.json`, JSON.stringify({ seq, prev, size: statSync(target).size }), {
+    atomicFileWriter.writeSync(`${target}.head.json`, JSON.stringify({ seq, prev, size: statSync(target).size }), {
       durable: this.durable,
     });
   }

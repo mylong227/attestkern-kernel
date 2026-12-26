@@ -49,7 +49,7 @@ import type { Embedding } from '../../../contracts/ports/model/embedding/embeddi
 import type { EmbeddingPort } from '../../../contracts/ports/model/embedding/embeddingPort.ts';
 import type { EmbedOptions } from '../../../contracts/ports/model/embedding/embedOptions.ts';
 import type { EmbeddingPreloadOutcome } from '../../../contracts/ports/model/embedding/embeddingPreloadOutcome.ts';
-import { AtomicFileWriter } from '../../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../../util/api/fileAccess.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { log } from '../../util/api/logging.ts';
@@ -470,7 +470,7 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
       ]);
       // 顺序：先 keys（共享写入器）、后带摘要头的 vectors（本地原子字节写）。
       // 任一步失败都让磁盘态不一致 ⇒ 读取侧整体拒用，不存在「读到错位缓存」的窗口。
-      AtomicFileWriter.writeSync(keysPath, keysText, { mode: 0o600 });
+      atomicFileWriter.writeSync(keysPath, keysText, { mode: 0o600 });
       this.writeBytesAtomically(vectorsPath, vectors);
       this.pending = 0;
       return true;

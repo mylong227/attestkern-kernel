@@ -43,7 +43,7 @@
       "note": "读源码文本做断言的测试文件数（目标 0）。"
     },
     "tests.v8Ignores": {
-      "max": 330,
+      "max": 327,
       "note": "阶段 5.7 按无豁免对照、回归用例和占位函数清理结果收紧上限。复核方法见 ADR-008。"
     },
     "tests.v8IgnoreUnindexed": {

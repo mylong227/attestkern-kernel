@@ -27,7 +27,9 @@ import { EnvVault } from '../../src/kernel/adapters/vault/envVault.ts';
 import { CredentialResolver } from '../../src/kernel/config/credentialResolver.ts';
 import { ReadonlyTraceReader } from '../../src/kernel/adapters/telemetry/readonlyTraceReader.ts';
 import { SessionEventReader } from '../../src/kernel/adapters/telemetry/sessionEventReader.ts';
-import { SessionArchiveLayout } from '../../src/kernel/util/sessionArchiveLayout.ts';
+import { SessionArchiveLayout } from '../../src/kernel/adapters/storage/sessionArchiveLayout.ts';
+
+const sessionArchives = new SessionArchiveLayout();
 import { Retry } from '../../src/kernel/util/concurrency/retry.ts';
 import { JsonObjectFile } from '../../src/kernel/util/jsonObjectFile.ts';
 import { LocalDay } from '../../src/kernel/util/localDay.ts';
@@ -590,9 +592,9 @@ test('SessionEventReader：归档冷存储回落（主目录无文件读 archive
   const dir = mkdtempSync(join(tmpdir(), 'trace-archive-'));
   try {
     const sessionId = 'sess_arch';
-    // 先落主目录再归档（用内核 SessionArchiveLayout 的静态语义搬进 archive/）。
+    // 先落主目录再归档（用内核 SessionArchiveLayout 的归档规则搬进 archive/）。
     writeFileSync(join(dir, `${sessionId}.jsonl`), JSON.stringify({ id: 'e1', type: 'assistant', timestamp: 't9' }), 'utf8');
-    assert.equal(SessionArchiveLayout.archive(dir, sessionId), 'moved');
+    assert.equal(sessionArchives.archive(dir, sessionId), 'moved');
     assert.ok(existsSync(join(dir, 'archive', `${sessionId}.jsonl`)));
     const reader = new SessionEventReader(dir);
     const events = await reader.load(sessionId);

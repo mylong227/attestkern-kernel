@@ -14,7 +14,8 @@ import { JsonlRuntimeTelemetry } from '../governance/telemetry/jsonlRuntimeTelem
 import { Runtime } from '../composition/runtime.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { AttestConfigInput } from './attestConfigInput.ts';
-import { ConfigFactory } from '../config/configFactory.ts';
+import { ConfigSnapshotComposer } from '../composition/configSnapshotComposer.ts';
+import { runtimeConfigInstaller } from '../config/runtimeConfigInstaller.ts';
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import { Agent } from '../composition/agent.ts';
 import { log } from '../util/logger.ts';
@@ -72,11 +73,8 @@ export class AttestKernelAssembler {
     return KernelEnv.withSnapshot(env, () => this.assembleCaptured(input, construct));
   }
 
-  private async assembleCaptured<T>(
-    input: AttestKernelInput,
-    construct: (parts: AttestKernelParts) => T,
-  ): Promise<T> {
-    // 在首次异步操作前固定宿主覆盖项，快捷模型和路由共用相同厂商预设。
+  /** 首次异步操作前固定配置。非法配置不会创建回执、工作台或遥测资源。 */
+  private prepare(input: AttestKernelInput) {
     const { configPart, maxSteps, sources } = new AttestConfigInput().resolve(input, KernelEnv.current());
     const workspaceRoot = resolve(
       input.workspaceRoot ?? configPart.workspaceRoot ?? this.cwd(),
@@ -94,10 +92,40 @@ export class AttestKernelAssembler {
         : (rawModel ?? this.defaultModel());
     // review-r20 P3：modelRouter 覆盖显式 model 的可行动告警放**这里**——只有本层知道
     // model 是显式传入（rawModel !== undefined）还是下面 defaultModel() 兜底填充的。
-    // 2026-12-12 CR5（回归）：文案改正——`ConfigFactory` 已消费 modelRouter，实际是它**覆盖**显式 model。
+    // 2026-12-12 CR5（回归）：文案改正——配置安装器已消费 modelRouter，实际是它**覆盖**显式 model。
     if (rawModel !== undefined && configPart.modelRouter !== undefined) {
       this.warnRouterOverridesModel(configPart.modelRouter);
     }
+    const snapshot = ConfigSnapshotComposer.compose({
+      ...configPart, workspaceRoot, maxSteps, model, storage,
+      // P0 AAT：一次接入缺省开启执行前审计决策记录；显式 `auditRecords:false` 可关。
+      auditRecords: configPart.auditRecords ?? true,
+      // P0 CTA：一次接入缺省 shadow（先攒误报证据，不改变行为）；显式 off/enforce 可覆盖。
+      ctaMode: configPart.ctaMode ?? 'shadow',
+      // 效果日志：一次接入缺省开（崩溃恢复对账）；显式 false 关。
+      effectJournal: configPart.effectJournal ?? true,
+    }, KernelEnv.current());
+    return { snapshot, maxSteps, sources, workspaceRoot, storage, model };
+  }
+
+  private async loadPlugins(pluginStack: AttestKernelParts['config']['pluginStack']): Promise<void> {
+    if (pluginStack === undefined) return;
+    try {
+      const loaded = await pluginStack.loadInstalled();
+      if (loaded.length > 0) log.info('embed.plugins.loaded', { plugins: loaded });
+    } catch (error) {
+      // 半初始化插件必须先回收，外层仍负责释放 runtime。
+      await pluginStack.disposeAll().catch(() => undefined);
+      throw error;
+    }
+  }
+
+  private async assembleCaptured<T>(
+    input: AttestKernelInput,
+    construct: (parts: AttestKernelParts) => T,
+  ): Promise<T> {
+    const { snapshot, maxSteps, sources, workspaceRoot, storage, model } = this.prepare(input);
+    const configPart = snapshot.legacy;
 
     // ---- 回执链（先建：事件观察者要挂它） ----
     const receiptOptions = ReceiptAssembler.resolveOptions(input.receipts);
@@ -122,21 +150,10 @@ export class AttestKernelAssembler {
     const userResponder: UserResponder | undefined = configPart.userResponder ?? hub;
     const telemetry = this.telemetry.resolve(input.telemetry, workspaceRoot, configPart.runtimeTelemetry);
 
-    const config = ConfigFactory.build({
-      ...configPart,
-      workspaceRoot,
-      maxSteps,
-      model,
-      storage,
+    const config = runtimeConfigInstaller.assemble(snapshot, {
       events: observedEvents,
-      // P0 AAT：一次接入缺省开启执行前审计决策记录；显式 `auditRecords:false` 可关。
-      auditRecords: configPart.auditRecords ?? true,
-      // P0 CTA：一次接入缺省 shadow（先攒误报证据，不改变行为）；显式 off/enforce 可覆盖。
-      ctaMode: configPart.ctaMode ?? 'shadow',
-      // 效果日志：一次接入缺省开（崩溃恢复对账）；显式 false 关。
-      effectJournal: configPart.effectJournal ?? true,
       ...(userResponder === undefined ? {} : { userResponder }),
-      // 显式 undefined 也要写回：`telemetry:false` 必须能压过 `config.runtimeTelemetry`。
+      // 显式 undefined 也要写回，确保 telemetry:false 覆盖 config.runtimeTelemetry。
       runtimeTelemetry: telemetry,
     });
     const runtime = await Runtime.createRuntime(config);
@@ -148,67 +165,52 @@ export class AttestKernelAssembler {
     // 变成永久。dispose 自身失败不遮蔽原始错误（保留第一现场）。
     // 2026-12-12 CR5（回归）：`new Agent(runtime)` 也在 try 内——Agent 构造会解析 interjection
     // 词表（非法配置抛 INVALID_ARGUMENT）并在 try 之外时让同一个「永久化」失败形态重现。
-    let agent: Agent;
     try {
-      agent = new Agent(runtime);
+      const agent = new Agent(runtime);
+      await this.loadPlugins(config.pluginStack);
+      // ---- 宿主服务器（listen 失败即整体失败：不返回「看起来有 UI」的半成品） ----
+      const pluginStack = config.pluginStack;
+      const { workbench, mcp, mcpServe } = await this.startHosting({
+        runtime,
+        workspaceRoot,
+        storage,
+        hub,
+        workbenchOptions,
+        pluginStack,
+        mcp: input.mcp,
+        mcpServe: input.mcpServe,
+      });
 
-    // ---- 插件装载（enabled ⇒ 启动即装载；逐件告警不断链） ----
-    if (config.pluginStack !== undefined) {
-      try {
-        const loaded = await config.pluginStack.loadInstalled();
-        if (loaded.length > 0) {
-          log.info('embed.plugins.loaded', { plugins: loaded });
-        }
-      } catch (error) {
-        // 半初始化插件必须回收（worker 线程不会自己退出）。
-        await config.pluginStack.disposeAll().catch(() => undefined);
-        throw error;
-      }
-    }
-
-    // ---- 宿主服务器（listen 失败即整体失败：不返回「看起来有 UI」的半成品） ----
-    const pluginStack = config.pluginStack;
-    const { workbench, mcp, mcpServe } = await this.startHosting({
-      runtime,
-      workspaceRoot,
-      storage,
-      hub,
-      workbenchOptions,
-      pluginStack,
-      mcp: input.mcp,
-      mcpServe: input.mcpServe,
-    });
-
-    // 只允许输出已验证的标量及其来源，禁止序列化端口、环境或原始配置。
-    log.info('config.resolved', {
-      sources,
-      effective: {
-        maxSteps, ctaMode: config.ctaMode, auditRecords: config.auditRecords,
-        effectJournal: config.effectJournal, intentPolicy: runtime.intentPolicyMode,
-      },
-    });
-    return construct({
-      workspaceRoot,
-      config,
-      runtime,
-      agent,
-      model,
-      storage,
-      events: observedEvents,
-      ...(workbench === undefined ? {} : { workbench }),
-      ...(mcp === undefined ? {} : { mcp }),
-      ...(mcpServe === undefined ? {} : { mcpServe }),
-      ...(receipts === undefined
-        ? {}
-        : {
-            receipts: receipts.handle,
-            ...(receipts.certificatesDir === undefined
-              ? {}
-              : { certificatesDir: receipts.certificatesDir }),
-            ...(receipts.signer === undefined ? {} : { certificateSigner: receipts.signer }),
-          }),
-      ...(telemetry === undefined ? {} : { telemetry }),
-    });
+      // 只允许输出已验证的标量及其来源，禁止序列化端口、环境或原始配置。
+      log.info('config.resolved', {
+        sources,
+        effective: {
+          maxSteps, ctaMode: config.ctaMode, auditRecords: config.auditRecords,
+          effectJournal: config.effectJournal, intentPolicy: runtime.intentPolicyMode,
+        },
+      });
+      return construct({
+        workspaceRoot,
+        config,
+        runtime,
+        agent,
+        model,
+        storage,
+        events: observedEvents,
+        ...(workbench === undefined ? {} : { workbench }),
+        ...(mcp === undefined ? {} : { mcp }),
+        ...(mcpServe === undefined ? {} : { mcpServe }),
+        ...(receipts === undefined
+          ? {}
+          : {
+              receipts: receipts.handle,
+              ...(receipts.certificatesDir === undefined
+                ? {}
+                : { certificatesDir: receipts.certificatesDir }),
+              ...(receipts.signer === undefined ? {} : { certificateSigner: receipts.signer }),
+            }),
+        ...(telemetry === undefined ? {} : { telemetry }),
+      });
     } catch (error) {
       await runtime.dispose?.().catch(() => undefined);
       throw error;

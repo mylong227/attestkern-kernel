@@ -19,6 +19,10 @@
       "reason": "/eval 提供检索融合与消融实验。"
     },
     {
+      "file": "src/kernel/adapters/storage/api/archive.ts",
+      "reason": "/maintenance 与遥测读取器共用存储模块的归档布局。"
+    },
+    {
       "file": "src/kernel/adapters/storage/api/checkpoint.ts",
       "reason": "/maintenance 提供检查点管理。"
     },
@@ -1336,10 +1340,6 @@
     },
     {
       "file": "src/contracts/ports/autonomy/graphSummary.ts",
-      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
-    },
-    {
-      "file": "src/contracts/ports/telemetry/traceIntrospection/traceFilter.ts",
       "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
     },
     {

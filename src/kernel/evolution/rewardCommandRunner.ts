@@ -12,7 +12,7 @@ import type { VerifiableCodeRewardOptions } from "./verifiableReward/verifiableC
 /** 统一执行奖励命令，临时代码只存活到本次沙箱裁决和执行结束。 */
 export class RewardCommandRunner {
   public constructor(
-    private readonly execute: typeof AsyncChildProcess.spawnSyncAsync,
+    private readonly processes: AsyncChildProcess,
     private readonly sandboxFor: (cwd?: string) => NonNullable<VerifiableCodeRewardOptions['sandbox']>,
     private readonly files: {
       readonly pathFor: (extension: string) => string;
@@ -94,13 +94,13 @@ export class RewardCommandRunner {
   }
 
   private async succeeds(command: string, cwd: string | undefined): Promise<boolean> {
-    const result = await this.execute(command, [], { cwd, encoding: 'utf8', shell: true, timeout: 120_000 });
+    const result = await this.processes.spawnSyncAsync(command, [], { cwd, encoding: 'utf8', shell: true, timeout: 120_000 });
     return result.status === 0;
   }
 }
 
 export const rewardCommandRunner = new RewardCommandRunner(
-  AsyncChildProcess.spawnSyncAsync,
+  new AsyncChildProcess(),
   (cwd) => new PolicySandbox({ workspaceRoot: cwd ?? process.cwd() }),
   {
     pathFor: (extension) => join(

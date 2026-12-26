@@ -2,6 +2,9 @@ import type { z } from 'zod';
 
 import type { ConfigSlice } from '../config/schema/configSlice.ts';
 import type { ModuleContribution } from './moduleContribution.ts';
+import { agentLimitsSlice } from '../config/slices/agentLimitsSlice.ts';
+import { memoryConsolidationSlice } from '../config/slices/memoryConsolidationSlice.ts';
+import { spillStorageSlice } from '../config/slices/spillStorageSlice.ts';
 import { costBudgetSlice } from '../config/slices/costBudgetSlice.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import { runtimePolicySlice } from '../config/slices/runtimePolicySlice.ts';
@@ -57,11 +60,11 @@ export const MODULE_MANIFEST = Object.freeze([
     installer: (_ctx, startup) => ({ flags: RuntimeFlags.resolve(startup?.flags) }),
   }),
   moduleOf({
-    id: 'context-memory', requires: ['model-access', 'persistence'], configSlices: [repoMapCacheSlice],
+    id: 'context-memory', requires: ['model-access', 'persistence'], configSlices: [repoMapCacheSlice, memoryConsolidationSlice],
     ...ContextMemoryContribution.bind(ServiceKeys.model, optionalModuleKeys.embedding, () => new RepoMapInjectorFactory()),
   }),
   moduleOf({
-    id: 'persistence', requires: [], configSlices: [],
+    id: 'persistence', requires: [], configSlices: [spillStorageSlice],
     ...StorageContribution.bind(ServiceKeys.storage),
   }),
   moduleOf({
@@ -79,7 +82,7 @@ export const MODULE_MANIFEST = Object.freeze([
     }),
   }),
   moduleOf({
-    id: 'extensions-autonomy', requires: ['tools'], configSlices: [],
+    id: 'extensions-autonomy', requires: ['tools'], configSlices: [agentLimitsSlice],
     ...ExtensionContribution.bind(optionalModuleKeys.hooks),
   }),
   moduleOf({

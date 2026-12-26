@@ -9,7 +9,7 @@ import { ENV } from '../../../contracts/ports/config/envName.ts';
 import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 import { Bm25Index } from '../../search/bm25Index.ts';
 import { ArrayAt } from '../../../foundation/arrayAt.ts';
-import { AtomicFileWriter } from '../../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../../util/api/fileAccess.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { log } from '../../util/api/logging.ts';
 import type { TextCodec } from './aesGcmTextCodec.ts';
@@ -604,7 +604,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     if (guard) {
       const lines = this.facts.map((fact) => this.codec.encode(JSON.stringify(fact))).join('\n') + '\n';
       guard();
-      AtomicFileWriter.writeSync(this.path, lines, { mode: 0o600, durable: true });
+      atomicFileWriter.writeSync(this.path, lines, { mode: 0o600, durable: true });
     }
     this.graph?.rebuild(MemoryGovernance.scoped(this.facts, this.scopeId), this.clock());
   }

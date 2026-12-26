@@ -3,11 +3,12 @@ import { mkdir, open, readdir, readFile, stat, truncate } from 'node:fs/promises
 import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { AsyncFileLock, FileSessionLease } from '../../util/api/locks.ts';
-import { AtomicFileWriter } from '../../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../../util/api/fileAccess.ts';
 import { DurableJsonlAppender } from '../../util/api/jsonl.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { log } from '../../util/api/logging.ts';
-import { SessionArchiveLayout, SessionEventValidator, SessionFileCodec } from '../../util/api/sessionArchive.ts';
+import { SessionArchiveLayout } from './sessionArchiveLayout.ts';
+import { SessionEventValidator, SessionFileCodec } from '../../util/api/sessionArchive.ts';
 import { SessionSummaryBuilder } from './sessionSummaryBuilder.ts';
 import { SessionSummarySidecar } from './sessionSummarySidecar.ts';
 import { SessionAttachmentSpiller } from './sessionAttachmentSpiller.ts';
@@ -37,6 +38,7 @@ export class JsonlStorage implements StoragePort {
 
   /** 大附件外置器：落盘副本只留 path，读回时由 ContextAssembler 水合。 */
   private readonly spiller: SessionAttachmentSpiller;
+  private readonly archives = new SessionArchiveLayout();
   private readonly summaries = new SessionSummarySidecar();
   private readonly lease = new FileSessionLease((id) => this.fileOf(id));
 
@@ -67,7 +69,7 @@ export class JsonlStorage implements StoragePort {
   public async save(sessionId: string, events: readonly SessionEvent[]): Promise<void> {
     const text = await this.serialize(sessionId, events);
     await this.withWriteLock(sessionId, async (file, guard) => {
-      await AtomicFileWriter.write(file, text, { mode: 0o600, beforeRenameAttempt: guard });
+      await atomicFileWriter.write(file, text, { mode: 0o600, beforeRenameAttempt: guard });
       this.remember(sessionId, await stat(file), events);
       await this.writeSummary(sessionId, events);
     });
@@ -115,7 +117,7 @@ export class JsonlStorage implements StoragePort {
   public async load(sessionId: string): Promise<readonly SessionEvent[]> {
     // 归档冷存储：主目录找不到时读 `archive/` 里的副本（否则「打开归档会话」会得到空历史，
     // 看起来像历史丢了 —— 比报错更糟）。找不到时退回主目录路径，交由下面的 ENOENT 分支处理。
-    const file = SessionArchiveLayout.find(this.directory, sessionId) ?? this.fileOf(sessionId);
+    const file = this.archives.find(this.directory, sessionId) ?? this.fileOf(sessionId);
     let content: string;
     try {
       content = await readFile(file, 'utf8');
@@ -251,7 +253,7 @@ export class JsonlStorage implements StoragePort {
     await mkdir(this.directory, { recursive: true });
     const file = this.fileOf(sessionId);
     return AsyncFileLock.run(file, async (guard) => {
-      SessionArchiveLayout.ensureMain(this.directory, sessionId);
+      this.archives.ensureMain(this.directory, sessionId);
       return write(file, guard);
     });
   }
@@ -344,7 +346,7 @@ export class JsonlStorage implements StoragePort {
    * @returns 该会话对应的 .jsonl 文件绝对/相对路径。
    */
   private fileOf(sessionId: string): string {
-    return SessionArchiveLayout.mainFileOf(this.directory, sessionId);
+    return this.archives.mainFileOf(this.directory, sessionId);
   }
 
   /**
@@ -362,11 +364,7 @@ export class JsonlStorage implements StoragePort {
   private parseLines(content: string): readonly SessionEvent[] {
     const events: SessionEvent[] = [];
     const body = content.startsWith('\uFEFF') ? content.slice(1) : content;
-    const lines = body.split('\n');
-    for (let i = 0; i < lines.length; i += 1) {
-      // i < lines.length，下标必命中；`?? ''` 只为类型收口。
-      /* v8 ignore next 1 */
-      const line = lines[i] ?? '';
+    for (const line of body.split('\n')) {
       if (line.trim() === '') {
         continue;
       }

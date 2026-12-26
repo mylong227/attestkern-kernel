@@ -19,15 +19,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import {
-chmodSync,
-closeSync,
-fsyncSync,
-mkdirSync,
-openSync,
-renameSync,
-statSync,
-unlinkSync,
-writeFileSync,
+  chmodSync, closeSync, fsyncSync, mkdirSync, openSync, renameSync, statSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { chmod, mkdir, open, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
@@ -36,10 +28,31 @@ import type { AtomicWriteOptions } from "./atomicFileWriter/atomicWriteOptions.t
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 export type { AtomicWriteOptions } from "./atomicFileWriter/atomicWriteOptions.ts";
 
+/** 只暴露写入与替换时实际用到的文件操作。 */
+export const atomicFileSystem = Object.freeze({
+  chmodSync, closeSync, fsyncSync, mkdirSync, openSync, renameSync, unlinkSync, writeFileSync,
+  chmod, mkdir, open, rename, unlink, writeFile,
+  stat: (path: string) => stat(path),
+  statSync: (path: string) => statSync(path),
+});
+
+const atomicTiming = Object.freeze({
+  randomBytes: (size: number) => randomBytes(size),
+  jitter: () => Math.random(),
+  wait: (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)),
+  waitSync: (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms),
+});
+
 /** 原子文件写入器（无状态）。 */
 export class AtomicFileWriter {
   /** `rename` 最多尝试次数（含首次）。 */
   private static readonly MAX_RENAME_ATTEMPTS = 20;
+
+  public constructor(
+    private readonly files = atomicFileSystem,
+    private readonly host: Pick<NodeJS.Process, 'pid' | 'platform'> = process,
+    private readonly timing = atomicTiming,
+  ) {}
 
   /**
    * 原子写入文本（父目录不存在时自动创建）。
@@ -48,12 +61,12 @@ export class AtomicFileWriter {
    * @param options 权限保留、耐久性与测试钩子等选项。
    * @returns 写入完成（rename 已落地）。
    */
-  public static async write(
+  public async write(
     target: string,
     content: string,
     options: AtomicWriteOptions = {},
   ): Promise<void> {
-    await AtomicFileWriter.writeBytes(target, Buffer.from(content, 'utf8'), options);
+    await this.writeBytes(target, Buffer.from(content, 'utf8'), options);
   }
 
   /**
@@ -66,14 +79,14 @@ export class AtomicFileWriter {
    * @param options 权限保留、耐久性与测试钩子等选项。
    * @returns 写入完成（rename 已落地）。
    */
-  public static async writeBytes(
+  public async writeBytes(
     target: string,
     bytes: Uint8Array,
     options: AtomicWriteOptions = {},
   ): Promise<void> {
-    await mkdir(dirname(target), { recursive: true });
-    const mode = AtomicFileWriter.resolveMode(await AtomicFileWriter.modeOf(target), options);
-    await AtomicFileWriter.commit(target, bytes, mode, options);
+    await this.files.mkdir(dirname(target), { recursive: true });
+    const mode = AtomicFileWriter.resolveMode(await this.modeOf(target), options);
+    await this.commit(target, bytes, mode, options);
   }
 
   /**
@@ -86,45 +99,45 @@ export class AtomicFileWriter {
    * @param options 权限保留、耐久性与测试钩子等选项。
    * @returns 写入完成（rename 已落地）。
    */
-  public static writeSync(
+  public writeSync(
     target: string,
     content: string,
     options: AtomicWriteOptions = {},
   ): void {
-    mkdirSync(dirname(target), { recursive: true });
-    const mode = AtomicFileWriter.resolveMode(AtomicFileWriter.modeOfSync(target), options);
-    const temp = AtomicFileWriter.tempPathOf(target);
+    this.files.mkdirSync(dirname(target), { recursive: true });
+    const mode = AtomicFileWriter.resolveMode(this.modeOfSync(target), options);
+    const temp = this.tempPathOf(target);
     let renamed = false;
     try {
       if (options.durable === true) {
-        const fd = openSync(temp, 'w', mode);
+        const fd = this.files.openSync(temp, 'w', mode);
         try {
-          writeFileSync(fd, content, 'utf8');
-          fsyncSync(fd);
+          this.files.writeFileSync(fd, content, 'utf8');
+          this.files.fsyncSync(fd);
         } finally {
-          closeSync(fd);
+          this.files.closeSync(fd);
         }
       } else {
-        writeFileSync(temp, content, mode === undefined ? {} : { encoding: 'utf8', mode });
+        this.files.writeFileSync(temp, content, mode === undefined ? {} : { encoding: 'utf8', mode });
       }
-      if (mode !== undefined && process.platform !== 'win32') {
+      if (mode !== undefined && this.host.platform !== 'win32') {
         try {
-          chmodSync(temp, mode);
+          this.files.chmodSync(temp, mode);
         } catch {
           // 权限保留是尽力而为：不改写「内容已完整」这一事实。
         }
       }
-      AtomicFileWriter.renameWithRetrySync(temp, target, {
+      this.renameWithRetrySync(temp, target, {
         ...(options.beforeRenameAttempt === undefined
           ? {}
           : { beforeAttempt: options.beforeRenameAttempt }),
       });
       renamed = true;
-      if (options.durable === true) AtomicFileWriter.syncDirectorySync(dirname(target));
+      if (options.durable === true) this.syncDirectorySync(dirname(target));
     } finally {
       if (!renamed) {
         try {
-          unlinkSync(temp);
+          this.files.unlinkSync(temp);
         } catch {
           // 临时文件可能根本没创建；清理失败不影响原始错误。
         }
@@ -137,8 +150,8 @@ export class AtomicFileWriter {
    * @param target 目标绝对路径。
    * @returns 无返回值。
    */
-  public static async remove(target: string): Promise<void> {
-    await unlink(target).catch((error: unknown) => {
+  public async remove(target: string): Promise<void> {
+    await this.files.unlink(target).catch((error: unknown) => {
       if (AtomicFileWriter.codeOf(error) !== 'ENOENT') throw error;
     });
   }
@@ -150,12 +163,12 @@ export class AtomicFileWriter {
    * @param beforeAttempt 每次尝试前的测试或 fencing 钩子。
    * @returns 无返回值。
    */
-  public static renamePathSync(
+  public renamePathSync(
     from: string,
     to: string,
     beforeAttempt?: ((attempt: number) => void) | undefined,
   ): void {
-    AtomicFileWriter.renameWithRetrySync(from, to, {
+    this.renameWithRetrySync(from, to, {
       targetKind: 'any',
       ...(beforeAttempt === undefined ? {} : { beforeAttempt }),
     });
@@ -169,17 +182,17 @@ export class AtomicFileWriter {
    * @param options 耐久性与测试钩子。
    * @returns 无返回值。
    */
-  private static async commit(
+  private async commit(
     target: string,
     payload: string | Uint8Array,
     mode: number | undefined,
     options: AtomicWriteOptions,
   ): Promise<void> {
-    const temp = AtomicFileWriter.tempPathOf(target);
+    const temp = this.tempPathOf(target);
     let renamed = false;
     try {
       if (options.durable === true) {
-        const handle = await open(temp, 'w', mode);
+        const handle = await this.files.open(temp, 'w', mode);
         try {
           await handle.writeFile(payload);
           await handle.sync();
@@ -187,17 +200,17 @@ export class AtomicFileWriter {
           await handle.close();
         }
       } else {
-        await writeFile(temp, payload, mode === undefined ? {} : { mode });
+        await this.files.writeFile(temp, payload, mode === undefined ? {} : { mode });
       }
-      if (mode !== undefined && process.platform !== 'win32') {
-        await chmod(temp, mode).catch(() => undefined);
+      if (mode !== undefined && this.host.platform !== 'win32') {
+        await this.files.chmod(temp, mode).catch(() => undefined);
       }
-      await AtomicFileWriter.renameWithRetry(temp, target, options.beforeRenameAttempt);
+      await this.renameWithRetry(temp, target, options.beforeRenameAttempt);
       renamed = true;
-      if (options.durable === true) await AtomicFileWriter.syncDirectory(dirname(target));
+      if (options.durable === true) await this.syncDirectory(dirname(target));
     } finally {
       if (!renamed) {
-        await unlink(temp).catch(() => undefined);
+        await this.files.unlink(temp).catch(() => undefined);
       }
     }
   }
@@ -221,10 +234,10 @@ export class AtomicFileWriter {
    * @param target 目标路径。
    * @returns `mode & 0o777`；文件不存在或平台为 Windows 时 undefined。
    */
-  private static async modeOf(target: string): Promise<number | undefined> {
-    if (process.platform === 'win32') return undefined;
+  private async modeOf(target: string): Promise<number | undefined> {
+    if (this.host.platform === 'win32') return undefined;
     try {
-      const info = await stat(target);
+      const info = await this.files.stat(target);
       return info.isFile() ? info.mode & 0o777 : undefined;
     } catch (error) {
       if (AtomicFileWriter.codeOf(error) === 'ENOENT') return undefined;
@@ -237,10 +250,10 @@ export class AtomicFileWriter {
    * @param target 目标路径。
    * @returns `mode & 0o777`；文件不存在或平台为 Windows 时 undefined。
    */
-  private static modeOfSync(target: string): number | undefined {
-    if (process.platform === 'win32') return undefined;
+  private modeOfSync(target: string): number | undefined {
+    if (this.host.platform === 'win32') return undefined;
     try {
-      const info = statSync(target);
+      const info = this.files.statSync(target);
       return info.isFile() ? info.mode & 0o777 : undefined;
     } catch (error) {
       if (AtomicFileWriter.codeOf(error) === 'ENOENT') return undefined;
@@ -253,9 +266,9 @@ export class AtomicFileWriter {
    * @param target 目标路径。
    * @returns 临时文件绝对路径。
    */
-  private static tempPathOf(target: string): string {
-    const suffix = randomBytes(6).toString('hex');
-    return join(dirname(target), `.${basename(target)}.attestkern-${String(process.pid)}-${suffix}.tmp`);
+  private tempPathOf(target: string): string {
+    const suffix = this.timing.randomBytes(6).toString('hex');
+    return join(dirname(target), `.${basename(target)}.attestkern-${String(this.host.pid)}-${suffix}.tmp`);
   }
 
   /**
@@ -263,10 +276,10 @@ export class AtomicFileWriter {
    * @param dir 目录。
    * @returns 无返回值。
    */
-  private static async syncDirectory(dir: string): Promise<void> {
-    if (process.platform === 'win32') return;
+  private async syncDirectory(dir: string): Promise<void> {
+    if (this.host.platform === 'win32') return;
     try {
-      const handle = await open(dir, 'r');
+      const handle = await this.files.open(dir, 'r');
       try {
         await handle.sync();
       } finally {
@@ -282,14 +295,14 @@ export class AtomicFileWriter {
    * @param dir 目录。
    * @returns 无返回值。
    */
-  private static syncDirectorySync(dir: string): void {
-    if (process.platform === 'win32') return;
+  private syncDirectorySync(dir: string): void {
+    if (this.host.platform === 'win32') return;
     try {
-      const fd = openSync(dir, 'r');
+      const fd = this.files.openSync(dir, 'r');
       try {
-        fsyncSync(fd);
+        this.files.fsyncSync(fd);
       } finally {
-        closeSync(fd);
+        this.files.closeSync(fd);
       }
     } catch {
       // 同异步版本：可选耐久性失败不上抛。
@@ -304,25 +317,25 @@ export class AtomicFileWriter {
    * @returns 无返回值。
    * @throws 超过重试次数或不可恢复错误。
    */
-  private static async renameWithRetry(
+  private async renameWithRetry(
     from: string,
     to: string,
     beforeAttempt?: ((attempt: number) => void) | undefined,
   ): Promise<void> {
-    AtomicFileWriter.assertReplaceableTarget(to);
+    this.assertReplaceableTarget(to);
     let last: unknown;
     for (let attempt = 0; attempt < AtomicFileWriter.MAX_RENAME_ATTEMPTS; attempt += 1) {
       try {
         beforeAttempt?.(attempt);
-        await rename(from, to);
+        await this.files.rename(from, to);
         return;
       } catch (error) {
         last = error;
         if (!AtomicFileWriter.retryable(error)) throw error;
         // Windows 上读者用普通 `readFile` 打开目标时，rename 会短暂 EPERM（目标句柄未共享 delete）。
         // 退避上限 100ms：持续读压力下也能在 ~1.5s 内等到一个关闭窗口；仍失败则如实报错。
-        const delay = Math.min(100, 5 * 2 ** attempt) + Math.floor(Math.random() * 10);
-        await new Promise((resolve) => setTimeout(resolve, delay));
+        const delay = Math.min(100, 5 * 2 ** attempt) + Math.floor(this.timing.jitter() * 10);
+        await this.timing.wait(delay);
       }
     }
     throw new AttestError(ErrorCode.INTERNAL_ERROR, 
@@ -340,7 +353,7 @@ export class AtomicFileWriter {
    * @returns 无返回值。
    * @throws 超过重试次数或不可恢复错误。
    */
-  private static renameWithRetrySync(
+  private renameWithRetrySync(
     from: string,
     to: string,
     options: {
@@ -348,18 +361,18 @@ export class AtomicFileWriter {
       readonly targetKind?: 'file' | 'any' | undefined;
     } = {},
   ): void {
-    if (options.targetKind !== 'any') AtomicFileWriter.assertReplaceableTarget(to);
+    if (options.targetKind !== 'any') this.assertReplaceableTarget(to);
     let last: unknown;
     for (let attempt = 0; attempt < AtomicFileWriter.MAX_RENAME_ATTEMPTS; attempt += 1) {
       try {
         options.beforeAttempt?.(attempt);
-        renameSync(from, to);
+        this.files.renameSync(from, to);
         return;
       } catch (error) {
         last = error;
         if (!AtomicFileWriter.retryable(error)) throw error;
-        const delay = Math.min(100, 5 * 2 ** attempt) + Math.floor(Math.random() * 10);
-        AtomicFileWriter.sleepSync(delay);
+        const delay = Math.min(100, 5 * 2 ** attempt) + Math.floor(this.timing.jitter() * 10);
+        this.timing.waitSync(delay);
       }
     }
     throw new AttestError(ErrorCode.INTERNAL_ERROR, 
@@ -367,15 +380,6 @@ export class AtomicFileWriter {
         `；原因：${String(ErrorMessage.of(last))}`,
       { cause: last },
     );
-  }
-
-  /**
-   * 同步等待（仅供 rename 退避使用）。
-   * @param ms 毫秒。
-   * @returns 无返回值。
-   */
-  private static sleepSync(ms: number): void {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   }
 
   /**
@@ -389,9 +393,9 @@ export class AtomicFileWriter {
   }
 
   /** 目标必须是普通文件或不存在；目录等类型立即失败，不做无意义重试。 */
-  private static assertReplaceableTarget(target: string): void {
+  private assertReplaceableTarget(target: string): void {
     try {
-      if (statSync(target).isFile()) return;
+      if (this.files.statSync(target).isFile()) return;
     } catch (error) {
       if (AtomicFileWriter.codeOf(error) === 'ENOENT') return;
       throw error;
@@ -410,3 +414,6 @@ export class AtomicFileWriter {
       : undefined;
   }
 }
+
+/** 同一份不可变的系统适配器。临时文件、重试与错误状态只属于本次调用。 */
+export const atomicFileWriter = Object.freeze(new AtomicFileWriter());

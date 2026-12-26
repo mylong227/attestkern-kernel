@@ -4,6 +4,8 @@ import type { LongTaskVerifyResult } from "../longTaskCatalog/longTaskVerifyResu
 import { VERIFY_OUTPUT_BYTES } from "./longTaskCatalogValues.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
+const verifier = new VerifyCommandRunner();
+
 export class LongTaskVerify {
   /**
    * 在隔离仓库里跑一次验证命令。
@@ -19,7 +21,7 @@ export class LongTaskVerify {
     if (verifierPath !== undefined && spec.verifyCommand.trim() !== 'node verify.mjs') {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, '独立评分文件需要任务声明 node verify.mjs');
     }
-    const outcome = await VerifyCommandRunner.run(
+    const outcome = await verifier.run(
       verifierPath === undefined ? spec.verifyCommand : process.execPath,
       cwd,
       spec.timeoutMs,

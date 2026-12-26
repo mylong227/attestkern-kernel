@@ -11,8 +11,7 @@
  *  - **零第三方依赖**：只用 node 内置模块。
  */
 
-import type { ChildProcess } from 'node:child_process';
-import { spawn } from 'node:child_process';
+import type { LaunchProcess } from './asyncChildProcess/launchProcess.ts';
 import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { AsyncChildProcess } from './asyncChildProcess.ts';
@@ -25,6 +24,12 @@ import type { OutputState } from "./verifyCommandRunner/outputState.ts";
  * 受控验证命令执行器（无状态，可复用）。
  */
 export class VerifyCommandRunner {
+  public constructor(
+    private readonly processes: AsyncChildProcess = new AsyncChildProcess(),
+    private readonly host: Pick<NodeJS.Process, 'platform' | 'kill'> = process,
+    private readonly timers: Pick<typeof globalThis, 'setTimeout' | 'clearTimeout'> = globalThis,
+  ) {}
+
   /** 缺省超时（毫秒）：验证命令不该把回合挂住。 */
   public static readonly DEFAULT_TIMEOUT_MS = 120_000;
   /** 缺省输出上限（字节）：验证只需要失败摘要，不需要全量日志。 */
@@ -41,7 +46,7 @@ export class VerifyCommandRunner {
    * @param maxOutputBytes 合并输出上限（字节；<=0 时用缺省值）。
    * @returns 执行结果（含退出码 / 输出 / 是否超时 / 是否真的跑起来）。
    */
-  public static async run(
+  public async run(
     command: string,
     cwd: string,
     timeoutMs = VerifyCommandRunner.DEFAULT_TIMEOUT_MS,
@@ -56,15 +61,14 @@ export class VerifyCommandRunner {
         : VerifyCommandRunner.DEFAULT_MAX_OUTPUT_BYTES;
     const state: OutputState = { chunks: [], bytes: 0, truncated: false };
     return new Promise<VerifyCommandOutcome>((resolve) => {
-      let child: ChildProcess;
+      let child: ReturnType<LaunchProcess>;
       try {
-        child = spawn(command, args ?? [], {
+        child = this.processes.start(command, args ?? [], {
           cwd,
           env: adapterEnvironment.childProcess(),
           shell: args === undefined,
           stdio: ['ignore', 'pipe', 'pipe'],
-          detached: process.platform !== 'win32',
-          windowsHide: true,
+          detached: this.host.platform !== 'win32',
         });
       } catch (error) {
         resolve(VerifyCommandRunner.notRun(error));
@@ -81,7 +85,7 @@ export class VerifyCommandRunner {
       const finish = (exitCode: number | null, timedOut: boolean, error?: string): void => {
         if (settled) return;
         settled = true;
-        if (deadline.handle !== undefined) clearTimeout(deadline.handle);
+        if (deadline.handle !== undefined) this.timers.clearTimeout(deadline.handle);
         child.stdout?.destroy();
         child.stderr?.destroy();
         const output = Buffer.concat(state.chunks).toString('utf8');
@@ -95,14 +99,14 @@ export class VerifyCommandRunner {
           error,
         });
       };
-      VerifyCommandRunner.collect(child.stdout, state, cap);
-      VerifyCommandRunner.collect(child.stderr, state, cap);
-      deadline.handle = setTimeout(() => {
+      this.collect(child.stdout, state, cap);
+      this.collect(child.stderr, state, cap);
+      deadline.handle = this.timers.setTimeout(() => {
         // 2026-12-12 CR4：杀树必须**等它完成**再报 timedOut。Windows 分支此前用同步
         // `spawnSync('taskkill')`（本运行时硬拦 ⇒ EBUSY）并静默退化为 `child.kill()` 单进程语义，
         // 而 `shell:true` 的直接子进程只是 cmd.exe，npm/node 树仍在写工作区，返回值却说已终止。
         deadlineFired = true;
-        void VerifyCommandRunner.terminate(child).finally(() => {
+        void this.terminate(child).finally(() => {
           finish(null, true, timeoutMessage());
         });
       }, budget);
@@ -123,7 +127,7 @@ export class VerifyCommandRunner {
    * @param cap 合并字节上限。
    * @returns 无返回值。
    */
-  private static collect(
+  private collect(
     stream: NodeJS.ReadableStream | null,
     state: OutputState,
     cap: number,
@@ -152,7 +156,7 @@ export class VerifyCommandRunner {
    * @param child 子进程句柄。
    * @returns 杀树动作完成（尽力而为，不抛）。
    */
-  private static async terminate(child: ChildProcess): Promise<void> {
+  private async terminate(child: ReturnType<LaunchProcess>): Promise<void> {
     const pid = child.pid;
     if (pid === undefined) {
       try {
@@ -162,17 +166,11 @@ export class VerifyCommandRunner {
       }
       return;
     }
-    if (process.platform === 'win32') {
+    if (this.host.platform === 'win32') {
       try {
         // 2026-12-12 CR5：等 taskkill 退出，但**有上界**——taskkill 自身可能挂住，
         // 不能让它把「超时返回」变成永不返回（调用方是长任务评测的判定腿）。
-        await Promise.race([
-          AsyncChildProcess.spawnSyncAsync('taskkill', ['/pid', String(pid), '/T', '/F'], {
-            stdio: 'ignore',
-            maxBufferBytes: 64 * 1024,
-          }),
-          VerifyCommandRunner.terminateGraceOf(),
-        ]);
+        await this.terminateWindows(pid);
       } catch {
         /* taskkill 不可用时退化为只杀直接子进程 */
       }
@@ -184,7 +182,7 @@ export class VerifyCommandRunner {
       return;
     }
     try {
-      process.kill(-pid, 'SIGKILL');
+      this.host.kill(-pid, 'SIGKILL');
     } catch {
       try {
         child.kill('SIGKILL');
@@ -194,15 +192,22 @@ export class VerifyCommandRunner {
     }
   }
 
-  /**
-   * 杀树等待的上界（毫秒）：到点即认为「尽力而为已完成」，不再等 taskkill。
-   * @returns 到点 resolve 的 Promise（定时器 unref，不阻止进程退出）。
-   */
-  private static terminateGraceOf(): Promise<void> {
-    return new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, VerifyCommandRunner.TERMINATE_GRACE_MS);
+  /** Windows 终止命令有等待上限，命令先退出时立即释放定时器。 */
+  private async terminateWindows(pid: number): Promise<void> {
+    const stop = this.processes.spawnSyncAsync('taskkill', ['/pid', String(pid), '/T', '/F'], {
+      stdio: 'ignore',
+      maxBufferBytes: 64 * 1024,
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<void>((resolve) => {
+      timer = this.timers.setTimeout(resolve, VerifyCommandRunner.TERMINATE_GRACE_MS);
       timer.unref?.();
     });
+    try {
+      await Promise.race([stop, deadline]);
+    } finally {
+      this.timers.clearTimeout(timer);
+    }
   }
 
   /**

@@ -1,4 +1,3 @@
-
 /** 六分区之一：预算。 */
 export interface BudgetHealthDetail extends Record<string, unknown> {
   /** 配置的硬预算（USD）；未配置为 undefined。 */

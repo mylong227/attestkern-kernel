@@ -28,6 +28,7 @@ export type { MemoryExtractorOptions } from "./memoryExtractor/memoryExtractorOp
  * 通过内部游标避免每回合重复蒸馏同一段历史。
  */
 export class MemoryExtractor implements MemoryExtractorPort {
+  public static readonly DEFAULT_MAX_FACTS_PER_TURN = 8;
   private readonly reasoningEffort = ReasoningBudget.auxiliary('memory', undefined, adapterEnvironment.current());
 
   /** 适配器标识：用于端口注册与诊断日志归组（固定值 'memory-extractor'）。 */
@@ -93,7 +94,7 @@ export class MemoryExtractor implements MemoryExtractorPort {
     let added = 0;
     if (transcript.length > 0) {
       const extracted = await this.extract(transcript, options?.signal);
-      const max = this.opts.maxFactsPerTurn ?? 8;
+      const max = this.opts.maxFactsPerTurn ?? MemoryExtractor.DEFAULT_MAX_FACTS_PER_TURN;
       // 已有事实的**字符集**指纹（近似判定的输入；每次 consolidate 重建，含本轮刚写入的）。
       // 只与**未过期**事实比对：已失效的旧事实不应再参与 duplicate/supersede 判定。
       const known = MemoryGovernance.scoped(this.store.all(scopeId), scopeId)

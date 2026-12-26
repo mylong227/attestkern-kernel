@@ -15,7 +15,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
-import { SessionArchiveLayout } from '../../util/api/sessionArchive.ts';
+import { SessionArchiveLayout } from '../storage/api/archive.ts';
 import type { SessionEventReaderPort } from "./sessionEventReader/sessionEventReaderPort.ts";
 
 /** 合法的会话 id 形态（与 `SessionArchiveLayout.mainFileOf` 同一口径）。 */
@@ -27,6 +27,7 @@ export type { SessionEventReaderPort } from "./sessionEventReader/sessionEventRe
  */
 export class SessionEventReader implements SessionEventReaderPort {
   /** 存储根目录（jsonl 后端为目录；相对路径按进程工作目录解析）。 */
+  private readonly archives = new SessionArchiveLayout();
   private readonly storageDir: string;
 
   /**
@@ -49,7 +50,7 @@ export class SessionEventReader implements SessionEventReaderPort {
     try {
       // 归档冷存储：主目录没有就读 `archive/` 里的副本（否则归档会话的历史会被读成空）。
       const file =
-        SessionArchiveLayout.find(this.storageDir, sessionId) ??
+        this.archives.find(this.storageDir, sessionId) ??
         join(this.storageDir, `${sessionId}.jsonl`);
       text = await readFile(file, 'utf8');
     } catch {

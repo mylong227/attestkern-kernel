@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { ErrorMessage } from '../../../../../foundation/errorMessage.ts';
-import { AtomicFileWriter } from '../../../../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../../../../util/api/fileAccess.ts';
 import { log } from '../../../../util/api/logging.ts';
 import type { Candidate } from './candidate.ts';
 import type { CandidateRun } from './candidateRun.ts';
@@ -69,7 +69,7 @@ export class PatchCandidateArchive {
       if (PatchCandidateArchive.isOriginal(candidate, target.name, current) || current === candidate.outputs.get(target.name)) return undefined;
       const digest = FileContentLedger.shortHash(FileContentLedger.hashOf(current));
       const archive = `${PatchCandidateArchive.ARCHIVE_DIR}${target.name}.${String(candidate.index)}.${digest}.bak`;
-      await AtomicFileWriter.write(resolve(root, archive), current, { preserveMode: false });
+      await atomicFileWriter.write(resolve(root, archive), current, { preserveMode: false });
       log.warn('tool.patch_candidates.restore.archived', { target: target.name, archive });
       return archive;
     } catch (error) {

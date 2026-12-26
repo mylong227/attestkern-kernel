@@ -1,7 +1,7 @@
 import type { AgentPort } from '../../contracts/ports/runtime/agent/agentPort.ts';
 import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
-import type { A2aTask } from '../../contracts/ports/a2aTask.ts';
+import type { A2aTask } from './a2aTask.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
 import { WorkflowCompletion } from '../../foundation/workflowCompletion.ts';

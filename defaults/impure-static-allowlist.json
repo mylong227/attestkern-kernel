@@ -36,34 +36,6 @@
       "owner": "evaluation-ops",
       "reason": "写入、读取、清理服务实例登记",
       "removeWhen": "2.3 服务实例接管登记文件的原子更新和退出清理"
-    },
-    {
-      "file": "src/kernel/util/asyncChildProcess.ts",
-      "class": "AsyncChildProcess",
-      "owner": "kernel-util",
-      "reason": "通过 spawn 执行子进程",
-      "removeWhen": "2.3 注入进程执行器并保留取消与回收"
-    },
-    {
-      "file": "src/kernel/util/concurrency/atomicFileWriter.ts",
-      "class": "AtomicFileWriter",
-      "owner": "kernel-util",
-      "reason": "写入临时文件并替换目标，使用随机后缀、重试抖动和等待",
-      "removeWhen": "2.3 文件适配器接管写入和重试，保留同步与异步原子语义"
-    },
-    {
-      "file": "src/kernel/util/sessionArchiveLayout.ts",
-      "class": "SessionArchiveLayout",
-      "owner": "kernel-util",
-      "reason": "查找、移动和清理归档文件，检查空间与内容",
-      "removeWhen": "2.3 归档实例负责存储和时钟，保留路径算法与中断恢复"
-    },
-    {
-      "file": "src/kernel/util/verifyCommandRunner.ts",
-      "class": "VerifyCommandRunner",
-      "owner": "kernel-util",
-      "reason": "启动验证命令并管理超时终止",
-      "removeWhen": "2.3 执行实例接收进程与定时器依赖，保留超时清理"
     }
   ],
   "ioMembers": [],

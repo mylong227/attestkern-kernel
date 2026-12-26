@@ -139,9 +139,58 @@ test('工具输出限制只在启动时解析，缺省与显式零值可区分�
   assert.throws(() => ConfigFactory.build({ ...config, spillPreviewBytes: 24_001 }), /spillPreviewBytes/);
 });
 
+test('各域启动策略只向装配层提供默认值，保留显式的零、关闭和覆盖项', () => {
+  const input: AttestConfig = {
+    workspaceRoot: '/tmp', maxSteps: 1, storage: new MemoryStorage(),
+    model: { name: 'probe', generate: async () => ({ text: 'ok' }) },
+  };
+  const defaults = ConfigSnapshotComposer.compose(input, {});
+  assert.deepEqual(defaults.agentLimits, {
+    goalMaxIterations: 10, subagentConcurrency: 16, subagentMaxDepth: 2, subagentMaxSteps: 200,
+  });
+  assert.deepEqual(defaults.spillStorage, { spillAdapter: 'file', spillMaxFiles: 512 });
+  assert.deepEqual(defaults.memoryConsolidation, { memoryConsolidate: false, memoryConsolidateMaxFacts: 8 });
+  assert.equal(defaults.execution.turnDiff, true);
+  assert.equal(defaults.legacy.memoryConsolidate, undefined);
+  assert.equal(defaults.legacy.subagentMaxDepth, undefined);
+  assert.equal(defaults.legacy.spillAdapter, undefined);
+  const agentLimits = { goalMaxIterations: 3, subagentConcurrency: 1, subagentMaxDepth: 0, subagentMaxSteps: 0 };
+  const spillStorage = { spillAdapter: 'memory', spillMaxFiles: 0 } as const;
+  const memoryConsolidation = { memoryConsolidate: true, memoryConsolidateMaxFacts: 0 };
+  const explicit = ConfigSnapshotComposer.compose({
+    ...input, ...agentLimits, ...spillStorage, ...memoryConsolidation, turnDiff: false,
+  }, {});
+  assert.deepEqual(explicit.agentLimits, agentLimits);
+  assert.deepEqual(explicit.spillStorage, spillStorage);
+  assert.deepEqual(explicit.memoryConsolidation, memoryConsolidation);
+  assert.equal(explicit.execution.turnDiff, false);
+  for (const policy of [explicit.agentLimits, explicit.spillStorage, explicit.memoryConsolidation]) {
+    assert.ok(Object.isFrozen(policy));
+  }
+});
+
+test('启动时拒绝错误的子任务、存储、记忆与追踪配置，包括未开启功能的非法上限', () => {
+  const input: AttestConfig = {
+    workspaceRoot: '/tmp', maxSteps: 1, storage: new MemoryStorage(),
+    model: { name: 'probe', generate: async () => ({ text: 'ok' }) },
+  };
+  for (const [field, value] of [
+    ['subagentMaxDepth', -1], ['subagentMaxSteps', 0.5], ['subagentConcurrency', 0],
+    ['goalMaxIterations', 0], ['spillMaxFiles', Number.MAX_SAFE_INTEGER + 1], ['spillAdapter', 'disk'],
+    ['memoryConsolidate', 'true'], ['memoryConsolidateMaxFacts', -1], ['turnDiff', 0],
+  ] as const) {
+    assert.throws(() => ConfigFactory.build({ ...input, [field]: value }), {
+      code: ErrorCode.CONFIG_ERROR, message: new RegExp(field),
+    });
+  }
+  for (const slice of MANIFEST_SLICES.filter(s => ['agentLimits', 'spillStorage', 'memoryConsolidation'].includes(s.id))) {
+    assert.equal(slice.tryParse({ typo: 1 }), undefined);
+  }
+});
+
 test('各域切片已登记，工具超时保留 0 关闭，拒绝无效定时器与未知键', () => {
   const ids = MANIFEST_SLICES.map((slice) => slice.id);
-  for (const id of ['limits', 'toolExecution', 'runtimePolicy', 'repoMapCache', 'costBudget', 'modelAccess']) {
+  for (const id of ['limits', 'toolExecution', 'runtimePolicy', 'repoMapCache', 'costBudget', 'modelAccess', 'agentLimits', 'spillStorage', 'memoryConsolidation']) {
     assert.ok(ids.includes(id), id);
   }
   assert.equal(toolExecutionSlice.parse({}).toolCallTimeoutMs, 600_000);

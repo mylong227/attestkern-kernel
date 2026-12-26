@@ -1,7 +1,7 @@
 import { mkdir, readFile, stat as statFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { FileSnapshot } from '../../../contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
-import { AtomicFileWriter } from '../../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../../util/api/fileAccess.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { Shape } from '../../../foundation/shape/shape.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
@@ -15,7 +15,7 @@ export class SnapshotFileIo {
       readonly stat: (path: string) => Promise<{ readonly size: number }>;
       readonly read: (path: string) => Promise<string>;
       readonly mkdir: (path: string) => Promise<void>;
-      readonly write: typeof AtomicFileWriter.write;
+      readonly write: typeof atomicFileWriter.write;
     },
   ) {}
 
@@ -96,5 +96,5 @@ export const snapshotFileIo = new SnapshotFileIo({
   stat: statFile,
   read: (path) => readFile(path, 'utf8'),
   mkdir: async (path) => { await mkdir(path, { recursive: true }); },
-  write: (path, data, options) => AtomicFileWriter.write(path, data, options),
+  write: (path, data, options) => atomicFileWriter.write(path, data, options),
 });

@@ -90,7 +90,8 @@ test('ModelResponseShape：有界摘要与错误体有界读取', async () => {
 test('PatchedFileJournal：record/recover 的还原、跳过、删除、越界与坏日志分支', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-journal-gap-'));
   try {
-    const journal = new PatchedFileJournal(root);
+    const writer = new AtomicFileWriter();
+    const journal = new PatchedFileJournal(root, writer);
     const retryTarget = join(root, 'retry.txt');
     writeFileSync(retryTarget, 'patched');
     const pending = await journal.record([
@@ -98,7 +99,7 @@ test('PatchedFileJournal：record/recover 的还原、跳过、删除、越界�
       { target: 'missing.txt', original: 'untouched', patched: 'patched' },
     ]);
     assert.ok(pending);
-    const write = vi.spyOn(AtomicFileWriter, 'write').mockRejectedValueOnce(new Error('busy'));
+    const write = vi.spyOn(writer, 'write').mockRejectedValueOnce(new Error('busy'));
     try {
       assert.deepEqual(await journal.recover(), []);
       assert.ok(existsSync(join(root, pending)));

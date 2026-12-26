@@ -6,7 +6,7 @@ import type { FileSnapshot } from '../../../contracts/ports/tool/workspaceSnapsh
 import type { FileSnapshotEntry } from '../../../contracts/ports/tool/workspaceSnapshot/fileSnapshotEntry.ts';
 import type { WorkspaceSnapshotPort } from '../../../contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
 import { AsyncFileLock } from '../../util/api/locks.ts';
-import { AtomicFileWriter } from '../../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../../util/api/fileAccess.ts';
 import { SessionEventValidator } from '../../util/api/sessionArchive.ts';
 import { Shape } from '../../../foundation/shape/shape.ts';
 import type { CheckpointRollbackState } from './checkpointRollbackState.ts';
@@ -158,6 +158,6 @@ export class CheckpointRollbackJournal {
     this.assertReadableSize(plain);
     const content = this.storage.journalCodec?.encode(plain) ?? plain;
     this.assertReadableSize(content);
-    await AtomicFileWriter.write(this.path, content, { mode: 0o600, durable: true });
+    await atomicFileWriter.write(this.path, content, { mode: 0o600, durable: true });
   }
 }

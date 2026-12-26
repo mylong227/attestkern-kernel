@@ -7,7 +7,7 @@
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { AtomicFileWriter } from '../../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../../util/api/fileAccess.ts';
 
 import type { ScratchpadNote } from '../../../contracts/ports/memory/scratchpad/scratchpadNote.ts';
 import type { ScratchpadPort } from '../../../contracts/ports/memory/scratchpad/scratchpadPort.ts';
@@ -60,7 +60,7 @@ export class FileScratchpad implements ScratchpadPort {
       mkdirSync(dirname(file), { recursive: true });
       // 2026-11-12 审计 P2：裸 writeFileSync 半截写入后，下一次 append 的读失败会以
       // 单条便签覆盖整份历史（fail-soft 读 + 非原子写叠加）；账本类写统一走原子写入器。
-      AtomicFileWriter.writeSync(file, `${JSON.stringify(notes, null, 2)}\n`);
+      atomicFileWriter.writeSync(file, `${JSON.stringify(notes, null, 2)}\n`);
     } catch {
       return undefined; // fail-soft：写失败丢这条，不阻断
     }
@@ -92,7 +92,7 @@ export class FileScratchpad implements ScratchpadPort {
     try {
       const file = this.filePath();
       mkdirSync(dirname(file), { recursive: true });
-      AtomicFileWriter.writeSync(file, '[]\n');
+      atomicFileWriter.writeSync(file, '[]\n');
     } catch {
       // fail-soft：清空失败视为未清空
     }

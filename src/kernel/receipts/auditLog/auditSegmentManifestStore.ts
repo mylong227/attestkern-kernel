@@ -1,7 +1,7 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { readFileSync } from 'node:fs';
 import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
-import { AtomicFileWriter } from '../../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../../util/api/fileAccess.ts';
 import { Shape } from '../../../foundation/shape/shape.ts';
 import type { AuditSegment } from './auditSegment.ts';
 import type { AuditSegmentManifest } from './auditSegmentManifest.ts';
@@ -72,7 +72,7 @@ export class AuditSegmentManifestStore {
 
   /** 原子写入清单，可注入 fencing 钩子。 */
   public write(manifest: AuditSegmentManifest, guard?: () => void): void {
-    AtomicFileWriter.writeSync(this.path, JSON.stringify(manifest), {
+    atomicFileWriter.writeSync(this.path, JSON.stringify(manifest), {
       durable: this.durable,
       ...(guard === undefined ? {} : { beforeRenameAttempt: guard }),
     });
@@ -91,7 +91,7 @@ export class AuditSegmentManifestStore {
     let recovered = false;
     if (!existsSync(last.file) && existsSync(this.target)) {
       guard();
-      AtomicFileWriter.renamePathSync(this.target, last.file, guard);
+      atomicFileWriter.renamePathSync(this.target, last.file, guard);
       recovered = true;
     }
     if (!existsSync(this.target)) {
@@ -126,7 +126,7 @@ export class AuditSegmentManifestStore {
     guard();
     this.write({ version: 1, segments: [...manifest.segments, segment] }, guard);
     guard();
-    AtomicFileWriter.renamePathSync(this.target, segment.file, guard);
+    atomicFileWriter.renamePathSync(this.target, segment.file, guard);
     return segment;
   }
 

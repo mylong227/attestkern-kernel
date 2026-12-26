@@ -8,7 +8,7 @@ import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResul
 import type { MemoryFact } from '../../../../contracts/ports/memory/longTermMemory/memoryFact.ts';
 import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 import { MemoryGovernance } from '../../../context/api/memory.ts';
-import { AtomicFileWriter } from '../../../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../../../util/api/fileAccess.ts';
 import { builtinDefaults } from '../../../util/api/defaults.ts';
 import { log } from '../../../util/api/logging.ts';
 import { Shape } from '../../../../foundation/shape/shape.ts';
@@ -240,7 +240,7 @@ export class MemoryDirectoryTool {
       if (existsSync(path) && statSync(path).isDirectory()) {
         throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'memory-ledger-target-is-directory');
       }
-      AtomicFileWriter.writeSync(path, JSON.stringify([...this.ledger.values()]), { mode: 0o600 });
+      atomicFileWriter.writeSync(path, JSON.stringify([...this.ledger.values()]), { mode: 0o600 });
       this.ledgerAvailable = true;
     } catch (error) {
       this.ledgerAvailable = false;

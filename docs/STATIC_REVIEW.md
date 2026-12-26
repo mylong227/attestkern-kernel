@@ -9,7 +9,7 @@
 | 接续任务 | I/O 候选类 | 可变字段 | 处理决定 |
 | --- | ---: | ---: | --- |
 | 2.2 插件 | 4 | 0 | 分离读包、加载和目录探测，保留字节解码及清单解析 |
-| 2.3 平台、启动与运行服务 | 44 | 0 | 迁移 28 个；后续再迁出 3 个，保留 13 个平台适配器，详见下表 |
+| 2.3 平台、启动与运行服务 | 44 | 0 | 首次迁移 28 个，后续迁出 11 个，保留 5 个平台适配器，详见下表 |
 | 2.4 共享状态 | 1 | 10 | 启动文案同时涉及读文件和缓存，两个条件分别核销 |
 | 2.5 审计与回执 | 3 | 0 | 分离归档写入、时钟及密钥存储，保持签发顺序和同步拒绝 |
 | 合计 | 52 | 10 | 以类或字段为单位，两列有重叠 |
@@ -23,7 +23,10 @@
 `82df68b6` 和 `b6c05dfa` 使用相同的例外清单。按 [ADR-001 的归属规则](../scripts/lib/moduleDependencyMatrix.ts)复核后，清单的 `owner` 统一指[责任模块](CONVERGENCE.md#模块责任与依赖基线)。源码路径、类、具名成员、保留原因及移除条件均保持不变。
 
 - 2026-12-26 迁出四个整类例外。`JsonObjectFile` 与 `JsonlLines` 使用实例读取，保留缺文件和读取异常各自的处理方式。会话摘要由 [JsonlStorage](../src/kernel/adapters/storage/jsonlStorage.ts) 持有独立的 [SessionSummarySidecar](../src/kernel/adapters/storage/sessionSummarySidecar.ts)。[审计窗口读取器](../src/kernel/receipts/auditLog/auditWindowReader.ts) 使用 [JsonlTailScanner](../src/kernel/receipts/auditLog/jsonlTailScanner.ts) 分块扫描，保留残行与文件截断标记。扫描器遇到回调异常仍关闭文件。
-- [当前清单](../defaults/impure-static-allowlist.json)有 9 个整类例外，其中 `AsyncChildProcess`、`AtomicFileWriter`、`SessionArchiveLayout`、`VerifyCommandRunner` 归 `kernel-util`。隔离适配器的 2 个归策略安全，工具适配器的 2 个归工具执行，另 1 个归评测运维。`src/foundation` 没有登记 I/O 例外。
+- 后续将 [AsyncChildProcess](../src/kernel/util/asyncChildProcess.ts) 与 [VerifyCommandRunner](../src/kernel/util/verifyCommandRunner.ts) 改为实例。验证命令由实例持有进程和定时器，Windows 终止命令完成后清理等待定时器。平台、信号和启动进程的替身通过构造器注入。
+- [SessionArchiveLayout](../src/kernel/adapters/storage/sessionArchiveLayout.ts) 归存储模块，使用实例的文件操作与时钟。运维与遥测通过[归档入口](../src/kernel/adapters/storage/api/archive.ts)复用同一布局。跨盘移动保持临时文件校验、替换、删除源文件的顺序。
+- [AtomicFileWriter](../src/kernel/util/concurrency/atomicFileWriter.ts) 通过构造器接收文件操作、平台及等待策略。默认实例只读，状态属于单次写入。[插件替换](../tests/coverage/adapters/pluginBundle.test.ts)和[补丁恢复](../tests/unit/coverageGapClosure2.test.ts)的失败测试分别使用独立实例。
+- [当前清单](../defaults/impure-static-allowlist.json)剩 5 个整类例外。隔离适配器的 2 个归策略安全，工具适配器的 2 个归工具执行，另 1 个归评测运维。`kernel-util` 与 `foundation` 没有登记 I/O 例外。
 - 2026-12-25 将最后 7 个混合类 / 8 个静态 I/O 成员迁出：`PathSuggestion` 整类实例化（缓存/时钟/目录读取注入）；`PathBinaryResolver.forEnvironment`、`StagingWorkspace.create`、`WorkflowIsolation.create`、`WorkflowWriteSnapshot.capture`、`EffectJournal.open` 与合作 `LongTaskSandbox.materialize`/`initGit` 迁为实例方法或实例服务；`WorkflowIsolation.create` 改为 `WorkflowIsolationCreator.create` 实例方法；其余 5 个公开静态入口保留同签名薄委托（`PathBinaryResolver.forEnvironment` → `BinaryPathEnvironment`，`StagingWorkspace.create` → `StagingWorkspaceProvisioner`，`WorkflowWriteSnapshot.capture` → `WorkflowWriteSnapshotCapturer`，`EffectJournal.open` → `EffectJournal.load`，`LongTaskSandbox.materialize` → `LongTaskSandbox.build`），逻辑全在显式实例。重放解析仍只在 `EffectJournal` 保有唯一校验口径。复核时按 `file` 确定责任模块，按 `members` 数组长度统计；`ioMembers` 现为空。容器沙箱已复用 [SandboxCommandProbe](../src/kernel/adapters/sandbox/sandboxCommandProbe.ts)，移除 `commandOnPath`，保留服务可用性检查 `probeServer`。
 
 ## 2.3 迁移结果
@@ -35,15 +38,13 @@
 - [出站策略](../src/kernel/security/egressPolicy.ts)逐个检查解析地址，[绑定地址的传输](../src/kernel/security/pinnedFetch.ts)管理每次请求的连接代理。授权回调、超时与令牌写入由授权实例管理。风险权重经内建默认值加载器读取，审批和回执复核共用冻结的权重快照。
 - [工作树操作](../src/kernel/subagent/worktreeOps.ts)复用键控读写锁。同一进程的编排器共享仓库互斥，最后一个操作退出即移除键。目录复制失败也会清理已分配的目录。[实例隔离测试](../tests/unit/runtimeServiceIsolation.test.ts)覆盖不同来源、并行出站判定、复制失败和锁释放。
 
-### 保留的 9 个平台适配器
+### 保留的 5 个平台适配器
 
 | 入口 | 保留原因 |
 | --- | --- |
 | `BuiltinWasmWorker`、`IsolationVmWorker`、`CodeSandboxWorker` | 每个 Worker 自己接入线程数据和消息端口，入口随线程结束。不得把端口共享到别的线程。 |
-| `ProcessTreeKiller`、`AsyncChildProcess`、`VerifyCommandRunner` | 直接操作平台进程、信号、超时和退出回收。保留进程树终止与取消的现有顺序。 |
-| `AtomicFileWriter` | 同目录创建临时文件、原子替换与失败清理依赖文件系统，需保留重试范围。 |
+| `ProcessTreeKiller` | 直接操作平台进程、信号、超时和退出回收。保留进程树终止与取消的现有顺序。 |
 | `ServeInstance` | 校验进程身份后清理登记文件，依赖本机进程资源。 |
-| `SessionArchiveLayout` | 会话归档涉及跨盘移动与中断恢复，清理策略已移出存储适配器。 |
 
 每项的具体移除条件仍在[例外清单](../defaults/impure-static-allowlist.json)。阶段号标识复核批次，保留项仍受逐文件、逐类检查。2.5 已移除当时剩余的 3 个审计与回执类。
 
@@ -98,7 +99,7 @@
 | [McpSessionToolObserver.create](../src/kernel/composition/mcpSessionToolObserver.ts) | 显式装配记录器和审计依赖，工厂本身不注册观察者、不触发写入。 |
 | [WorkspaceFileCoordinator.createPool](../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts) | 创建独立的协调池并传入实例构造器，文件操作发生在实际使用时。 |
 
-公开兼容入口与纯计算分开判断。`AuditPacks`、`AuditBundles`、`Rfc3161Verifier` 和 `Retry` 保留原有调用方式。现有平台适配器的保留条件见上方 13 项和[精确清单](../defaults/impure-static-allowlist.json)。
+公开兼容入口与纯计算分开判断。`AuditPacks`、`AuditBundles`、`Rfc3161Verifier` 和 `Retry` 保留原有调用方式。现有平台适配器的保留条件见上方 5 项和[精确清单](../defaults/impure-static-allowlist.json)。
 
 ## 补查范围与限制
 

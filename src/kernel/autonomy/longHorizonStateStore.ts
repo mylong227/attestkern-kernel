@@ -8,7 +8,7 @@ unlinkSync,
 writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
-import { AtomicFileWriter } from '../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../util/api/fileAccess.ts';
 import type { LongHorizonFeature } from './longHorizonProtocol/longHorizonFeature.ts';
 import type { LongHorizonProtocolOptions } from './longHorizonProtocol/longHorizonProtocolOptions.ts';
 import type { FeaturesFile } from "./longHorizonStateStore/featuresFile.ts";
@@ -174,7 +174,7 @@ export class LongHorizonStateStore {
   }
 
   /**
-   * 原子写 features.json（共享 `AtomicFileWriter.writeSync`：唯一临时名 + 有界重试）。
+   * 原子写 features.json（共享 `atomicFileWriter.writeSync`：唯一临时名 + 有界重试）。
    * @param data 要写入的数据。
    * @throws Error 路径不可用/写入失败时抛出。
    */
@@ -183,7 +183,7 @@ export class LongHorizonStateStore {
     if (path === undefined) {
       throw new AttestError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `features.json 路径越界（fail-closed）`);
     }
-    AtomicFileWriter.writeSync(path, `${JSON.stringify(data, null, 2)}\n`);
+    atomicFileWriter.writeSync(path, `${JSON.stringify(data, null, 2)}\n`);
   }
 
   /**
@@ -253,7 +253,7 @@ export class LongHorizonStateStore {
     const budget = Math.max(0, MAX_PROGRESS_BYTES - Buffer.byteLength(header, 'utf8'));
     const kept = LongHorizonStateStore.utf8TailWithinBytes(tail, budget);
     try {
-      AtomicFileWriter.writeSync(path, `${header}${kept}`);
+      atomicFileWriter.writeSync(path, `${header}${kept}`);
     } catch {
       /* 裁剪是维护动作：写失败不应把「追加已成功」改判为失败 */
     }

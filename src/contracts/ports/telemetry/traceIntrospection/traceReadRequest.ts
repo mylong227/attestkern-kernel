@@ -1,9 +1,9 @@
-import type { TraceFilter } from './traceFilter.ts';
-
-/**
- * trace 读取查询（会话 + 过滤条件）。
- */
-export interface TraceReadRequest extends TraceFilter {
-  /** 目标会话 id（必填；空串表示「当前/最近会话」由实现方决定，缺省实现按未找到处理）。 */
+/** 会话 trace 查询。过滤条件只供此请求使用。 */
+export interface TraceReadRequest {
+  /** 目标会话 id。空串由宿主决定是否使用最近会话。 */
   readonly session: string;
+  /** 返回条数上限（缺省 20；实现侧钳到 [1, 500]）。 */
+  readonly limit?: number | undefined;
+  /** 事件类别过滤（缺省不过滤，即 recent 语义）。 */
+  readonly kind?: string | undefined;
 }

@@ -103,7 +103,7 @@ export class CorePortsAssembler {
           }
         : {}),
     });
-    const turnDiff = partial.turnDiff !== false;
+    const { turnDiff } = execution;
     const turnDiffTracker = turnDiff ? new TurnDiffTracker() : undefined;
     return {
       ports: {

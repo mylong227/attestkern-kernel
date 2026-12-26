@@ -7,7 +7,7 @@ import { A2aCardVerifier } from '../../src/protocols/a2a/a2aCardVerifier.ts';
 import type { A2aAgentCard } from '../../src/contracts/ports/a2aAgentCard.ts';
 import type { AgentPort } from '../../src/contracts/ports/runtime/agent/agentPort.ts';
 import type { AgentResult } from '../../src/contracts/ports/runtime/agent/agentResult.ts';
-import type { A2aTask } from '../../src/contracts/ports/a2aTask.ts';
+import type { A2aTask } from '../../src/protocols/a2a/a2aTask.ts';
 import { A2aTaskService } from '../../src/protocols/a2a/a2aTaskService.ts';
 import { A2aHttpServer } from '../../src/protocols/a2a/a2aHttpServer.ts';
 

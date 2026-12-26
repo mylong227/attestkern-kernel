@@ -15,7 +15,9 @@ import { SqliteStorage } from '../../src/kernel/adapters/storage/sqliteStorage.t
 import { EncryptedStorage } from '../../src/kernel/adapters/storage/encryptedStorage.ts';
 import { AesGcmTextCodec } from '../../src/kernel/adapters/memory/aesGcmTextCodec.ts';
 import { FileLongTermMemory } from '../../src/kernel/adapters/memory/fileLongTermMemory.ts';
-import { SessionArchiveLayout } from '../../src/kernel/util/sessionArchiveLayout.ts';
+import { SessionArchiveLayout } from '../../src/kernel/adapters/storage/sessionArchiveLayout.ts';
+
+const sessionArchives = new SessionArchiveLayout();
 import { ExecutionCertificates } from '../../src/kernel/receipts/executionCertificate/executionCertificates.ts';
 
 let workspaceRoot: string;
@@ -30,7 +32,7 @@ it.each(['jsonl', 'sqlite'])('%s 存储与旧宿主互斥，过期的释放操�
   const storage = kind === 'sqlite' ? new SqliteStorage(location) : new JsonlStorage(location);
   const target = kind === 'sqlite'
     ? location + '.' + createHash('sha256').update(id).digest('hex')
-    : SessionArchiveLayout.mainFileOf(location, id);
+    : sessionArchives.mainFileOf(location, id);
   try {
     const legacyRelease = await AsyncFileLock.reserveCreation(target);
     try {
@@ -352,7 +354,7 @@ it('大小写不同的会话不能读到原会话或它的归档', async () => {
   const row = factory.user('Ticket', 'private');
   await store.save('Ticket', [row]);
   for (const archived of [false, true]) {
-    if (archived) SessionArchiveLayout.archive(workspaceRoot, 'Ticket');
+    if (archived) sessionArchives.archive(workspaceRoot, 'Ticket');
     const dir = archived ? SessionArchiveLayout.archiveDirOf(workspaceRoot) : workspaceRoot;
     if (existsSync(join(dir, 'ticket.jsonl'))) await expect(store.load('ticket')).rejects.toMatchObject({ code: 'CONFLICT' });
     else expect(await store.load('ticket')).toEqual([]);

@@ -11,33 +11,37 @@
 //   归档目录**，否则「打开归档会话看历史」会得到空历史（比报错更糟：看起来像历史丢了）；
 // - 写入前 `ensureMain`：续聊一个已归档的会话时**先把文件挪回来**，避免「主目录新建一个只有新事件的
 //   文件」把历史劈成两半。
-// 纯路径规则 + 同步 fs，无 React/无业务状态，可单测（见 tests/unit/sessionArchiveLayout.test.ts）。
+// 文件系统和时钟由归档实例持有，跨分区失败时保留源文件。
 
 import { createHash } from 'node:crypto';
 import {
-copyFileSync,
-existsSync,
-mkdirSync,
-readFileSync,
-readdirSync,
-realpathSync,
-renameSync,
-rmSync,
-statSync,
-statfsSync,
-unlinkSync,
+  copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync,
+  renameSync, rmSync, statSync, statfsSync, unlinkSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import type { ArchiveMoveResult } from "./sessionArchiveLayout/archiveMoveResult.ts";
-import { SessionFileCodec } from './sessionFileCodec.ts';
-import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
+import { SessionFileCodec } from '../../util/api/sessionArchive.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** 归档子目录名（与 `.jsonl` 同级）。 */
 export const ARCHIVE_DIR_NAME = 'archive';
 export type { ArchiveMoveResult } from "./sessionArchiveLayout/archiveMoveResult.ts";
 
+/** 归档的同步读写依赖。容量预检只使用可用块数和每块字节数。 */
+export const archiveFiles = Object.freeze({
+  copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync,
+  renameSync, rmSync, statSync, unlinkSync,
+  statfsSync: (dir: string): { readonly bavail: number; readonly bsize: number } => statfsSync(dir),
+});
+
 /** 会话存档文件布局：主目录 + `archive/`。 */
 export class SessionArchiveLayout {
+  public constructor(
+    private readonly files = archiveFiles,
+    private readonly now: () => number = Date.now,
+    private readonly host: Pick<NodeJS.Process, 'platform' | 'pid'> = process,
+  ) {}
+
   /**
    * 归档子目录的绝对路径（不创建）。
    * @param dir 存档主目录
@@ -53,11 +57,11 @@ export class SessionArchiveLayout {
    * @param sessionId 会话 id
    * @returns 路径
    */
-  public static mainFileOf(dir: string, sessionId: string): string {
+  public mainFileOf(dir: string, sessionId: string): string {
     const name = `${SessionFileCodec.encode(sessionId)}.jsonl`;
     const file = join(dir, name);
-    const ambiguous = process.platform === 'win32' ? existsSync(file) && basename(realpathSync.native(file)) !== name
-      : process.platform === 'darwin' && existsSync(file) && !readdirSync(dir).includes(name);
+    const ambiguous = this.host.platform === 'win32' ? this.files.existsSync(file) && basename(this.files.realpathSync.native(file)) !== name
+      : this.host.platform === 'darwin' && this.files.existsSync(file) && !this.files.readdirSync(dir).includes(name);
     if (ambiguous) {
       throw new AttestError(ErrorCode.CONFLICT, '存档文件名与会话标识的大小写不一致');
     }
@@ -70,8 +74,8 @@ export class SessionArchiveLayout {
    * @param sessionId 会话 id
    * @returns 路径
    */
-  public static archivedFileOf(dir: string, sessionId: string): string {
-    return SessionArchiveLayout.mainFileOf(SessionArchiveLayout.archiveDirOf(dir), sessionId);
+  public archivedFileOf(dir: string, sessionId: string): string {
+    return this.mainFileOf(SessionArchiveLayout.archiveDirOf(dir), sessionId);
   }
 
   /**
@@ -80,11 +84,11 @@ export class SessionArchiveLayout {
    * @param sessionId 会话 id
    * @returns 存在的文件路径；两处都没有返回 undefined
    */
-  public static find(dir: string, sessionId: string): string | undefined {
-    const main = SessionArchiveLayout.mainFileOf(dir, sessionId);
-    if (existsSync(main)) return main;
-    const arch = SessionArchiveLayout.archivedFileOf(dir, sessionId);
-    return existsSync(arch) ? arch : undefined;
+  public find(dir: string, sessionId: string): string | undefined {
+    const main = this.mainFileOf(dir, sessionId);
+    if (this.files.existsSync(main)) return main;
+    const arch = this.archivedFileOf(dir, sessionId);
+    return this.files.existsSync(arch) ? arch : undefined;
   }
 
   /**
@@ -93,8 +97,8 @@ export class SessionArchiveLayout {
    * @param sessionId 会话 id
    * @returns 在归档目录返回 true
    */
-  public static isArchived(dir: string, sessionId: string): boolean {
-    return existsSync(SessionArchiveLayout.archivedFileOf(dir, sessionId));
+  public isArchived(dir: string, sessionId: string): boolean {
+    return this.files.existsSync(this.archivedFileOf(dir, sessionId));
   }
 
   /**
@@ -103,13 +107,13 @@ export class SessionArchiveLayout {
    * @param sessionId 会话 id
    * @returns `moved`（挪了）/ `missing`（两处都没有）/ `noop`（已在归档目录）
    */
-  public static archive(dir: string, sessionId: string): ArchiveMoveResult {
-    const main = SessionArchiveLayout.mainFileOf(dir, sessionId);
-    const arch = SessionArchiveLayout.archivedFileOf(dir, sessionId);
-    SessionArchiveLayout.cleanupInterrupted(main, arch);
-    if (existsSync(arch) && !existsSync(main)) return 'noop';
-    if (!existsSync(main)) return existsSync(arch) ? 'noop' : 'missing';
-    return SessionArchiveLayout.moveFile(main, arch) === 'missing' ? 'missing' : 'moved';
+  public archive(dir: string, sessionId: string): ArchiveMoveResult {
+    const main = this.mainFileOf(dir, sessionId);
+    const arch = this.archivedFileOf(dir, sessionId);
+    this.cleanupInterrupted(main, arch);
+    if (this.files.existsSync(arch) && !this.files.existsSync(main)) return 'noop';
+    if (!this.files.existsSync(main)) return this.files.existsSync(arch) ? 'noop' : 'missing';
+    return this.moveFile(main, arch) === 'missing' ? 'missing' : 'moved';
   }
 
   /**
@@ -118,13 +122,13 @@ export class SessionArchiveLayout {
    * @param sessionId 会话 id
    * @returns `moved`（挪回）/ `missing`（两处都没有）/ `noop`（本就在主目录）
    */
-  public static restore(dir: string, sessionId: string): ArchiveMoveResult {
-    const main = SessionArchiveLayout.mainFileOf(dir, sessionId);
-    const arch = SessionArchiveLayout.archivedFileOf(dir, sessionId);
-    SessionArchiveLayout.cleanupInterrupted(arch, main);
-    if (existsSync(main) && !existsSync(arch)) return 'noop';
-    if (!existsSync(arch)) return existsSync(main) ? 'noop' : 'missing';
-    return SessionArchiveLayout.moveFile(arch, main) === 'missing' ? 'missing' : 'moved';
+  public restore(dir: string, sessionId: string): ArchiveMoveResult {
+    const main = this.mainFileOf(dir, sessionId);
+    const arch = this.archivedFileOf(dir, sessionId);
+    this.cleanupInterrupted(arch, main);
+    if (this.files.existsSync(main) && !this.files.existsSync(arch)) return 'noop';
+    if (!this.files.existsSync(arch)) return this.files.existsSync(main) ? 'noop' : 'missing';
+    return this.moveFile(arch, main) === 'missing' ? 'missing' : 'moved';
   }
 
   /**
@@ -139,20 +143,20 @@ export class SessionArchiveLayout {
    * @param renameImpl rename 实现（**仅供单测注入失败以验证跨分区回退**）
    * @returns `moved` / `missing`（源不存在）
    */
-  public static moveFile(
+  public moveFile(
     src: string,
     dest: string,
-    renameImpl: (from: string, to: string) => void = renameSync,
+    renameImpl: (from: string, to: string) => void = this.files.renameSync,
   ): 'moved' | 'missing' {
-    if (!existsSync(src)) return 'missing';
-    mkdirSync(dirname(dest), { recursive: true });
+    if (!this.files.existsSync(src)) return 'missing';
+    this.files.mkdirSync(dirname(dest), { recursive: true });
     try {
       renameImpl(src, dest);
       return 'moved';
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'EXDEV') throw err;
     }
-    return SessionArchiveLayout.copyAcross(src, dest, renameImpl);
+    return this.copyAcross(src, dest, renameImpl);
   }
 
   /**
@@ -162,28 +166,28 @@ export class SessionArchiveLayout {
    * @param renameImpl rename 实现（与 {@link moveFile} 同一个，便于单测注入）
    * @returns `moved`；校验失败时抛错（**不删源**，宁可留下源也不丢数据）
    */
-  private static copyAcross(
+  private copyAcross(
     src: string,
     dest: string,
     renameImpl: (from: string, to: string) => void,
   ): 'moved' {
-    const tmp = `${dest}.${process.pid}.tmp`;
-    const srcSize = statSync(src).size;
-    SessionArchiveLayout.assertSpace(dest, srcSize);
+    const tmp = `${dest}.${this.host.pid}.tmp`;
+    const srcSize = this.files.statSync(src).size;
+    this.assertSpace(dest, srcSize);
     // 校验用 **sha256 而不是只比大小**：大小相同但内容不同的半截文件（截断+补零、并发写坏）是真实
     // 存在的一类损坏，只有内容哈希能挡住。代价是一次多读，仅发生在跨分区回退路径上。
-    const srcHash = SessionArchiveLayout.hashOf(src);
-    copyFileSync(src, tmp);
-    const tmpSize = statSync(tmp).size;
-    const tmpHash = SessionArchiveLayout.hashOf(tmp);
+    const srcHash = this.hashOf(src);
+    this.files.copyFileSync(src, tmp);
+    const tmpSize = this.files.statSync(tmp).size;
+    const tmpHash = this.hashOf(tmp);
     if (tmpSize !== srcSize || tmpHash !== srcHash) {
-      rmSync(tmp, { force: true });
-      throw new AttestError(ErrorCode.VERIFICATION_FAILED, 
+      this.files.rmSync(tmp, { force: true });
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED,
         `跨分区复制校验失败（源 ${String(srcSize)} 字节/${String(srcHash.slice(0, 12))}… ≠ 目标 ${String(tmpSize)} 字节/${String(tmpHash.slice(0, 12))}…）：源文件保留`,
       );
     }
     renameImpl(tmp, dest); // 目标目录内 ⇒ 同分区 ⇒ 原子
-    unlinkSync(src);
+    this.files.unlinkSync(src);
     return 'moved';
   }
 
@@ -193,16 +197,16 @@ export class SessionArchiveLayout {
    * @param size 需要写入的字节数
    * @returns 无返回值。
    */
-  private static assertSpace(dest: string, size: number): void {
+  private assertSpace(dest: string, size: number): void {
     let free: number;
     try {
-      const fs = statfsSync(dirname(dest));
+      const fs = this.files.statfsSync(dirname(dest));
       free = Number(fs.bavail) * Number(fs.bsize);
     } catch {
       return; // 个别平台/网络盘不支持 statfs ⇒ 不阻断（真正的校验在复制之后）
     }
     if (Number.isFinite(free) && free < size) {
-      throw new AttestError(ErrorCode.LIMIT_EXCEEDED, 
+      throw new AttestError(ErrorCode.LIMIT_EXCEEDED,
         `跨分区搬运用空间不足：目标分区剩余 ${String(free)} 字节 < 需要 ${String(size)} 字节（源文件保留，可先清理归档目录）`,
       );
     }
@@ -213,8 +217,8 @@ export class SessionArchiveLayout {
    * @param file 路径
    * @returns sha256 十六进制串
    */
-  private static hashOf(file: string): string {
-    return createHash('sha256').update(readFileSync(file)).digest('hex');
+  private hashOf(file: string): string {
+    return createHash('sha256').update(this.files.readFileSync(file)).digest('hex');
   }
 
   /**
@@ -224,13 +228,13 @@ export class SessionArchiveLayout {
    * @param olderThanMs 只清理早于该年龄的临时文件（默认 1 小时）
    * @returns 被清理的文件数
    */
-  public static sweepTempFiles(dir: string, olderThanMs = 3_600_000): number {
+  public sweepTempFiles(dir: string, olderThanMs = 3_600_000): number {
     let removed = 0;
     for (const d of [dir, SessionArchiveLayout.archiveDirOf(dir)]) {
-      if (!existsSync(d)) continue;
+      if (!this.files.existsSync(d)) continue;
       let names: string[];
       try {
-        names = readdirSync(d);
+        names = this.files.readdirSync(d);
       } catch {
         continue;
       }
@@ -238,8 +242,8 @@ export class SessionArchiveLayout {
         if (!name.endsWith('.tmp')) continue;
         const file = join(d, name);
         try {
-          if (Date.now() - statSync(file).mtimeMs < olderThanMs) continue;
-          rmSync(file, { force: true });
+          if (this.now() - this.files.statSync(file).mtimeMs < olderThanMs) continue;
+          this.files.rmSync(file, { force: true });
           removed += 1;
         } catch {
           /* 清理失败不阻断主流程 */
@@ -258,15 +262,15 @@ export class SessionArchiveLayout {
    * @param dest 目标（可能是上次留下的副本）
    * @returns 无返回值
    */
-  private static cleanupInterrupted(src: string, dest: string): void {
-    if (!existsSync(src) || !existsSync(dest)) return;
+  private cleanupInterrupted(src: string, dest: string): void {
+    if (!this.files.existsSync(src) || !this.files.existsSync(dest)) return;
     try {
       // 只比大小会误删：同大小但内容不同（截断补零/并发写坏）时保留「源」才是安全的。
       // 内容一致 ⇒ 迁移已完成，删源；不一致 ⇒ 目标是半截副本，删目标。
-      if (SessionArchiveLayout.hashOf(src) === SessionArchiveLayout.hashOf(dest)) {
-        rmSync(src, { force: true });
+      if (this.hashOf(src) === this.hashOf(dest)) {
+        this.files.rmSync(src, { force: true });
       } else {
-        rmSync(dest, { force: true });
+        this.files.rmSync(dest, { force: true });
       }
     } catch {
       /* 清理失败不阻断主流程：下一次归档/恢复会再试 */
@@ -279,9 +283,9 @@ export class SessionArchiveLayout {
    * @param sessionId 会话 id
    * @returns `main`（本就在主目录或无需处理）/ `restored`（刚从归档挪回）/ `absent`（两处都没有）
    */
-  public static ensureMain(dir: string, sessionId: string): 'main' | 'restored' | 'absent' {
-    if (existsSync(SessionArchiveLayout.mainFileOf(dir, sessionId))) return 'main';
-    if (!SessionArchiveLayout.isArchived(dir, sessionId)) return 'absent';
-    return SessionArchiveLayout.restore(dir, sessionId) === 'moved' ? 'restored' : 'absent';
+  public ensureMain(dir: string, sessionId: string): 'main' | 'restored' | 'absent' {
+    if (this.files.existsSync(this.mainFileOf(dir, sessionId))) return 'main';
+    if (!this.isArchived(dir, sessionId)) return 'absent';
+    return this.restore(dir, sessionId) === 'moved' ? 'restored' : 'absent';
   }
 }

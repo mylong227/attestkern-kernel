@@ -14,7 +14,7 @@ import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { DigestEquals } from '../../foundation/digestEquals.ts';
 import { Ed25519PublicKey } from '../../foundation/ed25519PublicKey.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
-import { AtomicFileWriter } from '../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../util/api/fileAccess.ts';
 import { CanonicalManifest } from './canonicalManifest.ts';
 import type { BundlePluginRef } from "./pluginBundler/bundlePluginRef.ts";
 import { Zip, type ZipEntry } from './zip.ts';
@@ -40,6 +40,8 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
  * 调用点（CLI bundle 子命令）零改动。
  */
 export class PluginBundler {
+  public constructor(private readonly writer: Pick<typeof atomicFileWriter, 'renamePathSync'> = atomicFileWriter) {}
+
   /**
    * `bundle.json` 的声明式形状守卫（外部 JSON，**未受信**）。
    *
@@ -524,13 +526,13 @@ export class PluginBundler {
         const backup = `${to}.prev-${randomBytes(4).toString('hex')}`;
         const hadExisting = existsSync(to);
         if (hadExisting) {
-          AtomicFileWriter.renamePathSync(to, backup);
+          this.writer.renamePathSync(to, backup);
         }
         try {
-          AtomicFileWriter.renamePathSync(from, to);
+          this.writer.renamePathSync(from, to);
         } catch (swapError) {
           if (hadExisting) {
-            AtomicFileWriter.renamePathSync(backup, to);
+            this.writer.renamePathSync(backup, to);
           }
           throw swapError;
         }

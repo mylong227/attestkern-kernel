@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { KvPort } from '../../../contracts/ports/memory/kv/kvPort.ts';
-import { AtomicFileWriter } from '../../util/api/fileAccess.ts';
+import { atomicFileWriter } from '../../util/api/fileAccess.ts';
 
 /**
  * JSON 文件 KV 适配器：单个 JSON 对象持久化到磁盘（无第三方依赖，符合军规）。
@@ -60,7 +60,7 @@ export class JsonFileKv implements KvPort {
    */
   private async persist(store: Record<string, string>): Promise<void> {
     const raw = JSON.stringify(store, null, 2);
-    await AtomicFileWriter.write(this.filePath, raw);
+    await atomicFileWriter.write(this.filePath, raw);
   }
 
   /** 读取键值；文件不存在视为空表，键缺失返回 undefined。

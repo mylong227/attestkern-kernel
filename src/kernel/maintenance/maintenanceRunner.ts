@@ -13,7 +13,7 @@
  *    （新归属，`AttestHome.tmpRoot()`）与 OS Temp（历史孤儿兜底）；
  * 2. **陈旧 serve 实例记录**（`ServeInstance.sweepAll`，判活失败即删）；
  * 3. **会话保留策略**（`SessionGc`：keepNewest / 年龄 / 总量封顶 + 孤儿附件）；
- * 4. **会话目录半截临时文件**（`SessionArchiveLayout.sweepTempFiles`，跨分区搬运中断残留）。
+ * 4. **会话目录半截临时文件**（`archives.sweepTempFiles`，跨分区搬运中断残留）。
  *
  * ## 全部 best-effort（维护永远不能变成新的故障源）
  *
@@ -33,7 +33,7 @@ import { ENV } from '../../contracts/ports/config/envName.ts';
 import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 import { AttestHome } from '../util/api/home.ts';
 import { runtimeLimits } from '../util/api/limits.ts';
-import { SessionArchiveLayout } from '../util/api/sessionArchive.ts';
+import { SessionArchiveLayout } from '../adapters/storage/api/archive.ts';
 import type { MaintenanceOptions } from "./maintenanceRunner/maintenanceOptions.ts";
 import { ServeInstance, type ServeInstanceRecord } from './serveInstance.ts';
 import { SessionGc, type SessionGcOptions, type SessionGcReport } from './sessionGc.ts';
@@ -46,6 +46,8 @@ export type { MaintenanceOptions } from "./maintenanceRunner/maintenanceOptions.
 export type { MaintenanceReport } from "./maintenanceRunner/maintenanceReport.ts";
 
 import type { MaintenanceReport } from "./maintenanceRunner/maintenanceReport.ts";
+
+const archives = new SessionArchiveLayout();
 
 /** 维护巡检编排器（无状态；serve 启动 / 周期 / CLI `gc` 共用同一实现）。 */
 export class MaintenanceRunner {
@@ -147,7 +149,7 @@ export class MaintenanceRunner {
     let sessionTempFiles = 0;
     try {
       sessionTempFiles =
-        options.dryRun === true ? 0 : SessionArchiveLayout.sweepTempFiles(sessionsDir);
+        options.dryRun === true ? 0 : archives.sweepTempFiles(sessionsDir);
       // 集成兜底：sweepTempFiles 逐文件 try/catch；逃逸的只可能是环境级异常，下轮再清。
     } catch {
       /* 半截临时文件下轮再清 */
@@ -240,7 +242,7 @@ export class MaintenanceRunner {
     if (!report.enabled) {
       return `维护巡检已停用（${report.reason ?? ''}）`;
     }
-    const tmpRemoved = report.tmp.reduce((sum, entry) => sum + entry.removed, 0);
+    const { tmpRemoved, attachments } = MaintenanceRunner.removals(report);
     const parts = [
       `临时条目 ${String(tmpRemoved)}`,
       `陈旧实例记录 ${String(report.pidSwept.length)}`,
@@ -257,10 +259,18 @@ export class MaintenanceRunner {
       ).size;
       parts.push(
         `会话组 ${String(groupCount)}`,
-        `孤儿附件 ${String(report.sessions.deletedAttachments.length)}`,
+        `孤儿附件 ${String(attachments)}`,
       );
     }
     return `维护巡检：${parts.join('，')}，释放 ${MaintenanceRunner.formatBytes(report.sessions?.freedBytes ?? 0)}（不含临时条目）`;
+  }
+
+  /** 单项巡检可能失败，统计成功清理的部分时保留其他项目的结果。 */
+  private static removals(report: MaintenanceReport) {
+    const tmpRemoved = report.tmp.reduce((sum, entry) => sum + entry.removed, 0);
+    const attachments = report.sessions?.deletedAttachments.length ?? 0;
+    const groups = report.sessions?.deletedGroups.length ?? 0;
+    return { tmpRemoved, attachments, total: tmpRemoved + report.pidSwept.length + groups + attachments };
   }
 
   /**
@@ -286,14 +296,7 @@ export class MaintenanceRunner {
     };
     const maintenance = MaintenanceRunner.run(runOptions);
     if (!maintenance.enabled) return;
-    const removed =
-      maintenance.tmp.reduce((sum, entry) => sum + entry.removed, 0) +
-      maintenance.pidSwept.length +
-      // 结构不可达：`enabled=true` 时 run 必给 sessions（`SessionGc.run` 的异常路径由
-      // 上面的 catch 兜住并让 sessions 保持 null——那是不可达的防御分支，故此处只有类型收窄）。
-      /* v8 ignore next 2 */
-      (maintenance.sessions?.deletedGroups.length ?? 0) +
-      (maintenance.sessions?.deletedAttachments.length ?? 0);
+    const removed = MaintenanceRunner.removals(maintenance).total;
     if (removed > 0) {
       stderr.write(`[attestkern] ${MaintenanceRunner.summarize(maintenance)}\n`);
     }
