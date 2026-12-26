@@ -25,8 +25,10 @@ export class PublicSignatures {
   }
 
   public collect(symbols: readonly ts.Symbol[]): EntrySignatures {
+    this.pending.clear();
     const names = new Map<string, string>();
     const declarations = new Map<string, string[]>();
+    const declarationOrdinals = new Map<string, number>();
     for (const symbol of symbols) {
       const target = this.resolve(symbol);
       const typeOnly = !(target.flags & ts.SymbolFlags.Value) || symbol.declarations?.some((node) =>
@@ -40,10 +42,16 @@ export class PublicSignatures {
       if (lines.length === 0) {
         throw new AttestError(ErrorCode.CONFIG_ERROR, `无法提取公开声明 ${symbol.name}`);
       }
-      if (declarations.has(symbol.name)) {
-        throw new AttestError(ErrorCode.CONFIG_ERROR, `公开引用存在同名类型 ${symbol.name}`);
+      // 不同入口可能同时引用同名声明（如 embed 的导出类与其基类都叫 WorkflowRunner，
+      // /receipts 的 EvidenceVerdict 与 RFC3161 撤销检查的局部类型同名）。首个声明保留
+      // 原名，后续同名声明按发现顺序使用 `#2`、`#3`，确保两份签名都被快照且键稳定。
+      const ordinal = (declarationOrdinals.get(symbol.name) ?? 0) + 1;
+      declarationOrdinals.set(symbol.name, ordinal);
+      const key = ordinal === 1 ? symbol.name : `${symbol.name}#${String(ordinal)}`;
+      if (declarations.has(key)) {
+        throw new AttestError(ErrorCode.CONFIG_ERROR, `公开引用声明键冲突 ${key}`);
       }
-      declarations.set(symbol.name, lines);
+      declarations.set(key, lines);
     }
     return {
       exports: Object.fromEntries([...names].sort(([a], [b]) => a.localeCompare(b, 'en'))),

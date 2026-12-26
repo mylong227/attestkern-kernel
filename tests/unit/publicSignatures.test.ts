@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 import { PublicSurface } from '../../scripts/publicSurface.ts';
 import { ApiSurfaceGate } from '../../scripts/apiSurface.ts';
+import type { EntrySignatures } from '../../scripts/publicSignatures.ts';
 
 const snapshot = (source: string, entry = "export { Client, request } from './service.ts';") => {
   const root = mkdtempSync(join(tmpdir(), 'api-signatures-'));
@@ -83,7 +84,11 @@ test('同名重载顺序发生变化时给出差异，缺失或错误快照不�
   const exports = { read: 'value read' };
   const lines = ['declare function read(x: string): string;', 'declare function read(x: number): number;'];
   const current = { exports, declarations: { read: lines } };
-  const surface = { symbols: () => ['read'], wildcards: () => [], signatures: () => current };
+  const surface = {
+    symbols: () => ['read'],
+    wildcards: () => [],
+    entrySignatures: () => ({ 'src/index.ts': current }),
+  };
   let golden = '';
   let writes = 0;
   const gate = new ApiSurfaceGate(
@@ -98,6 +103,79 @@ test('同名重载顺序发生变化时给出差异，缺失或错误快照不�
   assert.equal(gate.run(['--update-golden'], surface), 0);
   assert.equal(gate.run(['--check'], surface), 0);
   const changed = { exports, declarations: { read: [...lines].reverse() } };
-  assert.equal(gate.run(['--check'], { ...surface, signatures: () => changed }), 1);
+  assert.equal(gate.run(['--check'], { ...surface, entrySignatures: () => ({ 'src/index.ts': changed }) }), 1);
   assert.equal(writes, 1);
+});
+
+test('全入口快照覆盖追加入口、移除入口与入口内声明变化', () => {
+  const top = {
+    exports: { read: 'value read' },
+    declarations: { read: ['export declare function read(x: string): string;'] },
+  };
+  const subpath = {
+    exports: { run: 'value run' },
+    declarations: { run: ['export declare function run(x: number): number;'] },
+  };
+  const baseline = { 'src/index.ts': top, 'src/embed.ts': subpath };
+  const surface = (entries: Readonly<Record<string, EntrySignatures>>) => ({
+    symbols: () => ['read'],
+    wildcards: () => [],
+    entrySignatures: () => entries,
+  });
+  let golden = '';
+  const gate = new ApiSurfaceGate(
+    (path) => path.endsWith('api-wildcards.json') ? '[]' : golden,
+    (_path, text) => { golden = text; },
+  );
+  assert.equal(gate.run(['--update-golden'], surface(baseline)), 0);
+  assert.equal(gate.run(['--check'], surface(baseline)), 0);
+  const text = golden;
+  assert.equal(gate.run(['--check'], surface({ 'src/index.ts': top })), 1);
+  assert.equal(golden, text, '入口移除时不得自动改写快照');
+  assert.equal(gate.run(['--check'], surface({
+    ...baseline,
+    'src/embed.ts': {
+      exports: { run: 'value run', added: 'value added' },
+      declarations: {
+        ...subpath.declarations,
+        added: ['export declare const added: number;'],
+      },
+    },
+  })), 1);
+  assert.equal(golden, text, '子路径新增导出时不得自动改写快照');
+});
+
+test('多入口快照按 package.json exports 收集，同名声明两份都保留且顶层兼容签名不变', () => {
+  const root = mkdtempSync(join(tmpdir(), 'api-entry-signatures-'));
+  try {
+    mkdirSync(join(root, 'src'));
+    writeFileSync(join(root, 'tsconfig.json'), JSON.stringify({
+      compilerOptions: { strict: true, types: [], lib: ['es2022'], allowImportingTsExtensions: true },
+      include: ['src/**/*.ts'],
+    }));
+    writeFileSync(join(root, 'package.json'), JSON.stringify({
+      exports: {
+        '.': { default: './dist/index.js' },
+        './sub': { default: './dist/sub.js' },
+        './package.json': './package.json',
+      },
+    }));
+    writeFileSync(join(root, 'src', 'a.ts'), 'export interface Shared { readonly a: string; }');
+    writeFileSync(join(root, 'src', 'b.ts'), 'export interface Shared { readonly b: number; }');
+    writeFileSync(join(root, 'src', 'sub.ts'), 'export declare const subValue: number;');
+    writeFileSync(join(root, 'src', 'index.ts'),
+      "export type { Shared as First } from './a.ts';\nexport type { Shared as Second } from './b.ts';\n");
+    const surface = new PublicSurface(root);
+    const entries = surface.entrySignatures();
+    assert.deepEqual(Object.keys(entries), ['src/index.ts', 'src/sub.ts']);
+    const top = entries['src/index.ts'];
+    assert.equal(top?.exports['First'], 'type Shared');
+    assert.equal(top?.exports['Second'], 'type Shared');
+    assert.ok(top?.declarations['Shared']?.some((line) => line.includes('readonly a: string')));
+    assert.ok(top?.declarations['Shared#2']?.some((line) => line.includes('readonly b: number')));
+    assert.equal(entries['src/sub.ts']?.exports['subValue'], 'value subValue');
+    assert.deepEqual(surface.signatures(), top);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

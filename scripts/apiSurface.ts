@@ -2,7 +2,8 @@
  * 公开 API 面门禁：统计 `src/index.ts` 的导出符号数（含 `export *` 展开、
  * 命名空间导出按成员展开），超过上限即失败；并做 **golden 快照比对**：
  *
- *  - `scripts/api-golden.json` 按稳定入口记录导出名、类型或值、可达声明；
+ *  - `scripts/api-golden.json` 按 `package.json#exports` 的全部显式入口记录导出名、
+ *    类型或值、可达声明（顶层稳定面、12 个保留子路径与错误目录入口）；
  *  - `scripts/api-wildcards.json` 只登记存量通配转发，在更新符号快照前独立核对。
  *  - 任何**删除/改名/新增/签名变化**都使 `--check` 变红——把符号搬进/搬出公开面
  *    必须显式 `--update-golden`（并记 CHANGELOG），杜绝「顺手删一个公开符号」
@@ -16,7 +17,7 @@
  *
  * 用法：
  *   node scripts/apiSurface.ts                 # 打印清单
- *   node scripts/apiSurface.ts --check         # 超限 / 快照漂移 / 快照缺失 → 退出码 1
+ *   node scripts/apiSurface.ts --check         # 超限 / 全入口快照漂移 / 快照缺失 → 退出码 1
  *   node scripts/apiSurface.ts --update-golden # 显式接受当前清单为新快照（超限则拒绝）
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -38,9 +39,9 @@ export interface GoldenComparison {
   readonly added: string[];
 }
 
-/** 读取签名快照或返回缺失、坏 JSON 和无效结构等问题。 */
+/** 读取全部入口签名快照，或返回缺失、坏 JSON 和无效结构等问题。 */
 export type GoldenReadResult =
-  | { readonly signatures: EntrySignatures }
+  | { readonly entries: Readonly<Record<string, EntrySignatures>> }
   | { readonly problems: string[] };
 
 export class ApiSurfaceGate {
@@ -102,20 +103,82 @@ export class ApiSurfaceGate {
   }
 
   /**
-   * 读取 golden 快照（缺失/坏 JSON/形状不对都转成问题列表，不抛裸异常）。
+   * 校验当前入口快照集形状：必须含顶层入口且每个入口结构完整。
+   *
+   * @param entries 待校验的入口签名映射。
+   * @returns 问题列表（空表示完整）。
+   */
+  private static entryShapeProblems(entries: Readonly<Record<string, EntrySignatures>>): string[] {
+    const sources = Object.keys(entries);
+    const problems: string[] = [];
+    if (sources.length === 0) return ['公开入口签名为空，拒绝写入快照'];
+    if (!Object.hasOwn(entries, PublicSurface.ENTRY)) {
+      problems.push(`公开入口签名缺少 ${PublicSurface.ENTRY}`);
+    }
+    for (const source of sources) {
+      if (!ApiSurfaceGate.isEntry(entries[source])) problems.push(`${source} 的签名不完整`);
+    }
+    return problems;
+  }
+
+  /**
+   * 比较全部入口的导出与可达声明；缺失、多余入口和签名漂移都会报出。
+   *
+   * @param current 当前收集的全部入口签名。
+   * @param previous golden 中记录的入口签名。
+   * @returns 带入口前缀的问题列表（空表示完全一致）。
+   */
+  public static entrySetProblems(
+    current: Readonly<Record<string, EntrySignatures>>,
+    previous: Readonly<Record<string, EntrySignatures>>,
+  ): string[] {
+    const problems: string[] = [];
+    const extraSources = Object.keys(previous)
+      .filter((source) => !Object.hasOwn(current, source))
+      .sort((a, b) => a.localeCompare(b, 'en'));
+    for (const source of [...Object.keys(current), ...extraSources]) {
+      const oldEntry = previous[source];
+      const newEntry = current[source];
+      if (newEntry === undefined) {
+        problems.push(`签名快照包含已移除入口：${source}`);
+        continue;
+      }
+      if (oldEntry === undefined) {
+        problems.push(`签名快照缺少入口：${source}`);
+        continue;
+      }
+      const comparison = ApiSurfaceGate.goldenProblems(
+        Object.keys(newEntry.exports),
+        Object.keys(oldEntry.exports),
+      );
+      const changes = [...comparison.problems, ...ApiSurfaceGate.signatureProblems(newEntry, oldEntry)];
+      if (changes.length > 0) {
+        problems.push(`${source}:`, ...changes.map((line) => `  ${line}`));
+      }
+    }
+    return problems;
+  }
+
+  /**
+   * 读取全部入口 golden 快照（缺失/坏 JSON/形状不对都转成问题列表，不抛裸异常）。
    *
    * @param path 快照路径。
-   * @returns 入口签名或问题列表。
+   * @returns 入口签名映射或问题列表。
    */
   public readGolden(path: string): GoldenReadResult {
     try {
       const parsed: unknown = JSON.parse(this.readText(path));
-      const signatures = ApiSurfaceGate.isRecord(parsed) && Object.keys(parsed).length === 1
-        ? parsed[PublicSurface.ENTRY] : undefined;
-      if (!ApiSurfaceGate.isEntry(signatures)) {
-        return { problems: [`${path} 缺少有效的 ${PublicSurface.ENTRY} 签名快照，请检查版本或按迁移说明更新`] };
+      if (!ApiSurfaceGate.isRecord(parsed)) {
+        return { problems: [`${path} 缺少对象形式的入口签名快照，请检查版本或按迁移说明更新`] };
       }
-      return { signatures };
+      const entries: Record<string, EntrySignatures> = {};
+      for (const [source, value] of Object.entries(parsed)) {
+        if (!ApiSurfaceGate.isEntry(value)) {
+          return { problems: [`${path} 中 ${source} 不是有效的入口签名快照，请检查版本或按迁移说明更新`] };
+        }
+        entries[source] = value;
+      }
+      return { entries };
     } catch (error) {
       return { problems: [`读取 ${path} 失败：${error instanceof Error ? error.message : String(error)}`] };
     }
@@ -187,10 +250,13 @@ export class ApiSurfaceGate {
    * CLI 入口。
    *
    * @param argv 参数（不含 node 与脚本路径）。
-   * @param surface 同一项目解析得到的符号和转发清单。
+   * @param surface 同一项目解析得到的符号、转发清单和各入口签名。
    * @returns 退出码（0 绿 / 1 红）。
    */
-  public run(argv: readonly string[], surface: Pick<PublicSurface, 'symbols' | 'wildcards' | 'signatures'>): number {
+  public run(
+    argv: readonly string[],
+    surface: Pick<PublicSurface, 'symbols' | 'wildcards' | 'entrySignatures'>,
+  ): number {
     const wildcardProblems = this.wildcardProblems(surface.wildcards());
     if (wildcardProblems.length > 0) {
       process.stderr.write(wildcardProblems.join('\n') + '\n');
@@ -209,13 +275,14 @@ export class ApiSurfaceGate {
 
     const update = argv.includes('--update-golden');
     if (!update && !argv.includes('--check')) return 0;
-    const current = surface.signatures();
-    if (!ApiSurfaceGate.isEntry(current) || ApiSurfaceGate.goldenProblems(exported, Object.keys(current.exports)).problems.length > 0) {
-      process.stderr.write(`${PublicSurface.ENTRY} 的签名不完整，拒绝使用该快照\n`);
+    const currentEntries = surface.entrySignatures();
+    const shapeProblems = ApiSurfaceGate.entryShapeProblems(currentEntries);
+    if (shapeProblems.length > 0) {
+      process.stderr.write(`${shapeProblems.join('\n')}\n拒绝使用该快照\n`);
       return 1;
     }
     if (update) {
-      this.writeText(GOLDEN_PATH, JSON.stringify({ [PublicSurface.ENTRY]: current }, null, 2) + '\n');
+      this.writeText(GOLDEN_PATH, JSON.stringify(currentEntries, null, 2) + '\n');
       process.stdout.write(`\ngolden 快照已更新 ${GOLDEN_PATH}\n`);
       return 0;
     }
@@ -225,13 +292,21 @@ export class ApiSurfaceGate {
       console.error(`\n${golden.problems.join('\n')}`);
       return 1;
     }
-    const compare = ApiSurfaceGate.goldenProblems(exported, Object.keys(golden.signatures.exports));
-    const changes = [...compare.problems, ...ApiSurfaceGate.signatureProblems(current, golden.signatures)];
+    const changes = ApiSurfaceGate.entrySetProblems(currentEntries, golden.entries);
     if (changes.length > 0) {
-      process.stderr.write(`\n${PublicSurface.ENTRY}\n${changes.join('\n')}\n请核对兼容性，在 CHANGELOG 记录迁移步骤后显式更新快照。\n`);
+      process.stderr.write(`\n${changes.join('\n')}\n请核对兼容性，在 CHANGELOG 记录迁移步骤后显式更新快照。\n`);
       return 1;
     }
-    process.stdout.write(`golden 快照一致（${exported.length} 符号，${Object.keys(current.declarations).length} 声明）\n`);
+    const entrySignatures = Object.values(currentEntries);
+    const symbolCount = entrySignatures.reduce((total, entry) => total + Object.keys(entry.exports).length, 0);
+    const declarationCount = entrySignatures.reduce(
+      (total, entry) => total + Object.keys(entry.declarations).length,
+      0,
+    );
+    process.stdout.write(
+      `golden 快照一致（${String(entrySignatures.length)} 入口，${String(symbolCount)} 符号，` +
+        `${String(declarationCount)} 声明）\n`,
+    );
     return 0;
   }
 }

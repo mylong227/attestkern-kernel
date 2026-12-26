@@ -58,9 +58,9 @@
 
 每次新增或修改检查，先给出一个现有检查会放过的真实回归和一个应通过的相邻改动。说明改名或迁移文件后是否仍能检出，优先补强现有检查。提交人记录执行命令、同环境新增耗时、日常维护动作、误报处理、维护者和退出条件。缺少前后对照时标明耗时未知，不能把整套测试的时长当作增量。
 
-例如 `npm run api:check` 防止符号总数不变时改变参数可选性或重载顺序。它从顶层入口跟踪公开声明，内部文件移动后仍能比较签名。[正反例](../tests/unit/publicSignatures.test.ts)覆盖私有实现变化与公开签名变化，[快照检查](../tests/unit/apiSurfaceGate.test.ts)还覆盖缺失清单和通配转发。维护成本包括运行 TypeScript 声明分析、人工解释签名差异及复核[快照](../scripts/api-golden.json)。编译器升级产生差异时由架构负责人核对消费者后再决定是否更新。仅在替代检查能覆盖这些反例时退役原检查。
+例如 `npm run api:check` 防止符号总数不变时改变参数可选性或重载顺序。它按 `package.json#exports` 的 13 个显式源码入口（顶层与 12 个具名子路径）跟踪公开声明，内部文件移动后仍能比较签名，入口增删或任意出口签名漂移即失败。[正反例](../tests/unit/publicSignatures.test.ts)覆盖私有实现变化、公开签名变化、同名声明区分与子路径入口增删；[快照检查](../tests/unit/apiSurfaceGate.test.ts)还覆盖缺失清单、通配转发与不自动改写快照。维护成本包括运行 TypeScript 声明分析、人工解释签名差异及复核[快照](../scripts/api-golden.json)。编译器升级产生差异时由架构负责人核对消费者后再决定是否更新。仅在替代检查能覆盖这些反例时退役原检查。
 
-2026-12-23 在原工程使用 Node 24.22.1、npm 11.19.1 和 TypeScript 7.0.2，单独运行 `npm run api:check` 用时 17.45 秒，核对 60 个符号和 613 条声明，退出 0。这是一次完整检查的耗时。没有旧版同环境对照，签名规则的增量耗时未知。
+2026-12-23 在原工程使用 Node 24.22.1、npm 11.19.1 和 TypeScript 7.0.2，单独运行 `npm run api:check` 用时 17.45 秒，核对 60 个符号和 613 条声明，退出 0。这是一次完整检查的耗时。2026-12-26 扩展为 13 个显式源码入口后，在同环境单独运行 `node scripts/apiSurface.ts --check` 用时 13.84 秒（13 入口、594 个导出符号、2450 条声明），仍是一次完整检查的耗时；没有同环境旧版对照，增量耗时未知。
 
 ## 历史复核
 
@@ -382,6 +382,13 @@ npm run arch:check && npm run docs:modules:check && npm run verify:surface && np
 - `SessionStateStore` 保存跨回合状态，`TurnPolicy` 管理单个回合的步数、预算与限制。生命周期见[架构](ARCHITECTURE.md)。
 - 配置按字段确定唯一校验方，已迁入切片的字段由切片负责。配置表由源码生成，`npm run config:consumer:check` 校验消费者。
 - 行为变更需要契约和失败场景验证。按[模块手册](modules/README.md)查找对应测试。
+
+### 2026-12-26 公开入口签名门禁（CR-9）
+
+- `api:check` 从只核对顶层 `src/index.ts` 扩展为按 `package.json#exports` 的 13 个显式源码入口（顶层 + 12 个具名子路径/错误兼容入口）逐个收集导出与可达声明，快照写入 `scripts/api-golden.json`（13 入口、594 个导出符号、2450 条声明，约 920 KB）。`publicSurface` 复用一次 TypeScript 程序并通过共享收集器逐入口提取；同名声明保留两份签名（`WorkflowRunner` 在 `/embed` 与其基类同名，`EvidenceVerdict` 在 `/receipts` 与 RFC3161 撤销检查局部类型同名），后出现者键为 `Name#2`。顶层 `src/index.ts` 的 60 符号、610 声明与变更前逐字一致。
+- 入口集合与快照不一致（缺入口/多入口）、任一入口导出增删改名或声明变化、缺失或形状错误快照都会使 `api:check` 失败；快照不会自动改写，需显式 `--update-golden` 并记录迁移说明。`publicSignatures` 新增多入口回归测试（新增子路径导出、移除入口、克隆跨入口收集不污染），测试 7 项全部通过；定向门禁 `publicSignatures`/`apiSurfaceGate`/`gateMutation`/`publicApi`/`unifiedPublicSurface` 26 项通过。
+- 顶层 SDK 仍是唯一稳定兼容承诺面；12 个具名子路径有快照门禁但只提供能力、不单独承诺稳定兼容。`docs/API.md`、`docs/BOUNDARY.md`、ADR-004、README、模块手册、CHANGELOG 与 `scripts/moduleDocs.ts` 生成统计同步更新。
+- 完整 `npm run verify` 退出 **0**（日志 `.tmp/verify-cr9.log`）：1110 个测试文件、8027 项通过、3 项跳过（689.14 秒），语句 99.40%（47627/47913）、分支 98.02%（33021/33687）、函数 99.07%（9028/9112）、行 99.64%（43674/43831），16 个变异全部 KILLED，9 个压力文件 24 项通过（17.69 秒）；`api:check` 快照一致（13 入口、594 符号、2450 声明）。
 
 ### 2026-12-25 迁尽混合静态 I/O 例外
 

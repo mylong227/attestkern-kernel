@@ -108,8 +108,17 @@ class ModuleDocs {
   }
 
   private render(rows: readonly string[], entries: PackageEntries): string {
-    const golden = JSON.parse(this.read('scripts/api-golden.json')) as Record<string, { exports: Record<string, string> }>;
-    const symbols = Object.keys(golden['src/index.ts']!.exports).length;
+    const golden = JSON.parse(this.read('scripts/api-golden.json')) as Record<string, {
+      exports: Record<string, string>;
+      declarations: Record<string, readonly string[]>;
+    }>;
+    const entrySignatures = Object.values(golden);
+    const symbols = Object.keys(entrySignatures[0]!.exports).length;
+    const entrySymbols = entrySignatures.reduce((total, entry) => total + Object.keys(entry.exports).length, 0);
+    const entryDeclarations = entrySignatures.reduce(
+      (total, entry) => total + Object.keys(entry.declarations).length,
+      0,
+    );
     const ignores = JSON.parse(this.read('defaults/v8-ignore-index.json')) as readonly object[];
     const sites = MutationGate.SITES;
     const domains = new Set(sites.map((site) => site.invariant.split(':')[0]));
@@ -123,8 +132,10 @@ class ModuleDocs {
       '按直接导入的文件去重，包含类型导入。未计入运行时拼接路径、测试夹具与仓外应用。零引用不能作为删除入口的依据。', '',
       '| 入口 | 示例 | 集成测试 | 契约测试 |', '| --- | ---: | ---: | ---: |', ...this.usage(entries), '',
       '## 可复核清单', '',
-      '- `package.json` 声明 ' + String(Object.keys(entries).length) + ' 个导出键，含包元数据。顶层签名快照锁定 ' +
-        String(symbols) + ' 个符号。运行 `npm run api:check` 核验。',
+      '- `package.json` 声明 ' + String(Object.keys(entries).length) + ' 个导出键，含包元数据。' +
+        '顶层签名快照锁定 ' + String(symbols) + ' 个符号；全部 ' + String(entrySignatures.length) +
+        ' 个显式源码入口共记录 ' + String(entrySymbols) + ' 个导出符号与 ' +
+        String(entryDeclarations) + ' 条声明。运行 `npm run api:check` 核验。',
       '- `npm run mutation:gate` 在 ' + String(domains.size) + ' 个关键域运行 ' + String(sites.length) + ' 个变异。',
       '- `defaults/v8-ignore-index.json` 登记 ' + String(ignores.length) +
         ' 条指令，起止标记分别计数。运行 `npm run drift:check` 核对源码和索引。', '',

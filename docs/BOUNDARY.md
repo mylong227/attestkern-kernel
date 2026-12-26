@@ -43,7 +43,7 @@ A2A 生命周期由 `kernel/composition/a2aHost.ts` 装配；协议层经单一�
 | ---- | ------ |
 | `contracts` → `kernel` / `protocols` 反向依赖：0 | `npm run boundary:check` |
 | 运行时依赖环：0；跨层违规：0；runtime-core 具体依赖：0（含 `import type`） | `npm run arch:check` |
-| 顶层公开符号：60 / 60，且与 golden 快照逐字一致 | `npm run api:check` |
+| 顶层公开符号：60 / 60；13 个显式入口的导出与声明与 golden 快照逐字一致 | `npm run api:check` |
 | `exports` 子路径：14 条（只降不升） | `npm run drift:check`（`pkg.subpaths`） |
 | 默认路径外文件：索引不可达文件（数量以检查输出为准）全部有显式分类 | `npm run offpath:check` |
 | 测试套件：全绿；**规模以 `npm test` 尾部输出为准**（文档不写死用例数） | `npm test` |
@@ -51,9 +51,9 @@ A2A 生命周期由 `kernel/composition/a2aHost.ts` 装配；协议层经单一�
 | 本仓全量门禁：数量以 `drift:check` 输出为准，任一红即整体红 | `npm run verify` |
 ## 3. 公开面契约
 
-**顶层 60 个符号是唯一稳定承诺面。** `src/index.ts` 逐名导出宿主入口、端口、默认适配器和回执接口。
-`npm run api:check` 按稳定入口与 `scripts/api-golden.json` 比对导出名、类型与值及可达声明，同时独立核对通配转发清单。
-删除、改名、新增、同名签名变化，以及缺失或无效的快照都会使检查失败。
+**顶层 60 个符号是唯一稳定兼容承诺面。** `src/index.ts` 逐名导出宿主入口、端口、默认适配器和回执接口。
+`npm run api:check` 按 `package.json#exports` 的全部 13 个显式源码入口（顶层与 12 个具名子路径/错误兼容入口）与 `scripts/api-golden.json` 比对导出名、类型与值及可达声明，同时独立核对通配转发清单、快照入口集合是否与 exports 同步。
+删除、改名、新增、同名签名变化、入口增删，以及缺失或无效的快照都会使检查失败。子路径变化不自动承诺稳定兼容，但同样不能被静默改动。
 有意变更须在 CHANGELOG 记录迁移说明并按 [API 说明](API.md) 显式更新快照。
 
 **子路径 14 条 = 2 根 + 12 curated 语义入口。** `package.json#exports` 分三类：

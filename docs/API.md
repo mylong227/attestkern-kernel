@@ -1,8 +1,8 @@
 # API
 
 > 对象：把 AttestKernel 嵌进宿主进程、为它造 UI、或对它的执行做离线复核的开发者。
-> 顶层符号及其公开声明由签名快照锁定（`npm run api:check`）。子路径不承诺
-> 兼容（见 [BOUNDARY.md](BOUNDARY.md)）；端到端脚本见 [examples/embed.mjs](../examples/embed.mjs)、[examples/headless.mjs](../examples/headless.mjs)。
+> 13 个显式源码入口（顶层 `src/index.ts` 与 12 个具名子路径/错误兼容入口）的导出与公开声明由签名快照锁定（`npm run api:check`）。
+> 只有顶层 SDK 承诺稳定兼容；子路径同样有快照，签名变更需显式评审与迁移说明（见 [BOUNDARY.md](BOUNDARY.md)）；端到端脚本见 [examples/embed.mjs](../examples/embed.mjs)、[examples/headless.mjs](../examples/headless.mjs)。
 
 ## 1. 安装与最小示例
 
@@ -105,9 +105,9 @@ try {
 
 ## 2.2 顶层公开面
 
-仓库中的 `npm run api:check` 从 `src/index.ts` 出发，读取 TypeScript 生成的声明，核对签名快照 `scripts/api-golden.json`。`exports` 记录导出名称以及能否作为运行时值使用，`declarations` 记录声明和它们引用的项目内类型。类型被记录并不意味着它可以直接从包入口导入。检查保留重载顺序、泛型约束、构造器、参数可选性、返回值与公开字段，忽略注释、实现体和私有字段。
+仓库中的 `npm run api:check` 按 `package.json#exports` 的全部显式入口（顶层与 12 个具名入口，`./package.json` 除外）从对应 `src/*.ts` 出发，读取 TypeScript 生成的声明，逐个核对签名快照 `scripts/api-golden.json`。`exports` 记录每个入口的导出名称以及能否作为运行时值使用，`declarations` 记录声明和它们引用的项目内类型；同一入口引用两个同名声明时，后一个按发现顺序记录为 `Name#2`，两份声明都受比较。顶层 `src/index.ts` 的 60 个符号仍受上限约束；子路径入口不套用 60 个符号的顶层上限，但新增、删除、改名或签名变化都必须显式更新快照。类型被记录并不意味着它可以直接从包入口导入。检查保留重载顺序、泛型约束、构造器、参数可选性、返回值与公开字段，忽略注释、实现体和私有字段。
 
-签名变化时，检查会显示入口、声明名和新旧行。按[接口变更记录](CONVERGENCE.md#接口变更记录)列出受影响的调用方，在 `CHANGELOG.md` 写明受影响接口、旧用法和替代用法。经提供方与消费方评审接受后执行 `node scripts/apiSurface.ts --update-golden`，复核快照差异，再执行 `npm run api:check`。声明变化需要人工判断兼容性。此检查不验证运行时行为。
+签名变化时，检查按入口显示导出差异、声明名和新旧行；快照缺少或多出入口同样报错。按[接口变更记录](CONVERGENCE.md#接口变更记录)列出受影响的调用方，在 `CHANGELOG.md` 写明受影响接口、旧用法和替代用法。经提供方与消费方评审接受后执行 `node scripts/apiSurface.ts --update-golden`，复核快照差异，再执行 `npm run api:check`。声明变化需要人工判断兼容性。此检查不验证运行时行为。
 
 清单来自 `node scripts/apiSurface.ts`，按职责分组，每符号一句话（完整签名以 golden 快照与源码为准）。
 
@@ -654,7 +654,7 @@ exportDisclosurePack(selections: readonly { sessionId: string; indices: readonly
 
 ## 8. 兼容性
 
-- 只有顶层 SDK 承诺兼容。修改公开签名时按第 2 节核对快照并记录迁移说明。子路径的过渡安排见第 3 节。
+- 只有顶层 SDK 承诺稳定兼容。修改任意公开入口（顶层或具名子路径）的签名时按第 2 节核对快照并记录迁移说明，子路径的变化同样需要按快照差异逐项评审。子路径的过渡安排见第 3 节。
 - `pkg.subpaths` 只降不升，深路径闭包为 0；端口只增可选方法（`?`），必选方法属破坏性变更。
 
 ### HTTP 操作授权与硬预算

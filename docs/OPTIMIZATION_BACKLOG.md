@@ -38,7 +38,7 @@
 - [ ] CR-4 **审计并合并 `src/contracts` 微文件**：854 文件 / 18,380 行，339 个文件小于 500 字节；保留跨模块稳定端口，内部 DTO 迁回所属模块或按概念合并。
 - [ ] CR-6 **继续拆分启动与回执大类**：`AttestKernel` 665 行、`AttestKernelAssembler` 491 行（最长方法 146 行）、`AuditBundles` 642 行、`AuditLog` 624 行、`AcpServer` 611 行；先抽纯计算/阶段结果对象，保持 fail-closed 与顺序。
 - [ ] CR-8 **继续减少混合静态 I/O 与覆盖率豁免**：本批将最后 7 个混合类的 8 个静态 I/O 成员迁出（`PathSuggestion` 实例化；`PathBinaryResolver.forEnvironment`、`StagingWorkspace.create`、`WorkflowIsolation.create`、`WorkflowWriteSnapshot.capture`、`EffectJournal.open`、`LongTaskSandbox.materialize`/`initGit` 委托给实例服务或实例方法）；混合静态例外 7 类 / 8 成员 → **0 类 / 0 成员**，`ioMembers: []`；余下 333 条覆盖率豁免按各自移除条件分批处理。
-- [ ] CR-9 **子路径签名门禁或收敛承诺**：`api:check` 只覆盖顶层 `src/index.ts`；若 12 个 curated 子路径继续作为宿主契约，应补声明快照，否则在发布文档明确仅顶层稳定。`docs:modules:check` 已在本轮并入 `verify:surface`。
+- [x] CR-9 **子路径签名门禁或收敛承诺**：`api:check` 已按 `package.json#exports` 的 13 个显式源码入口（顶层 + 12 个具名子路径）逐个核对导出、类型与值和可达声明；`scripts/api-golden.json` 记录 13 入口 / 594 个导出 / 2450 条声明（顶层 60 符号、610 声明不变），同名声明以 `Name#2` 保留两份。入口增删与签名漂移均失败，需显式更新快照并记录迁移说明。顶层 SDK 仍是唯一稳定兼容承诺，子路径有快照门禁但不单独承诺兼容。验证见 `docs/CONVERGENCE.md` 的「公开入口签名门禁（CR-9）」记录。`docs:modules:check` 已在本轮并入 `verify:surface`。
 
 ### 需要发布或真实需求
 

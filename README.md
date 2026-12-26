@@ -115,7 +115,7 @@ npm run boundary:check  # 分层边界（contracts 叶子 / protocols 单一支�
 npm run arch:check      # 依赖图：零运行时环 + 跨层边合法 + 文档快照一致
 npm run wiring:check    # 接线审计：入口完整 / 零入边落账 / 文档路径不悬空
 npm run offpath:check   # 默认路径外文件逐文件登记（未登记即红）
-npm run api:check       # 顶层公开面 60 + golden 快照
+npm run api:check       # 顶层公开面 60 + 全部 13 个公开入口 golden 快照
 npm run config:consumer:check # 每个已迁 slice 字段有真实 consumer（拦孤儿字段半接线）
 npm test                # 单元 / 契约 / 属性测试
 npm run stress          # 压力套件（独立配置）

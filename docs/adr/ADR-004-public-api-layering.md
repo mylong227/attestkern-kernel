@@ -29,7 +29,7 @@
 
 - 正面：内部可快速演进而不背伪公共 API 兼容义务；公共面可从声明看出；扩展有清晰版本面。
 - 代价：需盘点真实消费者（examples/宿主/集成测试）并迁移；alpha 阶段可较快清理，但仍须避免破坏已验证的稳定顶层契约。
-- 阶段 5 进展。`api:check` 已按稳定入口检查导出名、类型与值及可达声明，并独立冻结通配转发。当前稳定入口为 `src/index.ts`。
+- 阶段 5 进展。`api:check` 已按 package.json exports 的 13 个显式源码入口（顶层 `src/index.ts` + 12 个具名子路径）检查导出名、类型与值及可达声明，并独立冻结通配转发。只有顶层 SDK 承诺稳定兼容；保留子路径也有签名快照，任何入口增删或签名变化都需显式更新快照并记录迁移说明。
 - [仓内使用情况与迁移顺序](../API_CONSUMERS.md)记录了宿主示例的两批迁移。模型注册先使用 `/adapters` 的具名接口，保留顶层示例适配器，仓内测试夹具继续私有。独立扩展入口仍是提案。
 - [委托契约](../../tests/contract/delegationWiring.test.ts)需要在创建内核前签发委托。`/receipts` 在已有的 `DelegationChain` 旁具名导出 `Ed25519AgentIdentity`，宿主可直接构造签发身份，无需为此装配另一份内核配置。顶层 SDK 和包路径不变。2026-12-25 用户明确要求立即删除旧入口，`/adapters` 及其同名导出随整组移除；`/receipts` 的 `Ed25519AgentIdentity` 保留，记录见[已退役入口](../API_CONSUMERS.md#已退役入口)。
 - [A2A 契约](../../tests/contract/a2aProtocolContract.test.ts)使用的协议方法、名片验签和名片类型随宿主接入入口 `/embed` 公开，复用原有 `A2aProtocol`、`A2aCardVerifier` 和 `A2aAgentCard` 声明。服务句柄从 `AttestKernel.serveA2a` 推导。旧入口 `/protocols` 的两条 A2A 通配转发改为具名导出。2026-12-25 用户明确要求立即删除旧入口，`/protocols` 及其 A2A 通配转发随整组移除；三项均由 `/embed` 承担，记录见[已退役入口](../API_CONSUMERS.md#已退役入口)。
