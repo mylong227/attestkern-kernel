@@ -13,6 +13,23 @@ import type { Routine } from '../../src/contracts/ports/schedule/routine.ts';
 import { builtinDefaults } from '../../src/kernel/util/builtinDefaults.ts';
 import { FileLock } from '../../src/kernel/util/concurrency/fileLock.ts';
 
+// 保留真实的认领与落盘，只在任务已执行后让下一次提交失败。
+const tickWithFailedCompletion = async (scheduler: RoutineScheduler, effect?: () => void): Promise<void> => {
+  const save = vi.spyOn(RoutineStore.prototype, 'saveAsync');
+  const run = vi.fn(async () => {
+    effect?.();
+    save.mockRejectedValueOnce(new Error('disk write failed'));
+  });
+  try {
+    await scheduler.tick(run);
+    assert.equal(run.mock.calls.length, 1);
+    assert.equal(save.mock.calls.length, 2);
+    assert.equal(typeof scheduler.list()[0]?.leaseId, 'string');
+  } finally {
+    save.mockRestore();
+  }
+};
+
 test('RoutineScheduler：interval 到期、跨 scope 隔离与持久化', () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-'));
   try {
@@ -294,9 +311,7 @@ test('CronExpression：缓存、严格字段边界与非法日期', () => {
   assert.ok(original !== undefined);
   assert.notEqual(original, first);
   assert.equal(original.matches(new Date('2026-12-14T00:05:00Z'), 'UTC'), true);
-  const zones = (Intl as unknown as { supportedValuesOf(key: string): string[] })
-    .supportedValuesOf('timeZone')
-    .slice(0, 65);
+  const zones = Intl.supportedValuesOf('timeZone').slice(0, 65);
   for (const zone of zones) {
     assert.equal(original.matches(new Date('2026-12-14T00:00:00.000Z'), zone), true);
   }
@@ -400,8 +415,9 @@ test('到期快照已被其他调度器认领时不重复执行', async () => {
     const due = scheduler.runDue();
     assert.equal(due.length, 1);
     await new RoutineScheduler(path).tick(async () => undefined);
-    const earlier = vi.spyOn(scheduler as unknown as { runDueAsync(): Promise<Routine[]> }, 'runDueAsync')
-      .mockResolvedValueOnce(due);
+    const earlier = vi.spyOn(RoutineStore.prototype, 'loadAsync')
+      .mockResolvedValueOnce({ routines: scheduler.list() })
+      .mockResolvedValueOnce({ routines: due });
     const run = vi.fn(async () => undefined);
     try {
       await scheduler.tick(run);
@@ -428,22 +444,13 @@ test('RoutineScheduler：批量 tick 只做认领与提交两次落盘', async (
         schedule: { kind: 'interval', minutes: 1 },
       });
     }
-    const prototype = RoutineStore.prototype as unknown as {
-      saveAsync: (store: { routines: Routine[] }, guard: () => void) => Promise<void>;
-    };
-    const original = prototype.saveAsync;
-    const storeFile = (scheduler as unknown as { readonly store: RoutineStore }).store;
-    let saves = 0;
-    prototype.saveAsync = async (store, guard) => {
-      saves += 1;
-      await original.call(storeFile, store, guard);
-    };
+    const save = vi.spyOn(RoutineStore.prototype, 'saveAsync');
     try {
       await scheduler.tick(async () => undefined);
+      assert.equal(save.mock.calls.length, 2);
     } finally {
-      prototype.saveAsync = original;
+      save.mockRestore();
     }
-    assert.equal(saves, 2);
     assert.equal(scheduler.list().every((routine) => typeof routine.lastRun === 'number'), true);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -752,17 +759,8 @@ test('RoutineScheduler：完成写回失败进入待对账，不因租约过期�
     });
     const startedAt = 10_000;
     const now = vi.spyOn(Date, 'now').mockReturnValue(startedAt);
-    const internal = scheduler as unknown as {
-      completeRuns: (results: readonly RoutineRunResult[], scope: string) => Promise<void>;
-    };
-    const originalComplete = internal.completeRuns;
-    internal.completeRuns = async () => { throw new Error('disk write failed'); };
     let effects = 0;
-    try {
-      await scheduler.tick(async () => { effects += 1; });
-    } finally {
-      internal.completeRuns = originalComplete;
-    }
+    await tickWithFailedCompletion(scheduler, () => { effects += 1; });
     assert.equal(effects, 1);
     assert.equal(scheduler.runDue(startedAt + 1001).length, 0, '过期租约不得被直接重认领');
     now.mockReturnValue(startedAt + 1001);
@@ -1105,39 +1103,24 @@ test('RoutineScheduler：认领与收尾内部异常被隔离，不执行未认�
       modelAdapter: 'mock',
       schedule: { kind: 'interval', minutes: 1 },
     });
-    const storeFile = (scheduler as unknown as { readonly store: RoutineStore }).store;
-    const originalLoad = storeFile.loadAsync.bind(storeFile);
-    let loads = 0;
-    const load = vi.spyOn(storeFile, 'loadAsync').mockImplementation(async () => {
-      loads += 1;
-      if (loads === 2) throw new Error('claim-load-failed');
-      return originalLoad();
-    });
-    let runs = 0;
-    await scheduler.tick(async () => {
-      runs += 1;
-    });
-    load.mockRestore();
-    assert.equal(runs, 0);
-
-    const internal = scheduler as unknown as {
-      completeRuns: (results: readonly RoutineRunResult[], scope: string) => Promise<void>;
-    };
-    await internal.completeRuns([{
-      name: 'claim-failure',
-      leaseId: 'stale',
-      ok: true,
-      at: Date.now(),
-    }], 'daemon');
-    const originalComplete = internal.completeRuns;
-    internal.completeRuns = async () => {
-      throw new Error('complete-failed');
-    };
+    const load = vi.spyOn(RoutineStore.prototype, 'loadAsync')
+      .mockResolvedValueOnce({ routines: scheduler.list() })
+      .mockRejectedValueOnce(new Error('due-load-failed'));
+    const run = vi.fn(async () => undefined);
     try {
-      await scheduler.tick(async () => undefined);
+      await scheduler.tick(run);
+      assert.equal(load.mock.calls.length, 2);
+      assert.equal(run.mock.calls.length, 0);
     } finally {
-      internal.completeRuns = originalComplete;
+      load.mockRestore();
     }
+
+    // 另一方已完成并清除了租约。本轮的旧结果不得覆盖实际写入的时间。
+    const other = new RoutineScheduler(store);
+    await scheduler.tick(async () => { other.markRun('claim-failure', 1); });
+    assert.equal(scheduler.list()[0]?.lastRun, 1);
+    await tickWithFailedCompletion(scheduler);
+    assert.equal(scheduler.list()[0]?.lastRun, 1);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -1236,12 +1219,9 @@ test('RoutineScheduler：reconcile 参数/状态 fail-closed，失败对账按�
 
     const clock = vi.spyOn(Date, 'now').mockReturnValue(10_000);
     try {
-      const internal = scheduler as unknown as {
-        claimRuns: (due: readonly Routine[], now: number, scope: string) => Promise<readonly Routine[]>;
-      };
       const due = scheduler.runDue(10_000);
       assert.equal(due.length, 1);
-      assert.equal((await internal.claimRuns(due, 10_000, 'daemon')).length, 1);
+      await tickWithFailedCompletion(scheduler);
       clock.mockReturnValue(11_001);
       await scheduler.tick(async () => undefined);
       assert.equal(typeof scheduler.list()[0]?.reconcileRequired, 'string');
@@ -1256,7 +1236,8 @@ test('RoutineScheduler：reconcile 参数/状态 fail-closed，失败对账按�
       const retryAt = retry.nextAttemptAt!;
       const beforeRetry = scheduler.runDue(retryAt);
       assert.equal(beforeRetry.length, 1);
-      assert.equal((await internal.claimRuns(beforeRetry, retryAt, 'daemon')).length, 1);
+      clock.mockReturnValue(retryAt);
+      await tickWithFailedCompletion(scheduler);
       clock.mockReturnValue(retryAt + 1_001);
       await scheduler.tick(async () => undefined);
       const awaiting = scheduler.list()[0]!;
@@ -1289,13 +1270,17 @@ test('RoutineScheduler：claim 阶段异常只告警不执行回调', async () =
       modelAdapter: 'mock',
       schedule: { kind: 'interval', minutes: 1 },
     });
-    const internal = scheduler as unknown as {
-      claimRuns: (due: readonly Routine[], now: number, scope: string) => Promise<readonly Routine[]>;
-    };
-    internal.claimRuns = async () => { throw new Error('claim store unavailable'); };
-    let ran = 0;
-    await scheduler.tick(async () => { ran += 1; });
-    assert.equal(ran, 0);
+    const save = vi.spyOn(RoutineStore.prototype, 'saveAsync')
+      .mockRejectedValueOnce(new Error('claim store unavailable'));
+    const run = vi.fn(async () => undefined);
+    try {
+      await scheduler.tick(run);
+      assert.equal(save.mock.calls.length, 1);
+      assert.equal(run.mock.calls.length, 0);
+      assert.equal(scheduler.list()[0]?.leaseId, undefined);
+    } finally {
+      save.mockRestore();
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

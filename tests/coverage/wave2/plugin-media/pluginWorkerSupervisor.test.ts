@@ -34,7 +34,7 @@ vi.mock('node:child_process', async (importOriginal) => {
 });
 
 vi.mock('../../../../src/kernel/adapters/tool/shell/processTreeKiller.ts', () => ({
-  ProcessTreeKiller: killer,
+  processTreeKiller: killer,
 }));
 
 const { PluginWorkerSupervisor } = await import(

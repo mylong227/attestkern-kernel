@@ -32,7 +32,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 import { runtimeLimits } from '../../util/api/limits.ts';
-import { ProcessTreeKiller } from '../tool/shell/processTreeKiller.ts';
+import { processTreeKiller } from '../tool/shell/processTreeKiller.ts';
 import { BrowserProcessQuery } from './browserProcessQuery.ts';
 import type { ChromeChild } from "./chromeProcess/chromeChild.ts";
 import type { ChromeLaunchResult } from "./chromeProcess/chromeLaunchResult.ts";
@@ -162,7 +162,7 @@ export class ChromeProcess {
    * **Windows 上必须按 user-data-dir 扫**：`this.child` 是启动器 stub，`child.kill()` 只终结它
    * （且它通常早已退出）——真浏览器与其 `--type=renderer|gpu-process|…` 子进程会**全部留下**
    * （实测每次会话残留 9–10 个进程，反复截图会堆到几十个 / GB 级内存）。故 ChildProcess 终结之后
-   * 再按唯一的 `--user-data-dir` 标记扫出真浏览器，逐个整树终止（{@link ProcessTreeKiller.killPid}）。
+   * 再按唯一的 `--user-data-dir` 标记扫出真浏览器，逐个整树终止（{@link processTreeKiller.killPid}）。
    * 顺序是刻意的：先轻（`child.kill`）后重（枚举 + taskkill /T），且全部**尽力而为**——清理失败
    * 不该毁掉已经拿到的截图结果。
    *
@@ -197,7 +197,7 @@ export class ChromeProcess {
     }
     if (process.platform === 'win32') {
       for (const pid of this.browserPidsOf(this.options.userDataDir)) {
-        ProcessTreeKiller.killPid(pid);
+        processTreeKiller.killPid(pid);
       }
     }
   }

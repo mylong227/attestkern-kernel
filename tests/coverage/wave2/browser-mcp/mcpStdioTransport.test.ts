@@ -2,7 +2,7 @@
  * `McpStdioTransport` 覆盖率补测（wave2 / browser-mcp）。
  *
  * `node:child_process.spawn` 与 `node:readline.createInterface` 都被进程内桩替换：
- * 不起真实子进程；`ProcessTreeKiller.killPid` 也被 spy 掉，不会去 taskkill。
+ * 关闭时只观察宿主的 killPid 调用，并检查整个测试期间没有运行同步系统命令。
  */
 import assert from 'node:assert/strict';
 import { afterEach, test, vi } from 'vitest';
@@ -92,10 +92,10 @@ const mocks = vi.hoisted(() => {
     return reader;
   };
 
-  return { FakeChild, FakeStream, FakeReader, state, spawn, createInterface };
+  return { FakeChild, FakeStream, FakeReader, state, spawn, createInterface, execFileSync: vi.fn() };
 });
 
-vi.mock('node:child_process', () => ({ spawn: mocks.spawn }));
+vi.mock('node:child_process', () => ({ spawn: mocks.spawn, execFileSync: mocks.execFileSync }));
 vi.mock('node:readline', () => ({ createInterface: mocks.createInterface }));
 
 import { McpStdioTransport } from '../../../../src/protocols/mcp/mcpStdioTransport.ts';
@@ -104,11 +104,14 @@ import { testHost } from '../../../fixtures/testHost.ts';
 const transport = new McpStdioTransport(testHost);
 
 afterEach(() => {
+  const commands = mocks.execFileSync.mock.calls.length;
+  mocks.execFileSync.mockClear();
   vi.restoreAllMocks();
   mocks.state.nextChild = undefined;
   mocks.state.children = [];
   mocks.state.spawnCalls = [];
   mocks.state.readers = [];
+  assert.equal(commands, 0);
 });
 
 const freshChildOf = (): InstanceType<typeof mocks.FakeChild> => {

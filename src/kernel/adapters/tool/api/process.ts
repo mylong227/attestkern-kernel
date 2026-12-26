@@ -1,2 +1,2 @@
 /** 进程树清理。 */
-export { ProcessTreeKiller } from '../shell/processTreeKiller.ts';
+export { processTreeKiller } from '../shell/processTreeKiller.ts';

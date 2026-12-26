@@ -31,7 +31,7 @@ vi.mock('node:child_process', async (importOriginal) => {
 });
 
 vi.mock('../../../../src/kernel/adapters/tool/shell/processTreeKiller.ts', () => ({
-  ProcessTreeKiller: { kill: killer.kill },
+  processTreeKiller: { kill: killer.kill },
 }));
 
 const { ShellInteractiveExecutor } = await import(

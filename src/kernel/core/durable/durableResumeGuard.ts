@@ -1,6 +1,6 @@
-import type { DurableResumeProblemCode } from '../../../contracts/ports/runtime/durable/durableResumeProblemCode.ts';
-import type { DurableResumeReport } from '../../../contracts/ports/runtime/durable/durableResumeReport.ts';
-import type { DurableResumeRequest } from '../../../contracts/ports/runtime/durable/durableResumeRequest.ts';
+import type { DurableResumeProblemCode } from './durableResumeProblemCode.ts';
+import type { DurableResumeReport } from './durableResumeReport.ts';
+import type { DurableResumeRequest } from './durableResumeRequest.ts';
 import { Shape } from '../../../foundation/shape/shape.ts';
 
 /**

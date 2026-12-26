@@ -456,7 +456,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 
 **合计 131 个字段（110 个用户可写 + 21 个仅解析后存在）。**
 
-**已迁移配置切片（41 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
+**已迁移配置切片（54 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
 
 | 切片 | owner | 字段 | 基类型 | 约束 | 默认值 | 文件键 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -464,6 +464,19 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `agentLimits` | `extensions-autonomy` | `subagentConcurrency` | `number` | `int positive` | `DEFAULT_MAX_CONCURRENCY` | `` |
 | `agentLimits` | `extensions-autonomy` | `subagentMaxDepth` | `number` | `int nonnegative` | `DEFAULT_MAX_DEPTH` | `` |
 | `agentLimits` | `extensions-autonomy` | `subagentMaxSteps` | `number` | `int nonnegative` | `DEFAULT_SUBAGENT_MAX_STEPS` | `` |
+| `approvalPolicy` | `policy-safety` | `approvalCache` | `boolean` | `` | `` | `` |
+| `approvalPolicy` | `policy-safety` | `approvalCacheMaxEntries` | `number` | `int positive` | `` | `` |
+| `approvalPolicy` | `policy-safety` | `approvalSuspend` | `boolean` | `` | `` | `` |
+| `approvalPolicy` | `policy-safety` | `planMode` | `boolean` | `` | `` | `` |
+| `auditPolicy` | `audit-receipts` | `auditRecords` | `boolean` | `` | `` | `` |
+| `auditPolicy` | `audit-receipts` | `effectJournal` | `boolean` | `` | `` | `` |
+| `contextSettings` | `context-memory` | `compactionDeterministicShrink` | `boolean` | `` | `` | `` |
+| `contextSettings` | `context-memory` | `compactionKeepRecent` | `number` | `int nonnegative` | `` | `` |
+| `contextSettings` | `context-memory` | `compactionMaxTokens` | `number` | `int nonnegative` | `` | `` |
+| `contextSettings` | `context-memory` | `longTermMemoryEncryption` | `boolean` | `` | `` | `` |
+| `contextSettings` | `context-memory` | `longTermMemoryGovernance` | `boolean` | `` | `` | `` |
+| `contextSettings` | `context-memory` | `memoryIncludeToolOutput` | `boolean` | `` | `` | `` |
+| `contextSettings` | `context-memory` | `nativeTokenAccounting` | `boolean` | `` | `` | `` |
 | `costBudget` | `model-access` | `costBudgetOnExceed` | `costBudgetOnExceedSchema` | `` | `'fail'` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
 | `costBudget` | `model-access` | `costBudgetSoftRatio` | `number` | `gt=0 max=1` | `DEFAULT_SOFT_RATIO` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
 | `costBudget` | `model-access` | `costBudgetUsd` | `number` | `positive` | `` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |

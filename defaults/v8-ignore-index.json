@@ -1310,26 +1310,6 @@
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
-    "file": "src/kernel/adapters/tool/shell/processTreeKiller.ts",
-    "line": 52,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "const kill = opts.kill ?? process.kill;",
-    "owner": "src/kernel/adapters/tool/shell",
-    "category": "platform",
-    "evidence": "注入缝缺省即真实 `process.kill`：单测不触发真实系统调用，故该默认臂不可判。",
-    "removeWhen": "对应平台的独立用例能稳定触发该分支后移除，并复核其他平台的覆盖率。"
-  },
-  {
-    "file": "src/kernel/adapters/tool/shell/processTreeKiller.ts",
-    "line": 93,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "const kill = opts.kill ?? process.kill;",
-    "owner": "src/kernel/adapters/tool/shell",
-    "category": "platform",
-    "evidence": "注入缝缺省即真实 `process.kill`：单测不触发真实系统调用，故该默认臂不可判。",
-    "removeWhen": "对应平台的独立用例能稳定触发该分支后移除，并复核其他平台的覆盖率。"
-  },
-  {
     "file": "src/kernel/adapters/tool/shell/shellCommandParser.ts",
     "line": 78,
     "directive": "/* v8 ignore next 3 */",

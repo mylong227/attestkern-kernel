@@ -169,6 +169,39 @@ test('各域启动策略只向装配层提供默认值，保留显式的零、�
   }
 });
 
+test('上下文、审批、审计策略保留缺省值，显式关闭优先于环境开关', () => {
+  const input: AttestConfig = {
+    workspaceRoot: '/tmp', maxSteps: 1, storage: new MemoryStorage(),
+    model: { name: 'probe', generate: async () => ({ text: 'ok' }) },
+  };
+  const env = { [ENV.approvalSuspend]: '1', [ENV.nativeTokenAccounting]: 'true' };
+  const defaults = ConfigSnapshotComposer.compose(input, env);
+  assert.equal(defaults.startup.approvalSuspend, true);
+  assert.equal(defaults.startup.nativeTokenAccounting, true);
+  const contextSettings = {
+    compactionMaxTokens: 0, compactionKeepRecent: 0, compactionDeterministicShrink: false,
+    nativeTokenAccounting: false, longTermMemoryGovernance: false, longTermMemoryEncryption: false,
+    memoryIncludeToolOutput: true,
+  };
+  const approvalPolicy = { approvalSuspend: false, approvalCache: true, approvalCacheMaxEntries: 1, planMode: true };
+  const auditPolicy = { auditRecords: false, effectJournal: false };
+  const explicit = ConfigSnapshotComposer.compose({ ...input, ...contextSettings, ...approvalPolicy, ...auditPolicy }, env);
+  assert.equal(explicit.startup.approvalSuspend, false);
+  assert.equal(explicit.startup.nativeTokenAccounting, false);
+  for (const [id, values] of Object.entries({ contextSettings, approvalPolicy, auditPolicy })) {
+    const slice = MANIFEST_SLICES.find(candidate => candidate.id === id);
+    assert.ok(slice);
+    assert.equal(slice.tryParse({ typo: true }), undefined);
+    assert.deepEqual(defaults.startup.slices?.[id], {});
+    assert.deepEqual(explicit.startup.slices?.[id], values);
+    assert.ok(Object.isFrozen(explicit.startup.slices?.[id]));
+    for (const [key, value] of Object.entries(values)) {
+      assert.equal(Object.hasOwn(defaults.legacy, key), false);
+      assert.equal(Reflect.get(explicit.legacy, key), value);
+    }
+  }
+});
+
 test('启动时拒绝错误的子任务、存储、记忆与追踪配置，包括未开启功能的非法上限', () => {
   const input: AttestConfig = {
     workspaceRoot: '/tmp', maxSteps: 1, storage: new MemoryStorage(),
@@ -178,6 +211,10 @@ test('启动时拒绝错误的子任务、存储、记忆与追踪配置，包�
     ['subagentMaxDepth', -1], ['subagentMaxSteps', 0.5], ['subagentConcurrency', 0],
     ['goalMaxIterations', 0], ['spillMaxFiles', Number.MAX_SAFE_INTEGER + 1], ['spillAdapter', 'disk'],
     ['memoryConsolidate', 'true'], ['memoryConsolidateMaxFacts', -1], ['turnDiff', 0],
+    ['compactionMaxTokens', -1], ['compactionKeepRecent', Number.MAX_SAFE_INTEGER + 1],
+    ['compactionDeterministicShrink', 'true'], ['nativeTokenAccounting', 1], ['longTermMemoryGovernance', 0],
+    ['longTermMemoryEncryption', 'false'], ['memoryIncludeToolOutput', 1], ['approvalCacheMaxEntries', 0],
+    ['approvalCache', 'true'], ['approvalSuspend', 'false'], ['planMode', 1], ['auditRecords', 0], ['effectJournal', 1],
   ] as const) {
     assert.throws(() => ConfigFactory.build({ ...input, [field]: value }), {
       code: ErrorCode.CONFIG_ERROR, message: new RegExp(field),

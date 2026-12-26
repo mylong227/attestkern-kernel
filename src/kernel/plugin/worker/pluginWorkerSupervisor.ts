@@ -13,7 +13,7 @@ PluginWorkerToolRegistration,
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
-import { ProcessTreeKiller } from '../../adapters/tool/api/process.ts';
+import { processTreeKiller } from '../../adapters/tool/api/process.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { log } from '../../util/api/logging.ts';
 import { PluginWorkerLimits } from './pluginWorkerLimits.ts';
@@ -150,7 +150,7 @@ export class PluginWorkerSupervisor {
       return;
     }
     if (this.state === 'failed') {
-      if (this.child !== undefined) ProcessTreeKiller.kill(this.child);
+      if (this.child !== undefined) processTreeKiller.kill(this.child);
       await Promise.race([
         this.exitPromise,
         new Promise<void>((resolve) => setTimeout(resolve, PluginWorkerLimits.SHUTDOWN_GRACE_MS)),
@@ -165,7 +165,7 @@ export class PluginWorkerSupervisor {
         /* 停用失败不阻断强杀 */
       }
     }
-    if (this.child !== undefined) ProcessTreeKiller.kill(this.child);
+    if (this.child !== undefined) processTreeKiller.kill(this.child);
     await Promise.race([
       this.exitPromise,
       new Promise<void>((resolve) => setTimeout(resolve, PluginWorkerLimits.SHUTDOWN_GRACE_MS)),
@@ -436,7 +436,7 @@ export class PluginWorkerSupervisor {
       entry.reject(new Error(reason));
     }
     if (this.child !== undefined) {
-      ProcessTreeKiller.kill(this.child);
+      processTreeKiller.kill(this.child);
     }
   }
 }

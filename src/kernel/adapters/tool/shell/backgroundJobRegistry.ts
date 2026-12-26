@@ -21,7 +21,7 @@ import { join } from 'node:path';
 import { log } from '../../../util/api/logging.ts';
 import type { BackgroundJob } from "./backgroundJobRegistry/backgroundJob.ts";
 import type { BackgroundJobStartOptions } from "./backgroundJobRegistry/backgroundJobStartOptions.ts";
-import { ProcessTreeKiller } from './processTreeKiller.ts';
+import { processTreeKiller } from './processTreeKiller.ts';
 import { ShellInvocation } from './shellInvocation.ts';
 import { ShellConsolePolicy } from './shellConsolePolicy.ts';
 export type { BackgroundJob } from "./backgroundJobRegistry/backgroundJob.ts";
@@ -246,7 +246,7 @@ export class BackgroundJobRegistry {
     if (job === undefined || job.pid === undefined || job.status !== 'running') {
       return false;
     }
-    ProcessTreeKiller.killPid(job.pid);
+    processTreeKiller.killPid(job.pid);
     job.status = 'killed';
     return true;
   }

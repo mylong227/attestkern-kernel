@@ -17,10 +17,10 @@ const GRAPH_DIR = '.attestkern/graphs';
 /** 单图文件体积上限：超此大小的图文件拒绝整文件读入内存（fail-closed，避免病态大文件 OOM）。 */
 const MAX_GRAPH_BYTES = 4 * 1024 * 1024;
 
-import type { GraphSummary } from '../../contracts/ports/autonomy/graphSummary.ts';
+import type { GraphSummary } from './graphSummary.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
-export type { GraphSummary } from '../../contracts/ports/autonomy/graphSummary.ts';
+export type { GraphSummary } from './graphSummary.ts';
 
 /**
  * @beta

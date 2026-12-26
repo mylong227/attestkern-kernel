@@ -23,7 +23,10 @@ test('非法切片在装配回执前拒绝，宿主不触发回执初始化', as
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'sdk-before-receipts-'));
   let reads = 0;
   try {
-    for (const config of [{ spillPreviewBytes: 24_001 }, { subagentConcurrency: 0 }, { memoryConsolidateMaxFacts: -1 }]) {
+    for (const config of [
+      { spillPreviewBytes: 24_001 }, { subagentConcurrency: 0 }, { memoryConsolidateMaxFacts: -1 },
+      { compactionKeepRecent: 1.5 }, { approvalCache: false, approvalCacheMaxEntries: 0 },
+    ]) {
       await assert.rejects(AttestKernel.create({
         workspaceRoot, config, telemetry: false,
         receipts: { sign: false, get issuerId() { reads += 1; return 'probe'; } },
@@ -102,6 +105,9 @@ test('SDK 在启动时指出不合法的防护阈值、计数和单价，拒绝�
       ['memoryConsolidate', 1],
       ['memoryConsolidateMaxFacts', -1],
       ['turnTokenBudget', -1],
+      ['approvalSuspend', 'false'], ['approvalCacheMaxEntries', -1], ['planMode', 0],
+      ['auditRecords', 'false'], ['effectJournal', 0], ['compactionMaxTokens', 1.5],
+      ['longTermMemoryEncryption', 0], ['nativeTokenAccounting', 'true'],
       ['selfVerify', { enabled: true, timeoutMs: 0.1 }],
       ['routePricing', { bad: { inputPer1M: -1, outputPer1M: 1 } }],
       ['routePricing', { bad: { inputPer1M: 0, outputPer1M: '1' } }],

@@ -22,28 +22,28 @@
 
 [当前生成表](API.md)包含 110 个用户字段、21 个派生字段。旧基线包括已移除的 `ResolvedConfig.crispr`。另有 15 个文件独有字段。映射到用户字段的 40 个文件键只在用户列计一次。启动项归组合层，宿主项归协议宿主，成本控制由模型访问与组合层按[装配清单](../src/kernel/composition/moduleManifest.ts)绑定。
 
-[消费检查](../scripts/configConsumerCheck.ts)覆盖 48 个不同的切片字段名，含关联的文件键。这个数字不能与顶层配置直接相减。字段、文件分组、环境和默认文件的一致性另由[归属检查](../scripts/configOwnershipCheck.ts)核对。用户字段 `unconfiguredModel`、`spillMaxInlineBytes`、`subagentMaxSteps`、`memoryConsolidateMaxFacts` 及文件独有的 `storageAdapter` 已有[直接测试](../tests/unit/config/configConsumers.test.ts)，分别检查占位模型、工具结果外溢、子任务步数、记忆条数和存储选项。只确认解析、未确认运行时读取的项目见[保留范围与移除条件](#保留范围与移除条件)。
+[消费检查](../scripts/configConsumerCheck.ts)覆盖 61 个不同的切片字段名，含关联的文件键。这个数字不能与顶层配置直接相减。字段、文件分组、环境和默认文件的一致性另由[归属检查](../scripts/configOwnershipCheck.ts)核对。用户字段 `unconfiguredModel`、`spillMaxInlineBytes`、`subagentMaxSteps`、`memoryConsolidateMaxFacts` 及文件独有的 `storageAdapter` 已有[直接测试](../tests/unit/config/configConsumers.test.ts)，分别检查占位模型、工具结果外溢、子任务步数、记忆条数和存储选项。只确认解析、未确认运行时读取的项目见[保留范围与移除条件](#保留范围与移除条件)。
 
 ### SDK 可调字段的复核范围
 
-按下表顶层字段的 B 类标记统计，共 65 项。[切片映射](#切片对应关系)中可直接对上 SDK 输入的有 23 项，包括模型访问 6 项、成本预算 4 项、工具执行 4 项、代理限额 4 项、记忆固化 2 项、外溢存储 2 项和复合 `limits` 1 项。剩下 42 项需要按职责复核，其中包含复合配置、注入端口和独立开关。环境切片中的 `turnTokenBudget` 不能代替同名 SDK 输入的校验。
+按下表顶层字段的 B 类标记统计，共 65 项。[切片映射](#切片对应关系)中可直接对上 SDK 输入的有 36 项，包括模型访问 6 项、成本预算 4 项、工具执行 4 项、代理限额 4 项、记忆固化 2 项、外溢存储 2 项、上下文 7 项、审批 4 项、审计 2 项和复合 `limits` 1 项。其余 29 项包括复合配置、注入端口和独立开关。环境切片中的 `turnTokenBudget` 不能代替同名 SDK 输入的校验。
 
 | 剩余范围 | 顶层项数 | 下一步核对 |
 | --- | ---: | --- |
-| 安全 | 14 | 审批缓存、权限、提示注入与沙箱策略的禁用和拒绝行为 |
-| 上下文 | 11 | 压缩上限、记忆、检索与语义召回的开关及缺省值 |
+| 安全 | 10 | 权限、提示注入与沙箱策略的禁用和拒绝行为 |
+| 上下文 | 4 | 记忆作用域、上下文策略、检索与语义召回 |
 | 扩展 | 4 | 插件、工作区技能、演化奖励和能力策略 |
 | 工具 | 5 | 原生工具、延迟加载、缓存、决策和媒体设置 |
 | 模型 | 3 | 推理档位、路由和价格 |
-| 核心、审计、观测 | 5 | 主任务预算、审计开关及遥测端口的职责分类 |
+| 核心、观测 | 3 | 主任务步数与预算、遥测端口的职责分类 |
 
-逐项对照 [SDK 输入检查](../src/kernel/bootstrap/attestConfigInput.ts)，这 42 项按进入校验器的方式可再分为下列五组。下方用户字段表记录了每项的使用点和现有测试。
+逐项对照 [SDK 输入检查](../src/kernel/bootstrap/attestConfigInput.ts)，这 29 项按进入校验器的方式可再分为下列五组。下方用户字段表记录了每项的使用点和现有测试。
 
 | 当前入口 | 项数 | 后续处理 |
 | --- | ---: | --- |
 | 配置段 `section` | 15 | 已交给配置段校验器。迁移时同时核对文件键、SDK 覆盖、信任过滤和旧校验退出条件 |
-| 布尔值 | 12 | `approvalSuspend` 和 `nativeTokenAccounting` 有环境来源。审计和效果日志还要保留宿主与直接构建的不同缺省行为 |
-| 步数与整数上限 | 5 | `maxSteps` 有宿主优先级。`turnTokenBudget`、两个压缩上限和审批缓存上限分别验证零与正数边界 |
+| 布尔值 | 2 | `native` 和 `allowWorkspaceSkills` 分别决定原生工具与工作区技能是否启用 |
+| 步数与整数上限 | 2 | `maxSteps` 有宿主优先级，`turnTokenBudget` 需要区分显式零和环境中的正数 |
 | 字符串、枚举、映射与复合输入 | 9 | 涉及延迟工具、推理档位、路由价格、记忆作用域、CTA 模式、三种提示注入防护设置与自验证策略 |
 | 注入端口 | 1 | `runtimeTelemetry` 接收实现了 `record` 的服务对象。保留身份和关闭语义，单独核对宿主开关 |
 
@@ -268,6 +268,9 @@
 | [repoMapCache](../src/kernel/config/slices/repoMapCacheSlice.ts) | 环境映射 `repoMapTtlMs` 与 `embedBatch`，默认分别取索引缓存的 DEFAULT_TTL_MS 和按模型维度推算的批量 | RepoMapInjectorFactory 传给当前实例的索引请求。[批量行为测试](../tests/coverage/wave5/core-util/contextExtras.coverage.test.ts)与[缓存测试](../tests/unit/config/repoMapCacheSlice.test.ts) |
 | [runtimePolicy](../src/kernel/config/slices/runtimePolicySlice.ts) | 启动时按下表解析循环开关、软硬时限、技能字符数、输出上限、回合软硬预算与上下文窗口，沿用各键的零值与非法值语义 | [RuntimePolicyResolver](../src/kernel/config/runtimePolicyResolver.ts) 创建只读策略供主循环读取。[隔离测试](../tests/unit/config/runtimeFlagsInjection.test.ts) |
 | [limits](../src/kernel/config/schema/runtimeLimitsSlice.ts) | 7 组 29 项。键和范围来自 [LIMIT_SCHEMA](../src/kernel/config/schema/runtimeLimitsSchema.ts)，基值来自 [limits.json](../defaults/limits.json) | ConfigFactory 将同一份解析结果交给 LSP、媒体和工具。独立 HTTP 服务仅读本组。[限额测试](../tests/unit/runtimeLimitsFullResolution.test.ts) |
+| [contextSettings](../src/kernel/config/slices/contextSettingsSlice.ts) | 两个压缩上限接受非负安全整数。确定性压缩、原生计数、记忆治理、加密与工具输出开关均保留未指定状态 | AgentCompactor 和 MemoryStackAssembler 使用启动快照。显式关闭原生计数优先于环境开关 |
+| [approvalPolicy](../src/kernel/config/slices/approvalPolicySlice.ts) | 计划模式、审批缓存、缓存容量、审批暂停。未开启缓存也拒绝非正容量 | ConfigBuilder 选择缓存策略，ToolGate 读取计划模式。显式关闭暂停优先于环境开关 |
+| [auditPolicy](../src/kernel/config/slices/auditPolicySlice.ts) | 宿主默认开启审计记录和效果日志，直接构建保留缺省。显式 false 在两条路径上都有效 | ToolCallAuditTrail 和 Agent 消费解析值。[启动检查](../tests/unit/config/configSnapshotComposer.test.ts)覆盖这三个切片的缺省、覆盖、冻结、非法值及未知键 |
 | [agentLimits](../src/kernel/config/slices/agentLimitsSlice.ts) | SDK 的子代理深度、并发、步数和目标迭代上限共用所属模块的默认值。并发和迭代为正整数，深度和步数允许零 | ConfigBuilder 生成子代理配置，AgentTools 传给执行器 |
 | [memoryConsolidation](../src/kernel/config/slices/memoryConsolidationSlice.ts) | 仅 SDK 可开启，默认关闭。每回合最多 8 条事实，显式 0 保留 | MemoryStackAssembler 只在启用且有模型时创建 MemoryExtractor |
 | [spillStorage](../src/kernel/config/slices/spillStorageSlice.ts) | SDK 可选 file 或 memory。文件数默认 512，0 关闭计数限制 | ConfigBuilder 优先复用注入端口。FileSpill 仍受字节上限约束 |

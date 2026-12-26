@@ -1,5 +1,5 @@
-import type { DoctorCheck } from '../../contracts/ports/runtime/doctorCheck.ts';
-import type { DoctorReport } from '../../contracts/ports/runtime/doctorReport.ts';
+import type { DoctorCheck } from './doctorCheck.ts';
+import type { DoctorReport } from './doctorReport.ts';
 import type { AttestKernelCapabilities } from '../bootstrap/attestKernelTypes/attestKernelCapabilities.ts';
 
 /**

@@ -1,4 +1,4 @@
-import type { EffectState } from '../effectJournal/effectState.ts';
+import type { EffectState } from '../../../contracts/ports/runtime/effectJournal/effectState.ts';
 
 /**
  * 单个 effect 的跨恢复歧义（B+ 方案 P2「effect ambiguity 写入语义」）。

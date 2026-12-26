@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { DurableResumeGuard } from '../../src/kernel/core/durable/durableResumeGuard.ts';
-import type { DurableResumeRequest } from '../../src/contracts/ports/runtime/durable/durableResumeRequest.ts';
+import type { DurableResumeRequest } from '../../src/kernel/core/durable/durableResumeRequest.ts';
 
 const req = (over: Partial<DurableResumeRequest> = {}): DurableResumeRequest => ({
   unit: { unitId: 'u-1', completed: true, effectIds: ['e-1'], checkpointLabel: 'cp-1' },

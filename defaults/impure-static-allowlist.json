@@ -24,13 +24,6 @@
       "removeWhen": "2.3 保留线程入口，由执行实例管理消息和上下文"
     },
     {
-      "file": "src/kernel/adapters/tool/shell/processTreeKiller.ts",
-      "class": "ProcessTreeKiller",
-      "owner": "tools",
-      "reason": "按平台执行进程树终止命令",
-      "removeWhen": "2.3 进程适配器接管终止操作，保留平台差异"
-    },
-    {
       "file": "src/kernel/maintenance/serveInstance.ts",
       "class": "ServeInstance",
       "owner": "evaluation-ops",

@@ -25,42 +25,31 @@ export type { ProcessTreeKillerOptions } from "./processTreeKiller/processTreeKi
 /** 子进程树终止器。 */
 export class ProcessTreeKiller {
   /** 同步 taskkill 的上限（毫秒）：超时即放弃（进程可能已退出）。 */
-  private static readonly TASKKILL_TIMEOUT_MS = 5_000;
+  private readonly taskkillTimeoutMs = 5_000;
+  private readonly system: Required<ProcessTreeKillerOptions>;
+
+  public constructor(options: ProcessTreeKillerOptions = {}) {
+    this.system = Object.freeze({
+      platform: options.platform ?? process.platform,
+      kill: options.kill ?? process.kill,
+      exec: options.exec ?? execFileSync,
+      spawn: options.spawn ?? spawn,
+    });
+  }
 
   /**
    * 终止一棵进程树（幂等；进程已退出或权限不足时静默回退）。
    * @param child 待终止的子进程（其 `pid` 可能已回收/为空）。
-   * @param opts 注入缝（缺省即真实平台与真实系统调用）。
    * @returns 无返回值。
    */
-  public static kill(child: ChildProcess, opts: ProcessTreeKillerOptions = {}): void {
+  public kill(child: Pick<ChildProcess, 'pid' | 'kill'>): void {
     const pid = child.pid;
     if (pid === undefined) {
-      // 尚未 spawn 成功（无 pid）：只能走单进程 kill（此时通常也无实体）。
-      try {
-        child.kill('SIGKILL');
-      } catch {
-        /* 已退出 */
-      }
-      return;
-    }
-    if ((opts.platform ?? process.platform) === 'win32') {
-      ProcessTreeKiller.killTreeWindows(pid, child, opts);
-      return;
-    }
-    // 注入缝缺省即真实 `process.kill`：单测不触发真实系统调用，故该默认臂不可判。
-    /* v8 ignore next 1 */
-    const kill = opts.kill ?? process.kill;
-    try {
-      // 负 pid = 进程组（spawn 默认让子进程成为组长）；成功即整组被终结。
-      kill(-pid, 'SIGKILL');
-    } catch (error) {
-      log.debug('shell.killTree.groupFailed', { pid, error: String(error) });
-      try {
-        child.kill('SIGKILL');
-      } catch {
-        /* 已退出 */
-      }
+      this.fallbackKill(child);
+    } else if (this.system.platform === 'win32') {
+      this.killTreeWindows(pid, child);
+    } else {
+      this.killGroup(pid, child);
     }
   }
 
@@ -70,34 +59,38 @@ export class ProcessTreeKiller {
    * 与 {@link ProcessTreeKiller.kill} 同一分平台策略；只持有 pid 的调用方（后台作业注册表）
    * 原先用 `process.kill(pid,'SIGTERM')` —— Windows 上那只终结外壳，真正的载荷树会继续跑。
    * @param pid 目标进程 pid。
-   * @param opts 注入缝（缺省即真实平台与真实系统调用）。
    * @returns 无返回值（失败静默，与 `kill` 同一取舍）。
    */
-  public static killPid(pid: number, opts: ProcessTreeKillerOptions = {}): void {
-    if ((opts.platform ?? process.platform) === 'win32') {
+  public killPid(pid: number): void {
+    if (this.system.platform === 'win32') {
       try {
         // **同步**执行：`kill` 的调用方（后台作业注册表）紧接着就可能清理工作目录/日志文件，
         // 异步 taskkill 会让「已开启的子进程句柄」多存活一小段时间 ⇒ 调用方 `rmdir` 撞 EBUSY。
         // 终止属收尾路径，阻塞几十毫秒可接受，换来的是「kill 返回即已死」的可依赖语义。
-        // 注入缝缺省即真实 `execFileSync`（会真跑 taskkill）：单测不触真系统调用。
-        (opts.exec ?? execFileSync)('taskkill', ['/PID', String(pid), '/T', '/F'], {
+        this.system.exec('taskkill', ['/PID', String(pid), '/T', '/F'], {
           stdio: 'ignore',
-          timeout: ProcessTreeKiller.TASKKILL_TIMEOUT_MS,
+          timeout: this.taskkillTimeoutMs,
         });
       } catch (error) {
         log.debug('shell.killTree.taskkillPidFailed', { pid, error: String(error) });
       }
       return;
     }
-    // 注入缝缺省即真实 `process.kill`：单测不触发真实系统调用，故该默认臂不可判。
-    /* v8 ignore next 1 */
-    const kill = opts.kill ?? process.kill;
+    this.killGroup(pid);
+  }
+
+  /** POSIX 先终止整个进程组。失败时优先使用已有句柄，只有 pid 的调用方仍按单进程回退。 */
+  private killGroup(pid: number, child?: Pick<ChildProcess, 'pid' | 'kill'>): void {
     try {
-      // detached 子进程是会话组长 ⇒ 负 pid 即整组。
-      kill(-pid, 'SIGKILL');
-    } catch {
+      this.system.kill(-pid, 'SIGKILL');
+    } catch (error) {
+      if (child !== undefined) {
+        log.debug('shell.killTree.groupFailed', { pid, error: String(error) });
+        this.fallbackKill(child);
+        return;
+      }
       try {
-        kill(pid, 'SIGKILL');
+        this.system.kill(pid, 'SIGKILL');
       } catch {
         /* 已退出 */
       }
@@ -108,29 +101,23 @@ export class ProcessTreeKiller {
    * Windows：`taskkill /T /F` 连带后代；失败回退单进程 kill。
    * @param pid 直接子进程 pid。
    * @param child 子进程句柄（回退用）。
-   * @param opts 注入缝。
    * @returns 无返回值。
    */
-  private static killTreeWindows(
-    pid: number,
-    child: ChildProcess,
-    opts: ProcessTreeKillerOptions,
-  ): void {
+  private killTreeWindows(pid: number, child: Pick<ChildProcess, 'pid' | 'kill'>): void {
     try {
-      // 注入缝缺省即真实 `spawn`（会真起 taskkill）：单测不触真系统调用。
-      const killer = (opts.spawn ?? spawn)('taskkill', ['/PID', String(pid), '/T', '/F'], {
+      const killer = this.system.spawn('taskkill', ['/PID', String(pid), '/T', '/F'], {
         stdio: 'ignore',
         windowsHide: true,
       });
-      killer.on('error', () => ProcessTreeKiller.fallbackKill(child));
+      killer.on('error', () => this.fallbackKill(child));
       // 2026-11-12 审计 P2（M52）：非零退出（权限不足/PID 复用错配）同样要回退 SIGKILL——
       // 只挂 error 事件会让「taskkill 跑了但没杀掉」的进程树存活。
       killer.on('exit', (code: number | null) => {
-        if (code !== 0) ProcessTreeKiller.fallbackKill(child);
+        if (code !== 0) this.fallbackKill(child);
       });
     } catch (error) {
       log.debug('shell.killTree.taskkillThrew', { pid, error: String(error) });
-      ProcessTreeKiller.fallbackKill(child);
+      this.fallbackKill(child);
     }
   }
 
@@ -139,7 +126,7 @@ export class ProcessTreeKiller {
    * @param child 子进程句柄。
    * @returns 无返回值。
    */
-  private static fallbackKill(child: ChildProcess): void {
+  private fallbackKill(child: Pick<ChildProcess, 'pid' | 'kill'>): void {
     try {
       child.kill('SIGKILL');
     } catch {
@@ -147,3 +134,6 @@ export class ProcessTreeKiller {
     }
   }
 }
+
+
+export const processTreeKiller = Object.freeze(new ProcessTreeKiller());

@@ -11,10 +11,10 @@ import { GoalChecker } from './goalChecker.ts';
  */
 export const DEFAULT_GOAL_MAX_ITERATIONS = 10;
 
-import type { GoalRunnerOptions } from '../../contracts/ports/autonomy/goalRunnerOptions.ts';
+import type { GoalRunnerOptions } from './goalRunnerOptions.ts';
 import type { GoalResult } from "./goalRunner/goalResult.ts";
 
-export type { GoalRunnerOptions } from '../../contracts/ports/autonomy/goalRunnerOptions.ts';
+export type { GoalRunnerOptions } from './goalRunnerOptions.ts';
 export type { GoalResult } from "./goalRunner/goalResult.ts";
 
 /**

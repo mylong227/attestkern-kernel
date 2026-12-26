@@ -15,7 +15,7 @@ import { hostIds } from '../util/id.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import { AttestHome } from '../util/attestHome.ts';
-import { ProcessTreeKiller } from '../adapters/tool/shell/processTreeKiller.ts';
+import { processTreeKiller } from '../adapters/tool/shell/processTreeKiller.ts';
 import { PendingRequestFactory } from '../core/pendingRequestFactory.ts';
 import { AgentResumeGate } from '../core/agent/agentResumeGate.ts';
 import { hostServices } from './workbenchHostFactory.ts';
@@ -33,9 +33,9 @@ const home: HostHome = {
   tmpRoot: () => AttestHome.tmpRoot(),
 };
 
-/** 进程能力：委托 ProcessTreeKiller。 */
+/** 进程能力：委托 processTreeKiller。 */
 const processes: HostProcesses = {
-  killPid: (pid) => ProcessTreeKiller.killPid(pid),
+  killPid: (pid) => processTreeKiller.killPid(pid),
 };
 
 /** 挂起请求能力：委托 PendingRequestFactory 纯算法。 */

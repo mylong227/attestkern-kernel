@@ -309,64 +309,65 @@ test('ShellInvocation.path：按平台取 ComSpec / SHELL 及约定兜底', asyn
   });
 });
 
-test('ProcessTreeKiller：缺省平台/exec/spawn 注入缝与 POSIX 组杀回退', () => {
+test('ProcessTreeKiller：独立平台实例与 POSIX 组杀回退', () => {
   const killedChild: string[] = [];
   const child = {
     pid: 42,
-    kill: (signal: string) => {
-      killedChild.push(signal);
+    kill: (signal: NodeJS.Signals | number = 'SIGTERM') => {
+      killedChild.push(String(signal));
       return true;
     },
-  } as never;
+  };
   let spawned = 0;
-  ProcessTreeKiller.kill(child, {
+  new ProcessTreeKiller({
     platform: 'win32',
-    spawn: (() => {
+    spawn: () => {
       spawned += 1;
       return { on: () => undefined };
-    }) as never,
-  });
+    },
+  }).kill(child);
   assert.equal(spawned, 1);
 
   let execCalls = 0;
-  ProcessTreeKiller.killPid(7, {
+  new ProcessTreeKiller({
     platform: 'win32',
-    exec: (() => {
+    exec: () => {
       execCalls += 1;
       return Buffer.from('');
-    }) as never,
-  });
+    },
+  }).killPid(7);
   assert.equal(execCalls, 1);
 
   const groupKills: number[] = [];
-  ProcessTreeKiller.kill(child, {
+  new ProcessTreeKiller({
     platform: 'linux',
     kill: (pid) => {
       groupKills.push(pid);
       return true;
     },
-  });
+  }).kill(child);
   assert.deepEqual(groupKills, [-42]);
 
   const failingGroup: number[] = [];
-  ProcessTreeKiller.kill(child, {
+  new ProcessTreeKiller({
     platform: 'linux',
-    kill: () => {
+    kill: (pid) => {
+      failingGroup.push(pid);
       throw new Error('EPERM');
     },
-  });
-  assert.deepEqual(failingGroup, []);
+  }).kill(child);
+  assert.deepEqual(failingGroup, [-42]);
   assert.deepEqual(killedChild, ['SIGKILL']);
 
   const pidKills: number[] = [];
-  ProcessTreeKiller.killPid(9, {
+  new ProcessTreeKiller({
     platform: 'linux',
     kill: (pid) => {
       pidKills.push(pid);
       if (pid < 0) throw new Error('no group');
       return true;
     },
-  });
+  }).killPid(9);
   assert.deepEqual(pidKills, [-9, 9]);
 });
 

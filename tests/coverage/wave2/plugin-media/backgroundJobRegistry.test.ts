@@ -39,7 +39,7 @@ vi.mock('node:fs', async (importOriginal) => {
 const killHarness = vi.hoisted(() => ({ killPid: vi.fn() }));
 
 vi.mock('../../../../src/kernel/adapters/tool/shell/processTreeKiller.ts', () => ({
-  ProcessTreeKiller: {
+  processTreeKiller: {
     kill: vi.fn(),
     killPid: killHarness.killPid,
   },

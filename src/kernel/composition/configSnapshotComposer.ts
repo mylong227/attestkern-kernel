@@ -22,6 +22,9 @@ import { runtimePolicyResolver } from '../config/runtimePolicyResolver.ts';
 import type { runtimePolicySlice } from '../config/slices/runtimePolicySlice.ts';
 import type { repoMapCacheSlice } from '../config/slices/repoMapCacheSlice.ts';
 import { ToolExecutionProjection } from '../config/slices/toolExecutionProjection.ts';
+import { contextSettingsSlice } from '../config/slices/contextSettingsSlice.ts';
+import { approvalPolicySlice } from '../config/slices/approvalPolicySlice.ts';
+import { auditPolicySlice } from '../config/slices/auditPolicySlice.ts';
 import type { agentLimitsSlice } from '../config/slices/agentLimitsSlice.ts';
 import type { memoryConsolidationSlice } from '../config/slices/memoryConsolidationSlice.ts';
 import type { spillStorageSlice } from '../config/slices/spillStorageSlice.ts';
@@ -42,6 +45,12 @@ const copyValue = (value: unknown): unknown => {
   if (value === null || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return value;
   return Object.freeze(Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copyValue(item)])));
 };
+
+// 仅投影宿主显式提供的键。切片形状决定字段集合，缺省键不能覆盖装配器原有的缺省行为。
+const explicitValues = <Key extends keyof AttestConfig>(input: AttestConfig, shape: Record<Key, object>) =>
+  Object.fromEntries((Object.keys(shape) as Key[])
+    .filter(key => Object.hasOwn(input, key))
+    .map(key => [key, input[key]]));
 
 // 供已解析配置及工作区重基保留的声明值。装配产物、凭据和独立生命周期的资源禁止整包展开。
 const declarationKeys = [
@@ -95,6 +104,9 @@ export class ConfigSnapshotComposer {
       modelAccess: ModelAccessProjection.rawOf(partial),
       costBudget: CostBudgetProjection.rawOf(partial),
       limits: runtimeLimits.inputs(partial.limits, env),
+      contextSettings: explicitValues(partial, contextSettingsSlice.schema.shape),
+      approvalPolicy: explicitValues(partial, approvalPolicySlice.schema.shape),
+      auditPolicy: explicitValues(partial, auditPolicySlice.schema.shape),
       agentLimits: {
         subagentMaxDepth: partial.subagentMaxDepth,
         subagentConcurrency: partial.subagentConcurrency,
@@ -116,6 +128,9 @@ export class ConfigSnapshotComposer {
     const modelAccess = parsed.modelAccess as ModelAccessConfig;
     const costBudget = parsed.costBudget as CostBudgetConfig;
     const limits = parsed.limits as ReturnType<typeof runtimeLimits.resolve>;
+    const contextSettings = parsed.contextSettings as ReturnType<typeof contextSettingsSlice.parse>;
+    const approvalPolicy = parsed.approvalPolicy as ReturnType<typeof approvalPolicySlice.parse>;
+    const auditPolicy = parsed.auditPolicy as ReturnType<typeof auditPolicySlice.parse>;
     const agentLimits = parsed.agentLimits as ReturnType<typeof agentLimitsSlice.parse>;
     const memoryConsolidation = parsed.memoryConsolidation as ReturnType<typeof memoryConsolidationSlice.parse>;
     const spillStorage = parsed.spillStorage as ReturnType<typeof spillStorageSlice.parse>;
@@ -123,7 +138,7 @@ export class ConfigSnapshotComposer {
     const policy = parsed.runtimePolicy as ReturnType<typeof runtimePolicySlice.parse>;
     const cache = parsed.repoMapCache as ReturnType<typeof repoMapCacheSlice.parse>;
     const legacy = ConfigSnapshotComposer.copy({
-      ...partial,
+      ...partial, ...contextSettings, ...approvalPolicy, ...auditPolicy,
       ...(partial.longTermMemoryScope === undefined
         ? {}
         : { longTermMemoryScope: MemoryGovernance.scope(partial.longTermMemoryScope, 'config') }),
@@ -144,8 +159,8 @@ export class ConfigSnapshotComposer {
       retrievalContextPolicy: Object.freeze(RetrievalContextConfigValidator.resolve(legacy.retrievalContext)),
       httpMaxConnections: limits.http.maxConnections,
       toolCallTimeoutMs: execution.toolCallTimeoutMs,
-      nativeTokenAccounting: partial.nativeTokenAccounting ?? NativeTokenAccounting.resolveFlag(env[ENV.nativeTokenAccounting]),
-      approvalSuspend: partial.approvalSuspend ?? (env[ENV.approvalSuspend] === '1' || undefined),
+      nativeTokenAccounting: contextSettings.nativeTokenAccounting ?? NativeTokenAccounting.resolveFlag(env[ENV.nativeTokenAccounting]),
+      approvalSuspend: approvalPolicy.approvalSuspend ?? (env[ENV.approvalSuspend] === '1' || undefined),
     };
     // 子代端口可被宿主记录，完整进程环境不能随端口序列化。
     Object.defineProperty(startup, 'envSnapshot', { enumerable: false });

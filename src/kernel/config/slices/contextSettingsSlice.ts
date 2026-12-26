@@ -1,0 +1,15 @@
+import { z } from 'zod';
+import { ConfigSlice } from '../schema/configSlice.ts';
+
+// 压缩上限允许 0。保留未指定状态，由装配器根据上下文窗口、存储和计数环境决定实际策略。
+const schema = z.strictObject({
+  compactionMaxTokens: z.number().int().nonnegative().optional(),
+  compactionKeepRecent: z.number().int().nonnegative().optional(),
+  compactionDeterministicShrink: z.boolean().optional(),
+  nativeTokenAccounting: z.boolean().optional(),
+  longTermMemoryGovernance: z.boolean().optional(),
+  longTermMemoryEncryption: z.boolean().optional(),
+  memoryIncludeToolOutput: z.boolean().optional(),
+});
+
+export const contextSettingsSlice = new ConfigSlice('contextSettings', 'context-memory', schema, [], []);

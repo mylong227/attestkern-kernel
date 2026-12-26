@@ -115,7 +115,10 @@ vi.mock('node:child_process', () => ({
 }));
 
 import { ChromeProcess } from '../../../../src/kernel/adapters/browser/chromeProcess.ts';
-import { ProcessTreeKiller } from '../../../../src/kernel/adapters/tool/shell/processTreeKiller.ts';
+const killPid = vi.hoisted(() => vi.fn());
+vi.mock('../../../../src/kernel/adapters/tool/shell/processTreeKiller.ts', () => ({
+  processTreeKiller: { killPid },
+}));
 
 const roots: string[] = [];
 
@@ -339,7 +342,7 @@ test('kill：win32 上按 user-data-dir 扫出真浏览器并树杀', async () =
     ProcessId: 7_777,
     CommandLine: `chrome.exe --user-data-dir=${dir} --type=browser`,
   });
-  const killPid = vi.spyOn(ProcessTreeKiller, 'killPid').mockImplementation(() => undefined);
+  killPid.mockClear();
   const chrome = new ChromeProcess({ executable: 'C:/chrome.exe', userDataDir: dir });
   await chrome.launch();
   chrome.kill();

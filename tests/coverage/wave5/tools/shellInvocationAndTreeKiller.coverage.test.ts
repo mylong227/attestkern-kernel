@@ -14,10 +14,8 @@ import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 
 class FakeChild {
   public pid: number | undefined = 4242;
-  public readonly kill = vi.fn();
+  public readonly kill = vi.fn<ChildProcess['kill']>();
 }
-
-const asChild = (child: FakeChild): ChildProcess => child as unknown as ChildProcess;
 
 class FakeKillerProcess extends EventEmitter {
   public readonly unref = vi.fn();
@@ -26,7 +24,7 @@ class FakeKillerProcess extends EventEmitter {
 test('kill：无 pid ⇒ 只尝试单进程 kill；kill 抛错被吞', () => {
   const noPid = new FakeChild();
   noPid.pid = undefined;
-  ProcessTreeKiller.kill(asChild(noPid), { platform: 'linux' });
+  new ProcessTreeKiller({ platform: 'linux' }).kill(noPid);
   assert.equal(noPid.kill.mock.calls.length, 1);
 
   const throwing = new FakeChild();
@@ -34,13 +32,13 @@ test('kill：无 pid ⇒ 只尝试单进程 kill；kill 抛错被吞', () => {
   throwing.kill.mockImplementation(() => {
     throw new Error('gone');
   });
-  assert.doesNotThrow(() => ProcessTreeKiller.kill(asChild(throwing), { platform: 'linux' }));
+  assert.doesNotThrow(() => new ProcessTreeKiller({ platform: 'linux' }).kill(throwing));
 });
 
 test('kill（POSIX）：先杀进程组；失败回退单进程；再失败也静默', () => {
   const grouped = new FakeChild();
   const kill = vi.fn();
-  ProcessTreeKiller.kill(asChild(grouped), { platform: 'linux', kill });
+  new ProcessTreeKiller({ platform: 'linux', kill }).kill(grouped);
   assert.deepEqual(kill.mock.calls[0], [-4242, 'SIGKILL']);
   assert.equal(grouped.kill.mock.calls.length, 0);
 
@@ -48,7 +46,7 @@ test('kill（POSIX）：先杀进程组；失败回退单进程；再失败也�
   const failing = vi.fn(() => {
     throw new Error('ESRCH');
   });
-  ProcessTreeKiller.kill(asChild(fallback), { platform: 'darwin', kill: failing });
+  new ProcessTreeKiller({ platform: 'darwin', kill: failing }).kill(fallback);
   assert.equal(fallback.kill.mock.calls[0]?.[0], 'SIGKILL');
 
   const doubleFail = new FakeChild();
@@ -56,7 +54,7 @@ test('kill（POSIX）：先杀进程组；失败回退单进程；再失败也�
     throw new Error('gone');
   });
   assert.doesNotThrow(() =>
-    ProcessTreeKiller.kill(asChild(doubleFail), { platform: 'linux', kill: failing }),
+    new ProcessTreeKiller({ platform: 'linux', kill: failing }).kill(doubleFail),
   );
 });
 
@@ -68,7 +66,7 @@ test('kill（Windows）：taskkill /T /F；error / 非零退出 / spawn 抛错�
     spawned.push(fake);
     return fake;
   });
-  ProcessTreeKiller.kill(asChild(child), { platform: 'win32', spawn: spawn as never });
+  new ProcessTreeKiller({ platform: 'win32', spawn }).kill(child);
   assert.deepEqual(spawn.mock.calls[0], [
     'taskkill',
     ['/PID', '4242', '/T', '/F'],
@@ -88,9 +86,9 @@ test('kill（Windows）：taskkill /T /F；error / 非零退出 / spawn 抛错�
   throwingFallbackChild.kill.mockImplementation(() => {
     throw new Error('already dead');
   });
-  const secondSpawn = vi.fn(() => new FakeKillerProcess());
-  ProcessTreeKiller.kill(asChild(throwingFallbackChild), { platform: 'win32', spawn: secondSpawn as never });
-  const killerProcess = secondSpawn.mock.results[0]?.value as FakeKillerProcess;
+  const killerProcess = new FakeKillerProcess();
+  const secondSpawn = vi.fn(() => killerProcess);
+  new ProcessTreeKiller({ platform: 'win32', spawn: secondSpawn }).kill(throwingFallbackChild);
   assert.doesNotThrow(() => killerProcess.emit('error', new Error('ENOENT')));
 
   const throwingChild = new FakeChild();
@@ -98,14 +96,14 @@ test('kill（Windows）：taskkill /T /F；error / 非零退出 / spawn 抛错�
     throw new Error('spawn failed');
   });
   assert.doesNotThrow(() =>
-    ProcessTreeKiller.kill(asChild(throwingChild), { platform: 'win32', spawn: throwingSpawn as never }),
+    new ProcessTreeKiller({ platform: 'win32', spawn: throwingSpawn }).kill(throwingChild),
   );
   assert.equal(throwingChild.kill.mock.calls.length, 1);
 });
 
 test('killPid（Windows）：同步 taskkill；失败静默', () => {
   const exec = vi.fn();
-  ProcessTreeKiller.killPid(99, { platform: 'win32', exec: exec as never });
+  new ProcessTreeKiller({ platform: 'win32', exec }).killPid(99);
   assert.deepEqual(exec.mock.calls[0], [
     'taskkill',
     ['/PID', '99', '/T', '/F'],
@@ -115,24 +113,24 @@ test('killPid（Windows）：同步 taskkill；失败静默', () => {
   const failing = vi.fn(() => {
     throw new Error('denied');
   });
-  assert.doesNotThrow(() => ProcessTreeKiller.killPid(99, { platform: 'win32', exec: failing as never }));
+  assert.doesNotThrow(() => new ProcessTreeKiller({ platform: 'win32', exec: failing }).killPid(99));
 });
 
 test('killPid（POSIX）：进程组失败回退单 pid；两者都失败静默', () => {
   const group = vi.fn();
-  ProcessTreeKiller.killPid(7, { platform: 'linux', kill: group });
+  new ProcessTreeKiller({ platform: 'linux', kill: group }).killPid(7);
   assert.deepEqual(group.mock.calls[0], [-7, 'SIGKILL']);
 
   const fallback = vi.fn((pid: number) => {
     if (pid < 0) throw new Error('ESRCH');
   });
-  ProcessTreeKiller.killPid(7, { platform: 'linux', kill: fallback as never });
+  new ProcessTreeKiller({ platform: 'linux', kill: fallback }).killPid(7);
   assert.deepEqual(fallback.mock.calls[1], [7, 'SIGKILL']);
 
   const doubleFail = vi.fn(() => {
     throw new Error('gone');
   });
-  assert.doesNotThrow(() => ProcessTreeKiller.killPid(7, { platform: 'linux', kill: doubleFail }));
+  assert.doesNotThrow(() => new ProcessTreeKiller({ platform: 'linux', kill: doubleFail }).killPid(7));
 });
 
 test('ShellInvocation.args：cmd 形态整体加引号（/d /s /c），POSIX 为 -c', () => {

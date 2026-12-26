@@ -13,7 +13,7 @@
 import type { ChildProcess } from 'node:child_process';
 import { spawn } from 'node:child_process';
 import { ShellConsolePolicy } from './shellConsolePolicy.ts';
-import { ProcessTreeKiller } from './processTreeKiller.ts';
+import { processTreeKiller } from './processTreeKiller.ts';
 import { ShellInvocation } from './shellInvocation.ts';
 import type { ShellRunOptions } from "./shellProcessRunner/shellRunOptions.ts";
 export type { ShellRunOptions } from "./shellProcessRunner/shellRunOptions.ts";
@@ -38,14 +38,14 @@ export class ShellProcessRunner {
   private static readonly TERMINATE_GRACE_MS = 3_000;
 
   /**
-   * @param killTree 进程树终止器（缺省 {@link ProcessTreeKiller.kill}）。
+   * @param killTree 进程树终止器（缺省 {@link processTreeKiller.kill}）。
    *
    * 抽成构造参数是为了让判据能注入**计数包装**：输出超限必须只树杀一次——旧实现每块后续
    * 数据都会再杀一次，Windows 上每块一次 `taskkill.exe`（10MB 洪泛 ≈150 次 spawn），
    * 反而拖慢真正能止血的那次 kill（2026-11-11 审计 P2）。
    */
   public constructor(
-    private readonly killTree: (child: ChildProcess) => void = ProcessTreeKiller.kill,
+    private readonly killTree: (child: ChildProcess) => void = child => processTreeKiller.kill(child),
     private readonly consolePolicy: ShellConsolePolicy = new ShellConsolePolicy(),
   ) {}
 
@@ -139,7 +139,7 @@ export class ShellProcessRunner {
           windowsVerbatimArguments: ShellInvocation.needsVerbatimArgs(invocation.bin),
           // POSIX 上让 shell 成为**自己的进程组组长**，终止时才能用 `kill(-pid)` 连带整棵树
           // （非 detached 的子进程继承父进程组，负 pid 会 ESRCH ⇒ 只能杀到 shell 本身）。
-          // Windows 不用这种方式：那里的树终止交给 `taskkill /T`（见 ProcessTreeKiller）。
+          // Windows 不用这种方式：那里的树终止交给 `taskkill /T`（见 processTreeKiller）。
           detached: process.platform !== 'win32',
         });
       } catch (error) {
@@ -199,7 +199,7 @@ export class ShellProcessRunner {
   /**
    * 装配三条终止路径（**超时 / 输出超限 / 会话取消**）与两路输出收集。
    *
-   * 三条路径都调用同一个 `terminate()`：终止**整棵进程树**（见 {@link ProcessTreeKiller}），
+   * 三条路径都调用同一个 `terminate()`：终止**整棵进程树**（见 {@link processTreeKiller}），
    * 而不是只杀 shell 本身——否则孙进程会继续跑并**持有 stdout 管道**，让 `close` 事件永不触发。
    * @param child 已 spawn 的子进程。
    * @param options 执行参数（超时 / 缓冲上限 / 可选取消信号）。

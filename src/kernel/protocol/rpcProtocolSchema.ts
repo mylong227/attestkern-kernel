@@ -6,7 +6,7 @@ import type {
   RpcProtocolSchemaOptions,
   RpcValidationLimits,
 } from '../../contracts/ports/protocol/rpcProtocol.ts';
-import type { RpcValidationIssue } from '../../contracts/ports/protocol/rpcValidationIssue.ts';
+import type { RpcValidationIssue } from './rpcValidationIssue.ts';
 import { builtinDefaults } from '../util/api/defaults.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import type { RpcValidationCursor } from './rpcProtocolSchema/rpcValidationCursor.ts';

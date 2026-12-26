@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import type { Worker, WorkerRequest, WorkerResult } from '../../contracts/ports/worker/worker.ts';
-import { ProcessTreeKiller } from '../adapters/tool/api/process.ts';
+import { processTreeKiller } from '../adapters/tool/api/process.ts';
 import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 import type { CliWorkerOptions } from "./cliWorker/cliWorkerOptions.ts";
 import { WindowsShim } from './windowsShim.ts';
@@ -51,7 +51,7 @@ export class CliWorker implements Worker {
   /**
    * 执行并收集输出。
    *
-   * 三条终止路径（超时 / 取消 / 输出超限）都终止**整棵进程树**（见 {@link ProcessTreeKiller}）：
+   * 三条终止路径（超时 / 取消 / 输出超限）都终止**整棵进程树**（见 {@link processTreeKiller}）：
    * 只杀直接子进程会让载荷继续跑并持有 stdout 管道，`close` 永不触发 ⇒ 调用方永久挂起。
    * @param request 任务描述（由选项的 args 构造器展开为命令行参数）
    * @returns 子进程 stdout 与 stderr 的合并文本；退出码非 0 / 超时 / 取消 / spawn 失败时 reject
@@ -69,14 +69,14 @@ export class CliWorker implements Worker {
       let bytes = 0;
       let settled = false;
       const timer = setTimeout(() => {
-        ProcessTreeKiller.kill(child);
+        processTreeKiller.kill(child);
         fail(
           `worker ${String(this.options.name)} 超时（${String(this.effectiveTimeoutMs())}ms）`,
         );
       }, this.effectiveTimeoutMs());
       const signal = request.signal;
       const onAbort = (): void => {
-        ProcessTreeKiller.kill(child);
+        processTreeKiller.kill(child);
         fail(
           `worker ${String(this.options.name)} 已被取消`,
         );
@@ -95,7 +95,7 @@ export class CliWorker implements Worker {
       const collect = (chunk: Buffer): void => {
         bytes += chunk.length;
         if (bytes > CliWorker.MAX_OUTPUT_BYTES) {
-          ProcessTreeKiller.kill(child);
+          processTreeKiller.kill(child);
           fail(
             `worker ${String(this.options.name)} 输出超过上限 ${String(CliWorker.MAX_OUTPUT_BYTES)} 字节`,
           );

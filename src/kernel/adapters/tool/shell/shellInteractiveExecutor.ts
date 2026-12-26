@@ -14,7 +14,7 @@
  */
 import type { ChildProcess } from 'node:child_process';
 import { spawn } from 'node:child_process';
-import { ProcessTreeKiller } from './processTreeKiller.ts';
+import { processTreeKiller } from './processTreeKiller.ts';
 import type { InteractiveRunOptions } from "./shellInteractiveExecutor/interactiveRunOptions.ts";
 import { ShellInvocation } from './shellInvocation.ts';
 export type { InteractiveRunOptions } from "./shellInteractiveExecutor/interactiveRunOptions.ts";
@@ -66,7 +66,7 @@ export class ShellInteractiveExecutor {
       /** 树杀而非 `child.kill`（2026-09-26 审计 S12）：交互式会话的载荷是孙进程，
        *  只杀直接子进程会让「已超时」的命令继续跑（最长到 1 小时上限）。 */
       const killTree = (): void => {
-        ProcessTreeKiller.kill(child);
+        processTreeKiller.kill(child);
         armGrace();
       };
       const cleanup = (): void => {
@@ -133,7 +133,7 @@ export class ShellInteractiveExecutor {
       stdio: 'inherit',
       // cmd 形态的命令串自带引号（见 ShellInvocation.args），须原样传递（审计 §1.9）。
       windowsVerbatimArguments: ShellInvocation.needsVerbatimArgs(bin),
-      // POSIX 上让子进程自成一组：ProcessTreeKiller 的负 pid 树杀要求进程组长——
+      // POSIX 上让子进程自成一组：processTreeKiller 的负 pid 树杀要求进程组长——
       // 2026-10-03 修（审计 T5）：漏了 detached ⇒ 负 pid ESRCH，只杀到 shell 本身，
       // vim/ssh 等真载荷成孤儿继续占着终端（与 ShellProcessRunner:122 同一修复）。
       detached: process.platform !== 'win32',

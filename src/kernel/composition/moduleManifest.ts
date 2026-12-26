@@ -2,6 +2,9 @@ import type { z } from 'zod';
 
 import type { ConfigSlice } from '../config/schema/configSlice.ts';
 import type { ModuleContribution } from './moduleContribution.ts';
+import { contextSettingsSlice } from '../config/slices/contextSettingsSlice.ts';
+import { approvalPolicySlice } from '../config/slices/approvalPolicySlice.ts';
+import { auditPolicySlice } from '../config/slices/auditPolicySlice.ts';
 import { agentLimitsSlice } from '../config/slices/agentLimitsSlice.ts';
 import { memoryConsolidationSlice } from '../config/slices/memoryConsolidationSlice.ts';
 import { spillStorageSlice } from '../config/slices/spillStorageSlice.ts';
@@ -60,7 +63,7 @@ export const MODULE_MANIFEST = Object.freeze([
     installer: (_ctx, startup) => ({ flags: RuntimeFlags.resolve(startup?.flags) }),
   }),
   moduleOf({
-    id: 'context-memory', requires: ['model-access', 'persistence'], configSlices: [repoMapCacheSlice, memoryConsolidationSlice],
+    id: 'context-memory', requires: ['model-access', 'persistence'], configSlices: [repoMapCacheSlice, memoryConsolidationSlice, contextSettingsSlice],
     ...ContextMemoryContribution.bind(ServiceKeys.model, optionalModuleKeys.embedding, () => new RepoMapInjectorFactory()),
   }),
   moduleOf({
@@ -68,11 +71,11 @@ export const MODULE_MANIFEST = Object.freeze([
     ...StorageContribution.bind(ServiceKeys.storage),
   }),
   moduleOf({
-    id: 'policy-safety', requires: [], configSlices: [],
+    id: 'policy-safety', requires: [], configSlices: [approvalPolicySlice],
     ...PolicySafetyContribution.bind(ServiceKeys.sandbox, ServiceKeys.approvals, input => PolicySnapshotBuilder.build(input)),
   }),
   moduleOf({
-    id: 'audit-receipts', requires: ['persistence', 'policy-safety'], configSlices: [],
+    id: 'audit-receipts', requires: ['persistence', 'policy-safety'], configSlices: [auditPolicySlice],
     requiredPorts: [ServiceKeys.events], optionalPorts: [],
     installer: ctx => ({
       events: ctx.port(ServiceKeys.events),

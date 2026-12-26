@@ -1339,7 +1339,7 @@
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
     {
-      "file": "src/contracts/ports/autonomy/graphSummary.ts",
+      "file": "src/kernel/autonomy/graphSummary.ts",
       "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
     },
     {
@@ -1827,7 +1827,7 @@
       "reason": "统计区间纯类型契约：经 eval 子路径按需引用"
     },
     {
-      "file": "src/contracts/ports/runtime/doctorReport.ts",
+      "file": "src/kernel/composition/doctorReport.ts",
       "reason": "DoctorReport 纯类型契约：经 runtime 子路径按需引用"
     },
     {
@@ -1839,7 +1839,7 @@
       "reason": "见证复核结论纯类型（规则 9 单类型拆分）"
     },
     {
-      "file": "src/contracts/ports/runtime/doctorCheck.ts",
+      "file": "src/kernel/composition/doctorCheck.ts",
       "reason": "诊断单项纯类型（规则 9 单类型拆分）"
     },
     {
@@ -2051,27 +2051,27 @@
       "reason": "Durable 恢复守卫（P2 三语义显式化、不绑定外部引擎；/runtime 导出，fail-closed）"
     },
     {
-      "file": "src/contracts/ports/runtime/durable/recoveryUnit.ts",
+      "file": "src/kernel/core/durable/recoveryUnit.ts",
       "reason": "恢复单元纯类型（P2 recovery unit 语义，规则 9 单类型拆分）"
     },
     {
-      "file": "src/contracts/ports/runtime/durable/effectAmbiguity.ts",
+      "file": "src/kernel/core/durable/effectAmbiguity.ts",
       "reason": "效果歧义纯类型（P2 effect ambiguity 语义，复用 EffectState 单一真源）"
     },
     {
-      "file": "src/contracts/ports/runtime/durable/versionContract.ts",
+      "file": "src/kernel/core/durable/versionContract.ts",
       "reason": "版本契约纯类型（P2 version contract 语义，规则 9 单类型拆分）"
     },
     {
-      "file": "src/contracts/ports/runtime/durable/durableResumeRequest.ts",
+      "file": "src/kernel/core/durable/durableResumeRequest.ts",
       "reason": "Durable 恢复输入纯类型（规则 9 单类型拆分）"
     },
     {
-      "file": "src/contracts/ports/runtime/durable/durableResumeReport.ts",
+      "file": "src/kernel/core/durable/durableResumeReport.ts",
       "reason": "Durable 恢复裁决纯类型（规则 9 单类型拆分）"
     },
     {
-      "file": "src/contracts/ports/runtime/durable/durableResumeProblemCode.ts",
+      "file": "src/kernel/core/durable/durableResumeProblemCode.ts",
       "reason": "Durable 恢复问题码纯类型（规则 9 单类型拆分）"
     },
     {
