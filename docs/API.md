@@ -695,7 +695,7 @@ AG-UI 的 `authorize(request, operation)` 按线程判定；MCP 同名回调逐�
 ## 9. 自动化、RPC 与文件审计扩展
 
 - `RoutineScheduler`（仓内实现，不再公开导出）用持久化 fencing 租约认领任务，同周期重试复用 `idempotencyKey`、
-  每次认领生成不同 `attemptId`；只有成功回调才提交 `lastRun`。完成写回失败或租约过期但结果未知时
+  每次认领生成不同 `attemptId`。心跳仅续期本次认领且租约编号仍匹配的任务。只有成功回调才提交 `lastRun`。完成写回失败或租约过期但结果未知时
   进入 `reconcileRequired`，**不自动重跑**，宿主必须用 `reconcile()` 对账后才恢复调度。
 - `EvidenceEnvelopeBuilder` / `EvidenceVerifier`（`/receipts`）固定 in-toto Statement v1 与
   `application/vnd.in-toto+json` DSSE PAE：`subject` 非空且 `sha256` 为 64 位小写 hex，payload 必须

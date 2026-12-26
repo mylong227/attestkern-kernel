@@ -405,7 +405,7 @@ export class RoutineScheduler {
       const until = Date.now() + this.leaseMs;
       store.routines = store.routines.map((routine) => {
         const key = RoutineStore.identityOf(routine.name, routine.scope ?? 'daemon');
-        if (leases.get(key) !== routine.leaseId) return routine;
+        if (routine.leaseId === undefined || leases.get(key) !== routine.leaseId) return routine;
         changed = true;
         renewed.add(key);
         return { ...routine, leaseUntil: until };

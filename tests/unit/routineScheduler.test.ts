@@ -895,6 +895,34 @@ test('RoutineScheduler：有界并发执行且多实例只认领一次', async (
   }
 });
 
+test('RoutineScheduler：续租只更新本次认领的任务，其他作用域和未启用任务保持不变', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'routine-lease-scope-'));
+  try {
+    const scheduler = new RoutineScheduler(join(root, 'routines.json'), { leaseMs: 1000 });
+    const task: Routine = {
+      name: 'active', prompt: 'run', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 },
+    };
+    scheduler.add(task);
+    scheduler.add({ ...task, name: 'disabled', enabled: false });
+    scheduler.add({ ...task, name: 'elsewhere', scope: 'server' });
+    const [active, ...others] = scheduler.list();
+    const run = vi.fn(async (claimed: Routine) => {
+      await vi.waitFor(() => {
+        assert.ok((scheduler.list()[0]?.leaseUntil ?? 0) > (claimed.leaseUntil ?? 0));
+      }, { timeout: 5000 });
+    });
+    await scheduler.tick(run);
+    assert.equal(run.mock.calls.length, 1);
+    assert.equal(run.mock.calls[0]?.[0].name, active?.name);
+    const [finished, ...unchanged] = scheduler.list();
+    assert.deepEqual(unchanged, others);
+    assert.equal(typeof finished?.lastRun, 'number');
+    assert.equal(finished?.lastFailure, undefined);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('RoutineScheduler：执行期续租、续租失败隔离与空租约短路', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-heartbeat-'));
   try {
