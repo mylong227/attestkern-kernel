@@ -169,7 +169,7 @@ R1–R5 的执行路径与边界：
 | entry | 13 | 691 | 0 | 151 |
 | contracts | 819 | 17,973 | 31 | 0 |
 | foundation | 65 | 3,948 | 9 | 0 |
-| kernel | 2104 | 166,273 | 2266 | 810 |
+| kernel | 2106 | 166,084 | 2279 | 811 |
 | protocols | 253 | 16,906 | 158 | 98 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -185,8 +185,8 @@ R1–R5 的执行路径与边界：
 | 来源 | 依赖目标（运行时 / 类型） |
 | --- | --- |
 | audit-receipts | context-memory (1 / 1) · contracts (16 / 263) · foundation (68 / 0) · kernel-util (23 / 0) · policy-safety (7 / 1) |
-| composition | audit-receipts (26 / 13) · config-schema (14 / 4) · context-memory (27 / 2) · contracts (73 / 305) · environment (17 / 0) · evaluation-ops (5 / 1) · extensions-autonomy (34 / 4) · foundation (28 / 3) · kernel-util (53 / 1) · model-access (9 / 4) · persistence (11 / 0) · policy-safety (26 / 1) · protocols-host (11 / 6) · runtime-core (47 / 15) · tools (96 / 12) |
-| config-schema | contracts (1 / 4) · foundation (1 / 0) |
+| composition | audit-receipts (26 / 13) · config-schema (16 / 4) · context-memory (27 / 2) · contracts (75 / 306) · environment (17 / 0) · evaluation-ops (5 / 1) · extensions-autonomy (34 / 4) · foundation (28 / 3) · kernel-util (53 / 1) · model-access (9 / 4) · persistence (11 / 0) · policy-safety (26 / 1) · protocols-host (11 / 6) · runtime-core (46 / 15) · tools (96 / 12) |
+| config-schema | contracts (1 / 4) |
 | context-memory | contracts (21 / 141) · environment (4 / 0) · foundation (34 / 5) · kernel-util (38 / 0) · runtime-core (18 / 3) |
 | contracts | — |
 | entry | audit-receipts (4 / 0) · composition (6 / 1) · contracts (3 / 7) · extensions-autonomy (0 / 1) · kernel-util (3 / 0) · model-access (3 / 2) · persistence (2 / 0) · policy-safety (6 / 2) · protocols-host (2 / 0) |
@@ -217,7 +217,7 @@ R1–R5 的执行路径与边界：
 | `src/foundation/errorMessage.ts` | 144 |
 | `src/kernel/util/api/logging.ts` | 98 |
 | `src/contracts/ports/tool/toolNames.ts` | 89 |
-| `src/foundation/shape/shape.ts` | 83 |
+| `src/foundation/shape/shape.ts` | 82 |
 | `src/kernel/util/api/toolMessages.ts` | 52 |
 | `src/kernel/config/api/adapterEnvironment.ts` | 51 |
 | `src/contracts/ports/config/envName.ts` | 50 |

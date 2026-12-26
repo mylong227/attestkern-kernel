@@ -62,13 +62,12 @@ export class NetworkEgressGuard {
    * @param options 网络外联守卫配置（白名单与 SSRF 拦截开关）。
    */
   public constructor(options: NetworkEgressOptions) {
-    const validOptions: boolean = NETWORK_EGRESS_SHAPE(options);
-    if (!validOptions) throw new ConfigError('networkEgress 形状非法');
-    if (options.idleTimeoutMs !== undefined && (options.idleTimeoutMs < 0 || options.idleTimeoutMs > 2_147_483_647)) {
-      throw new ConfigError('networkEgress.idleTimeoutMs 必须是 0 到 2147483647 的整数');
-    }
-    if (options.mode === 'proxy' && (!Number.isInteger(options.proxyPort) || (options.proxyPort ?? 0) <= 0 || (options.proxyPort ?? 0) > 65535)) {
-      throw new ConfigError('networkEgress.proxyPort 必须是有效端口');
+    const result = NETWORK_EGRESS_SHAPE.safeParse(options);
+    if (!result.success) {
+      const field = result.error.issues[0]?.path[0];
+      if (field === 'idleTimeoutMs') throw new ConfigError('networkEgress.idleTimeoutMs 必须是 0 到 2147483647 的整数');
+      if (field === 'proxyPort') throw new ConfigError('networkEgress.proxyPort 必须是有效端口');
+      throw new ConfigError('networkEgress 形状非法');
     }
     if (options.mode === 'proxy' && options.proxyToken === undefined) throw new ConfigError('networkEgress.proxyToken 缺失');
     this.allowed = new Set((options.mode === 'blocked' ? [] : options.allowedHosts).map(NetworkEgressGuard.toHost));

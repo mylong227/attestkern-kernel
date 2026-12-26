@@ -17,7 +17,6 @@ import { providerPresetValidator } from "../providerPresetValidator.ts";
 import { RbacConfigValidator } from "../rbacConfigValidator.ts";
 import { RetrievalContextConfigValidator } from "../retrievalContextConfigValidator.ts";
 import { SemanticRecallConfigValidator } from "../semanticRecallConfigValidator.ts";
-import { ssrfPolicyValidator } from "../ssrfPolicyValidator.ts";
 import { ToolCacheConfigValidator } from "../toolCacheConfigValidator.ts";
 import { ConfigError } from "../../../contracts/errors/configError.ts";
 import { ENV_MAP, isPlainObject, KNOWN_KEYS, LEGAL_KEY_HINT_LIMIT, SANDBOX_STRENGTH } from "./configErrorValues.ts";
@@ -28,7 +27,6 @@ import type { SkillManifestLoad } from "./skillManifestLoad.ts";
 /** 各段自行校验并返回首个问题，文件入口按原顺序统一转成 ConfigError。 */
 const sectionValidators = [
   permissionConfigValidator,
-  ssrfPolicyValidator,
   providerPresetValidator,
   CapabilityConfigValidator,
   RbacConfigValidator,

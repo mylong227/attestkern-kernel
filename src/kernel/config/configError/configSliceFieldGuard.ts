@@ -1,6 +1,8 @@
 import type { ZodType } from 'zod';
 
 import type { FileConfig } from '../../../contracts/ports/config/fileConfig.ts';
+import { ssrfPolicyValidator } from '../ssrfPolicyValidator.ts';
+import { accessPolicySlice } from '../slices/accessPolicySlice.ts';
 import { ModelAccessProjection } from '../slices/modelAccessProjection.ts';
 import { CostBudgetProjection } from '../slices/costBudgetProjection.ts';
 import { costBudgetSlice } from '../slices/costBudgetSlice.ts';
@@ -12,6 +14,8 @@ import { ConfigError } from '../../../contracts/errors/configError.ts';
 /** 文件白名单与旧字段表的互斥检查共用切片声明的键。 */
 export const SLICE_OWNED_FILE_KEYS: ReadonlySet<string> = new Set<string>([
   ...turnLimitsSlice.fileKeys,
+  // 段校验器复用切片的子 schema，保持文件校验的顺序和错误路径。
+  ...accessPolicySlice.fileKeys,
   ...modelAccessSlice.fileKeys,
   ...costBudgetSlice.fileKeys,
   // 复合段由 LimitsConfigValidator 走同一切片，保留配置错误的路径提示。
@@ -36,6 +40,9 @@ export class ConfigSliceFieldGuard {
    * @throws ConfigError 任一已迁移字段违反其 slice schema。
    */
   public static validate(cfg: FileConfig): void {
+    // 单独调用文件枚举检查时也要拒绝非法出站策略。
+    const issue = ssrfPolicyValidator.validate(cfg);
+    if (issue !== undefined) throw new ConfigError(issue);
     ConfigSliceFieldGuard.parse(modelAccessSlice.schema, ModelAccessProjection.rawOf(cfg));
     ConfigSliceFieldGuard.parse(costBudgetSlice.schema, CostBudgetProjection.fileInput(cfg));
     ConfigSliceFieldGuard.parse(turnLimitsSlice.schema, { maxSteps: cfg.maxSteps });

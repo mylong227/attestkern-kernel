@@ -15,8 +15,6 @@ export const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   'providerKeys',
   'providerKeysDpapi',
   'workspaces',
-  'permission',
-  'ssrfPolicy',
   'providerPresets',
   'evolutionRlvr',
   'skills',
@@ -30,8 +28,6 @@ export const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   // 插话词表段（2026-11-07 配置化）：打断词 / 关联词 / 确认句正则 / 停用词 / 判定旋钮。
   // 出厂词表在 `defaults/interjection.json`；本键只承载用户覆盖（逐键替换，缺省回落出厂值）。
   'interjection',
-  // 校准自主性段（M45）：共形风险控制的 α 预算与最小校准量。缺省 off（放权是风险面）。
-  'calibratedAutonomy',
   // 检索供给段（M60）：推入式会话历史检索供给。缺省 off（新增注意力面，显式开启）。
   'retrievalContext',
   // 语义召回段（M61）：嵌入适配器构造开关。缺省 off（可选依赖 + 本地 ONNX 权重，显式开启）。
@@ -40,12 +36,6 @@ export const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   'contextPolicy',
   // 确定性读缓存段（M56 文件面补齐，alpha.21）：此前只有编程入口。
   'toolCache',
-  // 能力数据流防火墙段（M59 文件面补齐，alpha.21）：此前只有编程入口。
-  'capflow',
-  // 2026-11-11 审计 P1：`rbac` / `plugin` 在 FileConfig **声明**、两侧校验器**注册**、
-  // 组合根与信任闸**消费**，却唯独不在 KNOWN_KEYS——文件层白名单把它们当未知键整体
-  // 拒绝（「声明支持、校验拒绝」，与 plan/llamacpp 同型事故复发）。
-  'rbac',
   'plugin',
 ]);
 export const LEGAL_KEY_HINT_LIMIT = 12;

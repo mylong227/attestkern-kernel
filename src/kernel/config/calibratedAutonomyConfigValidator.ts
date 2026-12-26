@@ -1,16 +1,9 @@
-/**
- * `calibratedAutonomy` 配置段严格校验（M45，fail-closed）。
- *
- * 校验逻辑收敛到 {@link ConfigSectionGuard}（R6 附带减法：段校验器家族去重的最后一员——
- * 规格即数据，嵌套段 `alpha` 由组合子递归处理）；本类保留段规格、`configError` 注册项与
- * `resolve`（校验与运行时解析**同源**：配置层说合法、运行时必须同样合法）。
- */
-
+import { z } from 'zod';
 import type { CalibratedAutonomyConfig } from '../../contracts/ports/config/calibratedAutonomyConfig.ts';
 import type { FactoryDefaults } from "./calibratedAutonomyConfigValidator/factoryDefaults.ts";
 import type { ResolvedCalibratedAutonomy } from "./calibratedAutonomyConfigValidator/resolvedCalibratedAutonomy.ts";
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
-import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
+import { ConfigSectionGuard } from './configSectionGuard.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
@@ -23,24 +16,19 @@ const FACTORY: FactoryDefaults = ConfigSectionGuard.loadDefaults(
   '需要 alpha（三类单元的数值表）与 minCalibration',
 );
 
-/** 段规格（声明式；嵌套段 `alpha` 由组合子递归，路径 `calibratedAutonomy.alpha.*`）。 */
-const SPEC: SectionSpec = {
-  name: 'calibratedAutonomy',
-  fields: {
-    enabled: { kind: 'boolean' },
-    alpha: {
-      kind: 'nestedObject',
-      fields: {
-        readOnly: { kind: 'openInterval01' },
-        stateMutating: { kind: 'openInterval01' },
-        privilegedActuate: { kind: 'openInterval01' },
-      },
-    },
-    minCalibration: { kind: 'positiveInt' },
-  },
-};
+const intervalError = '必须是 (0,1) 开区间内的数值';
+const interval = z.number({ error: intervalError }).gt(0, intervalError).lt(1, intervalError).optional();
 
-/** 校准自主性配置校验器（无状态，可并发复用）。 */
+export const calibratedAutonomySchema = z.strictObject({
+  enabled: z.boolean({ error: '必须是布尔值' }).optional(),
+  alpha: z.strictObject({
+    readOnly: interval,
+    stateMutating: interval,
+    privilegedActuate: interval,
+  }, { error: '应为对象' }).readonly().exactOptional(),
+  minCalibration: z.int({ error: '必须是正整数' }).positive('必须是正整数').optional(),
+}, { error: '应为对象' }).readonly();
+
 export class CalibratedAutonomyConfigValidator {
   // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
   /* v8 ignore next */
@@ -53,7 +41,7 @@ export class CalibratedAutonomyConfigValidator {
    * @returns 首个错误消息；全部合法时 undefined。
    */
   public static validate(cfg: FileConfig): string | undefined {
-    return ConfigSectionGuard.validate(SPEC, (cfg as Record<string, unknown>).calibratedAutonomy);
+    return ConfigSectionGuard.validateSchema('calibratedAutonomy', calibratedAutonomySchema, cfg.calibratedAutonomy);
   }
 
   /**

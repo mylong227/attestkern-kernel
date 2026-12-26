@@ -209,6 +209,15 @@ describe('EgressProxy', () => {
     expect(stillDenied.status).toBe(403);
   });
 
+  it('直接创建代理时拒绝非整数端口，非空列表全是无效端口时仍拒绝转发', async () => {
+    const allowedHosts = ['allowed.invalid'];
+    expect(() => new EgressProxy({ allowedHosts, allowedPorts: [1.5] })).toThrow(/allowedPorts/);
+    expect(() => new EgressProxy({ allowedHosts, proxyPort: 1.5 })).toThrow(/proxyPort/);
+    const port = await startWith(allowedHosts, [0, -1, 70000], { ...localFixture, proxyPort: 0 });
+    const denied = await connectSend(port, `CONNECT allowed.invalid:${upstreamPort} HTTP/1.1\r\n\r\n`);
+    expect(denied.status).toBe(403);
+  });
+
   it('EgressProxyLauncher.launch：启动并回填 proxyPort；stop 后端口复位', async () => {
     const { proxy, resolved } = await EgressProxyLauncher.launch({ allowedHosts: ['allowed.invalid'] });
     proxy2 = proxy;

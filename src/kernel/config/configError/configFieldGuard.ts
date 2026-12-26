@@ -1,5 +1,4 @@
 import { BOOLEAN_FIELDS, ENUM_VALUES, STRING_FIELDS } from "../configFieldSpecs.ts";
-import { NETWORK_EGRESS_FIELDS, NETWORK_EGRESS_SHAPE } from '../schema/networkEgressShape.ts';
 import type { FileConfig } from '../../../contracts/ports/config/fileConfig.ts';
 import { Shape } from "../../../foundation/shape/shape.ts";
 import type { ShapeCheck } from "../../../foundation/shape/shapeCheck.ts";
@@ -36,29 +35,11 @@ const EVOLUTION_RLVR_FIELDS: Readonly<
 };
 
 export class ConfigFieldGuard {
-  /** 完整文件按旧顺序先检查出口策略和切片，再检查尚未迁移的字段。 */
+  /** 先校验切片字段与出站策略，再检查其余文件字段。 */
   public static validateFields(cfg: FileConfig): void {
     ConfigFieldGuard.validateEnumFields(cfg);
     ConfigFieldGuard.validateStringFields(cfg);
     ConfigFieldGuard.validateLegacyBooleans(cfg);
-  }
-
-  public static validateEgress(
-    egress: NonNullable<FileConfig['ssrfPolicy']>['networkEgress'],
-    source: 'file' | 'sdk' = 'file',
-  ): void {
-    if (egress === undefined) return;
-    if (!NETWORK_EGRESS_SHAPE(egress)) throw new ConfigError('networkEgress 形状非法或 proxy 缺有效端口');
-    for (const key of Object.keys(egress)) {
-      if (Object.hasOwn(NETWORK_EGRESS_FIELDS, key)) continue;
-      if (source === 'sdk' && (key === 'lookup' || key === 'onEgress' || key === 'policy')) continue;
-      throw new ConfigError(`networkEgress 含未知键 "${key}"`);
-    }
-    if ((egress.mode === 'proxy' && egress.proxyPort === undefined) ||
-        (egress.proxyPort !== undefined && (egress.proxyPort < 1 || egress.proxyPort > 65535)) ||
-        egress.allowedPorts?.some(port => port < 1 || port > 65535)) {
-      throw new ConfigError('networkEgress 形状非法或 proxy 缺有效端口');
-    }
   }
 
   /**
@@ -67,7 +48,6 @@ export class ConfigFieldGuard {
    * @throws ConfigError 越界/非字符串时抛出。
    */
   public static validateEnumFields(cfg: FileConfig): void {
-    ConfigFieldGuard.validateEgress(cfg.ssrfPolicy?.networkEgress);
     // 已迁字段的规则在对应 slice schema，旧手写枚举表不再重复判定。
     ConfigSliceFieldGuard.validate(cfg);
     for (const [field, allowed] of Object.entries(ENUM_VALUES)) {

@@ -22,27 +22,26 @@
 
 [当前生成表](API.md)包含 110 个用户字段、21 个派生字段。旧基线包括已移除的 `ResolvedConfig.crispr`。另有 15 个文件独有字段。映射到用户字段的 40 个文件键只在用户列计一次。启动项归组合层，宿主项归协议宿主，成本控制由模型访问与组合层按[装配清单](../src/kernel/composition/moduleManifest.ts)绑定。
 
-[消费检查](../scripts/configConsumerCheck.ts)覆盖 61 个不同的切片字段名，含关联的文件键。这个数字不能与顶层配置直接相减。字段、文件分组、环境和默认文件的一致性另由[归属检查](../scripts/configOwnershipCheck.ts)核对。用户字段 `unconfiguredModel`、`spillMaxInlineBytes`、`subagentMaxSteps`、`memoryConsolidateMaxFacts` 及文件独有的 `storageAdapter` 已有[直接测试](../tests/unit/config/configConsumers.test.ts)，分别检查占位模型、工具结果外溢、子任务步数、记忆条数和存储选项。只确认解析、未确认运行时读取的项目见[保留范围与移除条件](#保留范围与移除条件)。
+[消费检查](../scripts/configConsumerCheck.ts)覆盖 74 个不同的切片字段名，含关联的文件键。这个数字不能与顶层配置直接相减。字段、文件分组、环境和默认文件的一致性另由[归属检查](../scripts/configOwnershipCheck.ts)核对。用户字段 `unconfiguredModel`、`spillMaxInlineBytes`、`subagentMaxSteps`、`memoryConsolidateMaxFacts` 及文件独有的 `storageAdapter` 已有[直接测试](../tests/unit/config/configConsumers.test.ts)，分别检查占位模型、工具结果外溢、子任务步数、记忆条数和存储选项。只确认解析、未确认运行时读取的项目见[保留范围与移除条件](#保留范围与移除条件)。
 
 ### SDK 可调字段的复核范围
 
-按下表顶层字段的 B 类标记统计，共 65 项。[切片映射](#切片对应关系)中可直接对上 SDK 输入的有 40 项，包括模型访问 6 项、成本预算 4 项、工具执行 5 项、主任务 2 项、代理限额 4 项、工作区技能 1 项、记忆固化 2 项、外溢存储 2 项、上下文 7 项、审批 4 项、审计 2 项和复合 `limits` 1 项。其余 25 项包括复合配置、注入端口和独立开关。
+按下表顶层字段的 B 类标记统计，共 65 项。[切片映射](#切片对应关系)中可直接对上 SDK 输入的有 50 项，包括模型访问 6 项、成本预算 4 项、工具执行 5 项、主任务 2 项、代理限额 4 项、工作区技能 1 项、记忆固化 2 项、外溢存储 2 项、上下文 7 项、审批 4 项、访问策略 5 项、工具防护 5 项、审计 2 项和复合 `limits` 1 项。其余 15 项包括复合配置、注入端口和独立开关。
 
 | 剩余范围 | 顶层项数 | 下一步核对 |
 | --- | ---: | --- |
-| 安全 | 10 | 权限、提示注入与沙箱策略的禁用和拒绝行为 |
 | 上下文 | 4 | 记忆作用域、上下文策略、检索与语义召回 |
 | 扩展 | 3 | 插件、演化奖励和能力策略 |
 | 工具 | 4 | 延迟加载、缓存、决策和媒体设置 |
 | 模型 | 3 | 推理档位、路由和价格 |
 | 观测 | 1 | 遥测端口的职责分类 |
 
-逐项对照 [SDK 输入检查](../src/kernel/bootstrap/attestConfigInput.ts)，这 25 项按进入校验器的方式可再分为下列三组。下方用户字段表记录了每项的使用点和现有测试。
+逐项对照 [SDK 输入检查](../src/kernel/bootstrap/attestConfigInput.ts)，这 15 项按进入校验器的方式可再分为下列三组。下方用户字段表记录了每项的使用点和现有测试。
 
 | 当前入口 | 项数 | 后续处理 |
 | --- | ---: | --- |
-| 配置段 `section` | 15 | 已交给配置段校验器。迁移时同时核对文件键、SDK 覆盖、信任过滤和旧校验退出条件 |
-| 字符串、枚举、映射与复合输入 | 9 | 涉及延迟工具、推理档位、路由价格、记忆作用域、CTA 模式、三种提示注入防护设置与自验证策略 |
+| 配置段 `section` | 10 | 已交给配置段校验器。迁移时同时核对文件键、SDK 覆盖、信任过滤和旧校验退出条件 |
+| 字符串、枚举、映射与复合输入 | 4 | 涉及延迟工具、推理档位、路由价格和记忆作用域 |
 | 注入端口 | 1 | `runtimeTelemetry` 接收实现了 `record` 的服务对象。保留身份和关闭语义，单独核对宿主开关 |
 
 ## 用户字段
@@ -268,6 +267,8 @@
 | [limits](../src/kernel/config/schema/runtimeLimitsSlice.ts) | 7 组 29 项。键和范围来自 [LIMIT_SCHEMA](../src/kernel/config/schema/runtimeLimitsSchema.ts)，基值来自 [limits.json](../defaults/limits.json) | ConfigFactory 将同一份解析结果交给 LSP、媒体和工具。独立 HTTP 服务仅读本组。[限额测试](../tests/unit/runtimeLimitsFullResolution.test.ts) |
 | [contextSettings](../src/kernel/config/slices/contextSettingsSlice.ts) | 两个压缩上限接受非负安全整数。确定性压缩、原生计数、记忆治理、加密与工具输出开关均保留未指定状态 | AgentCompactor 和 MemoryStackAssembler 使用启动快照。显式关闭原生计数优先于环境开关 |
 | [approvalPolicy](../src/kernel/config/slices/approvalPolicySlice.ts) | 计划模式、审批缓存、缓存容量、审批暂停。未开启缓存也拒绝非正容量 | ConfigBuilder 选择缓存策略，ToolGate 读取计划模式。显式关闭暂停优先于环境开关 |
+| [accessPolicy](../src/kernel/config/slices/accessPolicySlice.ts) | `permission`、`rbac`、`calibratedAutonomy`、`capflow` 和 `ssrfPolicy` 共用文件与 SDK 段规则。未传时不创建策略对象 | 审批、角色、校准、信息流及网络策略沿用各自的消费者。仅 SDK 可传出站回调和已解析策略。[文件与启动快照测试](../tests/unit/config/securityPolicySlices.test.ts) |
+| [toolSafety](../src/kernel/config/slices/toolSafetySlice.ts) | SDK 专有的 `ctaMode`、`promptInjectionGuard`、`promptInjectionGuardWeakPolicy`、`promptInjectionGuardThresholds` 与 `selfVerify`。不新增环境和文件键 | 宿主默认 CTA 为 shadow，直接装配仍保留缺省。工具结果管线按来源使用阈值，自验证只在显式启用时装配。[SDK 测试](../tests/contract/sdkConfigValidation.test.ts) |
 | [auditPolicy](../src/kernel/config/slices/auditPolicySlice.ts) | 宿主默认开启审计记录和效果日志，直接构建保留缺省。显式 false 在两条路径上都有效 | ToolCallAuditTrail 和 Agent 消费解析值。[启动检查](../tests/unit/config/configSnapshotComposer.test.ts)覆盖这三个切片的缺省、覆盖、冻结、非法值及未知键 |
 | [turnLimits](../src/kernel/config/slices/turnLimitsSlice.ts) | 主任务步数 `maxSteps` 默认 0，支持文件键和 `ATTESTKERN_MAX_STEPS`。本切片的 `turnTokenBudget` 只收 SDK 输入。两者均要求非负安全整数 | [步数优先级](../tests/unit/config/envSnapshotInjection.test.ts)与[预算边界](../tests/unit/config/configSnapshotComposer.test.ts)。AgentLimits 优先采用 SDK 正数预算，未提供或为 0 时使用 runtimePolicy 的环境预算 |
 | [workspaceSkills](../src/kernel/config/slices/workspaceSkillsSlice.ts) | `allowWorkspaceSkills` 仅接受 SDK 布尔值，未指定时不加载工作区技能 | SkillStackAssembler 只在显式开启后发现工作区技能。[技能预审批测试](../tests/unit/skillPreapproval.test.ts) |

@@ -18,6 +18,19 @@ test('出口配置只接受合法模式、凭据和有效代理端口', () => {
   assert.throws(() => validate({ proxyToken: 'invalid' }), /networkEgress/u);
 });
 
+test('直接构建出口守卫时检查超时、端口和运行期代理令牌', () => {
+  const allowedHosts = ['example.test'];
+  for (const idleTimeoutMs of [-1, 2_147_483_648]) {
+    assert.throws(() => new NetworkEgressGuard({ allowedHosts, idleTimeoutMs }), /networkEgress\.idleTimeoutMs/);
+  }
+  assert.throws(() => new NetworkEgressGuard({ allowedHosts, mode: 'proxy' }), /networkEgress\.proxyPort/);
+  assert.throws(() => new NetworkEgressGuard({ allowedHosts, allowedPorts: [0] }), /networkEgress/);
+  assert.throws(() => new NetworkEgressGuard({ allowedHosts, mode: 'proxy', proxyPort: 443 }), /proxyToken/);
+  assert.doesNotThrow(() => new NetworkEgressGuard({
+    allowedHosts, idleTimeoutMs: 0, mode: 'proxy', proxyPort: 443, proxyToken: 'a'.repeat(64),
+  }));
+});
+
 test('字面量私网仍被拦截（白名单不能覆盖 SSRF）', () => {
   const guard = new NetworkEgressGuard({ allowedHosts: ['127.0.0.1', '169.254.169.254'] });
   assert.throws(() => guard.assertAllowed('http://127.0.0.1:8080/'), /SSRF/u);

@@ -1,4 +1,5 @@
 
+import type { ZodType } from 'zod';
 import type { SectionFieldType } from "./configSectionGuard/sectionFieldType.ts";
 import type { ShapeCheck } from '../../foundation/shape/shapeCheck.ts';
 import { builtinDefaults } from '../util/api/defaults.ts';
@@ -13,6 +14,25 @@ export class ConfigSectionGuard {
   // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
   /* v8 ignore next */
   private constructor() {}
+
+  /** 文件入口沿用带段名和数组下标的首错提示，规则与启动切片共用。 */
+  public static validateSchema(name: string, schema: ZodType, value: unknown): string | undefined {
+    if (value === undefined) return undefined;
+    const result = schema.safeParse(value);
+    if (result.success) return undefined;
+    const [issue] = result.error.issues;
+    if (!issue) return `${name} 配置非法`;
+    // 整个字符串列表的类型错误指向字段，规则对象的错误保留具体下标。
+    const listItem = issue.code === 'invalid_type' && issue.expected === 'string' && typeof issue.path.at(-1) === 'number';
+    const path = name + (listItem ? issue.path.slice(0, -1) : issue.path).map(key =>
+      typeof key === 'number' ? `[${key}]` : `.${String(key)}`,
+    ).join('');
+    if (issue.code === 'unrecognized_keys') {
+      const label = name === 'ssrfPolicy' ? '未知 key' : '未知配置项';
+      return `${path} 含${label} "${issue.keys[0]}"`;
+    }
+    return `${path} ${issue.message}`;
+  }
 
   /**
    * 读取出厂默认值数据文件并做形状守卫（模块加载期调用：缺失/非法即抛，安全默认档不静默降级）。

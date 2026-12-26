@@ -23,8 +23,16 @@ export class EgressProxy {
 
   /** @param options 出口策略与审计接收端。 */
   public constructor(options: NetworkEgressOptions) {
+    // 监听端口和目标端口列表由代理使用。保留非空原表，避免全是越界整数时变成不限端口。
+    const { allowedPorts, proxyPort, ...guardOptions } = options;
+    if (allowedPorts !== undefined && !Shape.arrayOf(Shape.isInteger)(allowedPorts)) {
+      throw new ConfigError('networkEgress.allowedPorts 必须是整数数组');
+    }
+    if (proxyPort !== undefined && !Shape.isInteger(proxyPort)) {
+      throw new ConfigError('networkEgress.proxyPort 必须是整数');
+    }
     this.options = options;
-    this.guard = new NetworkEgressGuard({ ...options, mode: options.mode === 'blocked' ? 'blocked' : 'guard' });
+    this.guard = new NetworkEgressGuard({ ...guardOptions, mode: options.mode === 'blocked' ? 'blocked' : 'guard' });
     const defaults = builtinDefaults.json('egress-proxy');
     if (!Shape.objectOf({ idleTimeoutMs: Shape.isInteger })(defaults)) throw new ConfigError('出口代理默认超时非法');
     this.idleTimeoutMs = options.idleTimeoutMs ?? defaults.idleTimeoutMs;

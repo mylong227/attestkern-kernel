@@ -20,6 +20,10 @@
 
 宿主显式传入 `approvals` 与 `sandbox`。缺省审批拒绝。`PolicySandbox` 的 `allowCommands: false` 禁止命令，不提供操作系统隔离。
 
+[访问策略](../../src/kernel/config/slices/accessPolicySlice.ts)在启动时校验权限规则、角色、校准、信息流和网络策略。权限裁决必须是字符串，单条规则至少要有一个约束。文件不能注入出站回调或已解析的网络策略。代理模式要求有效端口，运行时仍需代理令牌。
+
+[工具防护](../../src/kernel/config/slices/toolSafetySlice.ts)负责 SDK 的上下文隔离、提示注入防护和自验证。关闭策略时仍检查显式传入的参数。未传字段保留原消费者的默认行为。
+
 ## 测试
 
 验证规则顺序、命令边界、危险组合拒绝和无副作用。

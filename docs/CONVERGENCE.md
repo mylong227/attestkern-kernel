@@ -2,6 +2,25 @@
 
 运行 `npm run drift:check` 查看当前实测值、上限和超限项。风险指标由 `defaults/convergence-budget.json` 管理，只降不升。源码、脚本与文档体量仅供观察，不参与失败判定或预算写回。旧版迁移台账与额度说明见 [ADR-005](adr/ADR-005-gates-tests-and-budget-migration.md)。
 
+## 2026-12-26 第十批结构优化
+
+第九批公共工具层迁移 `b5be7476` 已推送到 `origin/develop`，回读的远端提交与本地一致。本批以该提交为基线，处理 CR-2 的 10 个安全项。环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。未改动依赖、锁文件和检查阈值。
+
+### 第十批改动与复核
+
+- [访问策略](../src/kernel/config/slices/accessPolicySlice.ts)统一权限、角色、校准自主性、信息流和网络策略的段规则。文件校验器复用这些规则，保留段名、规则下标与首错提示。权限裁决原先先转字符串再校验，数组 `["allow"]` 也能通过，现只接受规则枚举中的字符串。单条规则仍需至少一个匹配条件。
+- [工具防护](../src/kernel/config/slices/toolSafetySlice.ts)统一 SDK 和直接构建入口的 CTA 模式、三种提示注入防护设置和自验证配置。缺省时不补写，关闭策略仍检查显式参数。未知的自验证选项会在启动时被拒绝。保留宿主默认 shadow、直接装配缺省和显式 off 的区别。
+- [出站策略](../src/kernel/config/ssrfPolicyValidator.ts)保留 SDK 回调身份，文件拒绝注入回调和已解析策略。端口范围和空闲超时上限由[公共结构定义](../src/kernel/config/schema/networkEgressShape.ts)提供，超时越界在启动时即拒绝。运行期网络守卫继续检查代理令牌。[测试](../tests/unit/config/securityPolicySlices.test.ts)检查关闭、未知键、嵌套快照隔离、每段读取一次、超时边界和出错时不泄漏凭据。
+- [可调字段](CONFIG_OWNERSHIP.md#sdk-可调字段的复核范围)从 40/65 项迁至 50/65 项。生成表从 58 行增至 68 行，消费检查按不同字段名计从 64 个增至 74 个。剩余 15 项涉及上下文 4 项、扩展 3 项、工具 4 项、模型 3 项和观测 1 项。
+
+### 第十批验证
+
+- 原工程 `npm test --` 传入 19 个相关文件，改动前 226 项通过，退出 0。新增[回归测试](../tests/unit/config/securityPolicySlices.test.ts)后单跑退出 1，直接装配未拒绝非法 CTA 模式，文件未拒绝数组形式的权限裁决。
+- 迁移初次复测暴露出文件枚举入口漏检代理端口、角色列表报错路径改变以及可选属性类型不匹配。修复后 `npm test --` 传入 20 个相关文件，233 项通过，退出 0。`npm run verify:types`、`npm run arch:update`、`npm run docs:config`、`npm run docs:modules` 和 `npm run config:consumer:check` 均退出 0。覆盖率索引只同步了 4 个原有构造器的行号，豁免仍为 316 条。
+- 首次原工程 `npm run verify` 退出 1。唯一失败的[代理端口契约](../tests/contract/egressProxy.test.ts)表明，直接构造代理时，含越界整数的列表仍须按其中的合法端口过滤。现由[代理](../src/kernel/adapters/sandbox/egressProxy.ts)检查监听端口和目标端口列表的整数类型，按原非空列表执行匹配，避免全部越界时放行。文件和 SDK 在启动时继续拒绝任何越界端口。修复后 `npm test --` 传入代理、出站守卫、配置切片和 SDK 的 6 个测试文件，50 项通过，退出 0。
+- 修复后在相同环境重新执行原工程 `npm run verify`，八个阶段整链退出码 0。75 项一致性检查和 16 个真实变异均通过。13 个公开入口、594 个符号、2450 条声明与快照一致。架构检查的运行时环、含类型的文件环、跨层违规和核心对具体实现的直接依赖均为 0。
+- 1112 个测试文件全部通过，8061 项通过，3 项按原有平台和原生模块条件跳过。9 个文件的 24 项压力测试全部通过，200 步用例耗时 4853 毫秒。语句覆盖率 99.39%、分支 98.03%，较第九批分别下降 0.01 和 0.02 个百分点。行覆盖率 99.63%、函数 99.00%（9024/9115），均通过原门槛。
+
 ## 2026-12-26 第九批结构优化
 
 第八批契约调整 `cb228f08` 已推送到 `origin/develop`，回读的远端提交与本地一致。本批按[待办顺序](OPTIMIZATION_BACKLOG.md#结构优化后续cr-2026-12-25)处理 CR-1。环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。未修改依赖、锁文件或检查阈值。

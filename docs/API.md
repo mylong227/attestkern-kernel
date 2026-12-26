@@ -456,10 +456,15 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 
 **合计 131 个字段（110 个用户可写 + 21 个仅解析后存在）。**
 
-**已迁移配置切片（58 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
+**已迁移配置切片（68 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
 
 | 切片 | owner | 字段 | 基类型 | 约束 | 默认值 | 整个切片的文件键 |
 | --- | --- | --- | --- | --- | --- | --- |
+| `accessPolicy` | `policy-safety` | `calibratedAutonomy` | `calibratedAutonomySchema` | `` | `` | `permission, rbac, calibratedAutonomy, capflow, ssrfPolicy` |
+| `accessPolicy` | `policy-safety` | `capflow` | `capFlowSchema` | `` | `` | `permission, rbac, calibratedAutonomy, capflow, ssrfPolicy` |
+| `accessPolicy` | `policy-safety` | `permission` | `permissionSchema` | `` | `` | `permission, rbac, calibratedAutonomy, capflow, ssrfPolicy` |
+| `accessPolicy` | `policy-safety` | `rbac` | `rbacSchema` | `` | `` | `permission, rbac, calibratedAutonomy, capflow, ssrfPolicy` |
+| `accessPolicy` | `policy-safety` | `ssrfPolicy` | `ssrfPolicySchema` | `` | `` | `permission, rbac, calibratedAutonomy, capflow, ssrfPolicy` |
 | `agentLimits` | `extensions-autonomy` | `goalMaxIterations` | `number` | `int positive` | `DEFAULT_GOAL_MAX_ITERATIONS` | `` |
 | `agentLimits` | `extensions-autonomy` | `subagentConcurrency` | `number` | `int positive` | `DEFAULT_MAX_CONCURRENCY` | `` |
 | `agentLimits` | `extensions-autonomy` | `subagentMaxDepth` | `number` | `int nonnegative` | `DEFAULT_MAX_DEPTH` | `` |
@@ -515,6 +520,11 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `toolExecution` | `tools` | `spillPreviewBytes` | `number` | `int min=0 max` | `2 * 1024` | `` |
 | `toolExecution` | `tools` | `toolCallTimeoutMs` | `number` | `int min=0 max=2147483647` | `ConfigPolicyDefaults.toolCallTimeoutMs` | `` |
 | `toolExecution` | `tools` | `turnDiff` | `boolean` | `` | `true` | `` |
+| `toolSafety` | `policy-safety` | `ctaMode` | `mode` | `` | `` | `` |
+| `toolSafety` | `policy-safety` | `promptInjectionGuard` | `union` | `` | `` | `` |
+| `toolSafety` | `policy-safety` | `promptInjectionGuardThresholds` | `partialRecord` | `readonly` | `` | `` |
+| `toolSafety` | `policy-safety` | `promptInjectionGuardWeakPolicy` | `enum` | `` | `` | `` |
+| `toolSafety` | `policy-safety` | `selfVerify` | `strictObject` | `readonly` | `` | `` |
 | `turnLimits` | `runtime-core` | `maxSteps` | `number` | `int nonnegative` | `ConfigPolicyDefaults.maxSteps` | `maxSteps` |
 | `turnLimits` | `runtime-core` | `turnTokenBudget` | `number` | `int nonnegative` | `` | `maxSteps` |
 | `workspaceSkills` | `extensions-autonomy` | `allowWorkspaceSkills` | `boolean` | `` | `` | `` |

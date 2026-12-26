@@ -23,6 +23,8 @@ import type { runtimePolicySlice } from '../config/slices/runtimePolicySlice.ts'
 import type { repoMapCacheSlice } from '../config/slices/repoMapCacheSlice.ts';
 import { ToolExecutionProjection } from '../config/slices/toolExecutionProjection.ts';
 import { contextSettingsSlice } from '../config/slices/contextSettingsSlice.ts';
+import { accessPolicySlice } from '../config/slices/accessPolicySlice.ts';
+import { toolSafetySlice } from '../config/slices/toolSafetySlice.ts';
 import { approvalPolicySlice } from '../config/slices/approvalPolicySlice.ts';
 import { turnLimitsSlice } from '../config/slices/turnLimitsSlice.ts';
 import { workspaceSkillsSlice } from '../config/slices/workspaceSkillsSlice.ts';
@@ -108,6 +110,8 @@ export class ConfigSnapshotComposer {
       limits: runtimeLimits.inputs(partial.limits, env),
       contextSettings: explicitValues(partial, contextSettingsSlice.schema.shape),
       approvalPolicy: explicitValues(partial, approvalPolicySlice.schema.shape),
+      accessPolicy: explicitValues(partial, accessPolicySlice.schema.shape),
+      toolSafety: explicitValues(partial, toolSafetySlice.schema.shape),
       turnLimits: explicitValues(partial, turnLimitsSlice.schema.shape),
       workspaceSkills: explicitValues(partial, workspaceSkillsSlice.schema.shape),
       auditPolicy: explicitValues(partial, auditPolicySlice.schema.shape),
@@ -134,6 +138,8 @@ export class ConfigSnapshotComposer {
     const limits = parsed.limits as ReturnType<typeof runtimeLimits.resolve>;
     const contextSettings = parsed.contextSettings as ReturnType<typeof contextSettingsSlice.parse>;
     const approvalPolicy = parsed.approvalPolicy as ReturnType<typeof approvalPolicySlice.parse>;
+    const accessPolicy = parsed.accessPolicy as ReturnType<typeof accessPolicySlice.parse>;
+    const toolSafety = parsed.toolSafety as ReturnType<typeof toolSafetySlice.parse>;
     const turnLimits = parsed.turnLimits as ReturnType<typeof turnLimitsSlice.parse>;
     const workspaceSkills = parsed.workspaceSkills as ReturnType<typeof workspaceSkillsSlice.parse>;
     const auditPolicy = parsed.auditPolicy as ReturnType<typeof auditPolicySlice.parse>;
@@ -144,7 +150,7 @@ export class ConfigSnapshotComposer {
     const policy = parsed.runtimePolicy as ReturnType<typeof runtimePolicySlice.parse>;
     const cache = parsed.repoMapCache as ReturnType<typeof repoMapCacheSlice.parse>;
     const legacy = ConfigSnapshotComposer.copy({
-      ...partial, ...contextSettings, ...approvalPolicy, ...auditPolicy, ...workspaceSkills,
+      ...partial, ...contextSettings, ...approvalPolicy, ...accessPolicy, ...toolSafety, ...auditPolicy, ...workspaceSkills,
       ...(partial.longTermMemoryScope === undefined
         ? {}
         : { longTermMemoryScope: MemoryGovernance.scope(partial.longTermMemoryScope, 'config') }),

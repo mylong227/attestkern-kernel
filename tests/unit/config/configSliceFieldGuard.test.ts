@@ -4,6 +4,7 @@ import { test } from 'vitest';
 import { BOOLEAN_FIELDS, ENUM_VALUES, STRING_FIELDS } from '../../../src/kernel/config/configFieldSpecs.ts';
 import { ConfigFieldGuard } from '../../../src/kernel/config/configError/configFieldGuard.ts';
 import { ConfigError } from '../../../src/contracts/errors/configError.ts';
+import { accessPolicySlice } from '../../../src/kernel/config/slices/accessPolicySlice.ts';
 import { SLICE_OWNED_FILE_KEYS } from '../../../src/kernel/config/configError/configSliceFieldGuard.ts';
 import { ConfigValidation } from '../../../src/kernel/config/configError/configValidation.ts';
 import type { FileConfig } from '../../../src/kernel/config/configFile.ts';
@@ -16,7 +17,10 @@ import { modelAccessSlice } from '../../../src/kernel/config/slices/modelAccessS
 const asConfig = (raw: Record<string, unknown>): FileConfig => raw as unknown as FileConfig;
 
 test('已迁字段集合由 slice 的 fileKeys 派生，未硬编码第二份清单', () => {
-  for (const key of [...modelAccessSlice.fileKeys, ...costBudgetSlice.fileKeys, ...turnLimitsSlice.fileKeys, ...runtimeLimits.slice.fileKeys]) {
+  for (const key of [
+    ...modelAccessSlice.fileKeys, ...costBudgetSlice.fileKeys, ...turnLimitsSlice.fileKeys,
+    ...runtimeLimits.slice.fileKeys, ...accessPolicySlice.fileKeys,
+  ]) {
     assert.ok(SLICE_OWNED_FILE_KEYS.has(key), `应包含 ${key}`);
     const grouped: readonly string[] = Object.values(CONFIG_FILE_GROUPS).flat();
     assert.equal(grouped.filter((field) => field === key).length, 1, `${key} 必须恰好属于一个文件分组`);

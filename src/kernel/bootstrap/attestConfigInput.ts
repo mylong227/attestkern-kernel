@@ -2,32 +2,18 @@ import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts'
 import type { AttestKernelInput } from './attestKernelTypes/attestKernelInput.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
 import { ConfigSnapshotComposer } from '../composition/configSnapshotComposer.ts';
-import { CONTENT_TRUST_TIERS } from '../../contracts/ports/security/trustTier.ts';
 import { REASONING_EFFORTS } from '../../contracts/ports/model/reasoningEffort.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
-import { EnforcementModeResolver } from '../core/turn/enforcementModeResolver.ts';
 import { ConfigError } from '../../contracts/errors/configError.ts';
 import { ConfigSliceFieldGuard } from '../config/configError/configSliceFieldGuard.ts';
 import { turnLimitsSlice } from '../config/slices/turnLimitsSlice.ts';
-import { ConfigFieldGuard } from '../config/configError/configFieldGuard.ts';
 import { ConfigValidation } from '../config/configError/configValidation.ts';
 import type { FileConfig } from '../config/configFile.ts';
 
-const count = (value: unknown): value is number => Shape.isNonNegativeInt(value) && Number.isSafeInteger(value);
-const positive = (value: unknown): value is number => count(value) && value > 0;
 const nonBlank = Shape.matching(/\S/u);
 const strings = Shape.arrayOf(Shape.isString);
-const mode = Shape.literal(...EnforcementModeResolver.MODES);
 const isCallable = (value: unknown): boolean => typeof value === 'function';
 const port = (method: string) => (value: unknown): boolean => Shape.isObject(value) && isCallable(value[method]);
-const thresholds = (value: unknown): boolean => Shape.isObject(value) && Object.entries(value).every(
-  ([tier, limit]) => CONTENT_TRUST_TIERS.some(name => name === tier) && positive(limit),
-);
-const selfVerify = Shape.objectOf({
-  enabled: Shape.isBoolean, command: Shape.optional(Shape.isString), cooldownMs: Shape.optional(count),
-  maxRunsPerSession: Shape.optional(count), timeoutMs: Shape.optional(count),
-  maxOutputBytes: Shape.optional(count), maxDigestLines: Shape.optional(count),
-});
 const lspServer = Shape.objectOf({
   serverCommand: Shape.isString, serverArgs: Shape.optional(strings), rootUri: Shape.optional(Shape.isString),
 });
@@ -89,7 +75,7 @@ const fields = {
   elevatedSandbox: port('check'),
   approvalCache: 'slice',
   approvalCacheMaxEntries: 'slice',
-  permission: 'section',
+  permission: 'slice',
   approvalSuspend: 'slice',
   modelRouter: 'section',
   providerPresets: 'section',
@@ -103,7 +89,7 @@ const fields = {
   turnDiff: 'slice',
   auditRecords: 'slice',
   auditPrincipal: Shape.isString,
-  ctaMode: mode,
+  ctaMode: 'slice',
   ctaStepUp: port('authorize'),
   effectJournal: 'slice',
   mcpTasks: port('create'),
@@ -134,14 +120,14 @@ const fields = {
   live: port('onToolInput'),
   evolution: port('evaluate'),
   evolutionRlvr: 'section',
-  promptInjectionGuard: value => Shape.isBoolean(value) || mode(value),
-  capflow: 'section',
+  promptInjectionGuard: 'slice',
+  capflow: 'slice',
   retrievalContext: 'section',
   semanticRecall: 'section',
   contextPolicy: 'section',
-  promptInjectionGuardWeakPolicy: Shape.literal('block', 'observe'),
-  promptInjectionGuardThresholds: thresholds,
-  selfVerify,
+  promptInjectionGuardWeakPolicy: 'slice',
+  promptInjectionGuardThresholds: 'slice',
+  selfVerify: 'slice',
   decisionEngine: 'section',
   decisionEnginePort: port('decide'),
   authZenPolicy: Shape.isObject,
@@ -150,11 +136,11 @@ const fields = {
   media: 'section',
   plugin: 'section',
   capability: 'section',
-  ssrfPolicy: 'section',
+  ssrfPolicy: 'slice',
   limits: 'slice',
   interjection: 'section',
-  calibratedAutonomy: 'section',
-  rbac: 'section',
+  calibratedAutonomy: 'slice',
+  rbac: 'slice',
   runtimeTelemetry: port('record'),
 } satisfies Record<keyof AttestConfig, ((value: unknown) => boolean) | 'section' | 'slice'>;
 
@@ -212,16 +198,6 @@ export class AttestConfigInput {
       if (check === 'section') Object.assign(sections, { [key]: value });
     }
     ConfigValidation.validateSections(sections);
-    this.validateEgress(values.ssrfPolicy?.networkEgress);
     return values;
-  }
-
-  private validateEgress(egress: NonNullable<AttestConfig['ssrfPolicy']>['networkEgress']): void {
-    if (egress === undefined) return;
-    if (!Shape.isObject(egress) || (egress.onEgress !== undefined && !isCallable(egress.onEgress)) ||
-        (egress.lookup !== undefined && !isCallable(egress.lookup))) {
-      throw new ConfigError('networkEgress 端口非法');
-    }
-    ConfigFieldGuard.validateEgress(egress, 'sdk');
   }
 }

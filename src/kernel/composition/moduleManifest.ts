@@ -3,6 +3,8 @@ import type { z } from 'zod';
 import type { ConfigSlice } from '../config/schema/configSlice.ts';
 import type { ModuleContribution } from './moduleContribution.ts';
 import { contextSettingsSlice } from '../config/slices/contextSettingsSlice.ts';
+import { accessPolicySlice } from '../config/slices/accessPolicySlice.ts';
+import { toolSafetySlice } from '../config/slices/toolSafetySlice.ts';
 import { approvalPolicySlice } from '../config/slices/approvalPolicySlice.ts';
 import { auditPolicySlice } from '../config/slices/auditPolicySlice.ts';
 import { agentLimitsSlice } from '../config/slices/agentLimitsSlice.ts';
@@ -73,7 +75,7 @@ export const MODULE_MANIFEST = Object.freeze([
     ...StorageContribution.bind(ServiceKeys.storage),
   }),
   moduleOf({
-    id: 'policy-safety', requires: [], configSlices: [approvalPolicySlice],
+    id: 'policy-safety', requires: [], configSlices: [approvalPolicySlice, accessPolicySlice, toolSafetySlice],
     ...PolicySafetyContribution.bind(ServiceKeys.sandbox, ServiceKeys.approvals, input => PolicySnapshotBuilder.build(input)),
   }),
   moduleOf({
