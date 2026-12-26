@@ -2,6 +2,25 @@
 
 运行 `npm run drift:check` 查看当前实测值、上限和超限项。风险指标由 `defaults/convergence-budget.json` 管理，只降不升。源码、脚本与文档体量仅供观察，不参与失败判定或预算写回。旧版迁移台账与额度说明见 [ADR-005](adr/ADR-005-gates-tests-and-budget-migration.md)。
 
+## 2026-12-26 第五批结构优化
+
+第四批的合并修复 `a2f0670e` 与结构迁移 `60034718` 已推送到 `origin/develop`，远端分支回读与本地提交一致。本批以 `60034718` 为基线。环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。依赖和锁文件未变。
+
+### 第五批改动与复核
+
+- [上下文组装](../src/kernel/context/contextAssembler.ts)、图片预算、消息裁剪和[压缩](../src/kernel/context/compaction/contextCompactor.ts)共 31 个文件归上下文模块。组合根通过[装配入口](../src/kernel/context/install/compaction.ts)使用压缩器。模型适配器和上下文共享[工具轮次配对](../src/kernel/util/api/toolRounds.ts)，不复制配对规则。
+- `kernel-util` 从 195 个 TS 文件降到 164 个。对核心的运行时引用由 8 降到 0，仍有 1 处类型引用。原来的模块内调用改走公共入口，上下文对 `kernel-util` 的运行时引用从 33 增到 42。组合根对 `kernel-util` 的运行时引用由 57 降至 56，类型引用由 1 降至 0。
+- [回归测试](../tests/unit/compactionInvariant.test.ts)复现宿主重复使用消息对象、改变工具参数时，新压缩器错误接受旧摘要的情况。两个弱引用表改由各压缩器独立持有。新实例会重新核对参数，强制重建与独立回放的消息、状态一致。同一实例内仍按对象身份复用，[工具参数改变时须替换数组](STATIC_REVIEW.md)。
+- 仓内仅测试使用过确定性压缩器的静态委托，已移除该委托和模块级实例。未核实仓外对内部路径的直接引用。[两张文本缓存](../src/kernel/context/compaction/deterministicCompressor/compressionTextCache.ts)分别计量，条数和字符预算不变。[测试](../tests/unit/deterministicCompressorCache.test.ts)通过只读统计和实际计算次数验证命中、淘汰及超长键处理。
+- 测试中 `as unknown as` 从 1016 处降至 1011 处。覆盖率豁免及上限从 318 条降至 [316 条](adr/ADR-008-coverage-evidence.md#豁免与后续调整)。变异测试的压缩目标路径随源码迁移，三个变异场景保持不变。
+
+### 第五批验证
+
+- 原工程 `npm test --` 传入 35 个相关测试文件。改动前 242 项通过，最终 245 项通过，两次均退出 0。修复前单跑 `npm test -- tests/unit/compactionInvariant.test.ts` 新增用例失败，退出 1。修复后 5 个文件的 37 项回归通过，退出 0。
+- 首轮 `npm run verify` 在构建阶段主动停止，退出码 -1。复核发现静态委托只剩测试在用，移除后从头验证。
+- 最终原工程 `npm run verify` 八个阶段整链退出码 0。3271 个源码文件无运行时环、含类型文件环、跨层违规或核心具体依赖。75 项一致性检查、16 个真实变异及删除守卫测试的反例通过。13 个公开入口、594 个符号和 2450 条声明与快照一致。
+- 1111 个测试文件全部通过，8046 项通过，3 项因 Windows 文件权限、仅 Linux 的只读目录场景和本机原生模块已就绪而跳过。覆盖率为语句 99.40%、分支 98.04%、函数 99.06%、行 99.63%。9 个文件的 24 项压力测试全部通过，200 步用例总耗时 4142 毫秒。
+
 ## 2026-12-26 第四批结构优化
 
 第三批分成 MCP 请求清理修复 `cad2a8ca` 和内核结构调整 `3bdd9a12`，已从 `origin/develop` 回读确认后者。本批以该提交为基线。环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。依赖和锁文件未变。

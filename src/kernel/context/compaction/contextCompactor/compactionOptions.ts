@@ -1,6 +1,6 @@
-import type { ScratchpadPort } from '../../../contracts/ports/memory/scratchpad/scratchpadPort.ts';
-import type { SpillPort } from '../../../contracts/ports/memory/spill/spillPort.ts';
-import type { TokenEstimatorCalibrator } from "../../../foundation/tokenEstimatorCalibrator.ts";
+import type { ScratchpadPort } from '../../../../contracts/ports/memory/scratchpad/scratchpadPort.ts';
+import type { SpillPort } from '../../../../contracts/ports/memory/spill/spillPort.ts';
+import type { TokenEstimatorCalibrator } from "../../../../foundation/tokenEstimatorCalibrator.ts";
 
 /** 上下文压缩选项。 */
 export interface CompactionOptions {
@@ -22,7 +22,7 @@ export interface CompactionOptions {
    * `factor = actual/estimated` 修正自动窗口阈值（只影响 `contextWindowTokens` 档，
    * 用户显式 `compactionMaxTokens` 钉死的预算不修正）。缺省 undefined ⇒ 阈值行为不变。
    */
-  readonly calibrator?: TokenEstimatorCalibrator | undefined;
+  readonly calibrator?: Pick<TokenEstimatorCalibrator, 'thresholdRatio'> | undefined;
   /**
    * 跨重置便签端口（T3.4 注入点，可选，2026-11-01）：压缩即「上下文重置」——折叠段
    * 生成摘要时把 scratchpad 最新一条交接便签并进摘要（fail-soft，无便签零开销），

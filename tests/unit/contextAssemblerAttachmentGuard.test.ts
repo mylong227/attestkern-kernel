@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, test } from 'vitest';
 
-import { ContextAssembler } from '../../src/kernel/util/contextAssembler.ts';
+import { ContextAssembler } from '../../src/kernel/context/contextAssembler.ts';
 import type { FileAttachment } from '../../src/contracts/ports/model/model.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 

@@ -1,19 +1,19 @@
-import type { CompactionState } from '../../contracts/ports/context/compactionState.ts';
-import type { ModelMessage } from '../../contracts/ports/model/model.ts';
-import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
-import { ErrorMessage } from '../../foundation/errorMessage.ts';
-import { log } from '../util/logger.ts';
-import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
+import type { CompactionState } from '../../../contracts/ports/context/compactionState.ts';
+import type { ModelMessage } from '../../../contracts/ports/model/model.ts';
+import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefinition.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { log } from '../../util/api/logging.ts';
+import { ToolRoundSanitizer } from '../../util/api/toolRounds.ts';
 import { CompactionComposer } from './compactionComposer.ts';
 import { CompactionReconstructor } from './compactionReconstructor.ts';
 import { CompactionStateAudit } from './compactionStateAudit.ts';
-import { CompactionStateCodec } from '../util/compactionStateCodec.ts';
+import { CompactionStateCodec } from './compactionStateCodec.ts';
 import { CompactionToolLedger } from './compactionToolLedger.ts';
 import { CompactionTriggerSignals } from './compactionTriggerSignals.ts';
 import type { CompactionTriggerSignalsResult } from './compactionTriggerSignals.ts';
 import type { RequestOverhead } from "./contextCompactor/requestOverhead.ts";
 import { DeterministicCompressor } from './deterministicCompressor.ts';
-import { TokenEstimator, type TokenAccountableMessage } from '../../foundation/tokenEstimator.ts';
+import { TokenEstimator, type TokenAccountableMessage } from '../../../foundation/tokenEstimator.ts';
 export type { CompactionOptions } from "./contextCompactor/compactionOptions.ts";
 export type { RequestOverhead } from "./contextCompactor/requestOverhead.ts";
 export type { ShrinkReport } from "./contextCompactor/shrinkReport.ts";
@@ -33,7 +33,7 @@ import type { ShrinkReport } from "./contextCompactor/shrinkReport.ts";
  */
 const MIN_BUDGET_SHARE = 0.2;
 
-export type { CompactionState } from '../../contracts/ports/context/compactionState.ts';
+export type { CompactionState } from '../../../contracts/ports/context/compactionState.ts';
 export type { CompactionResult } from "./contextCompactor/compactionResult.ts";
 
 import type { CompactionResult } from "./contextCompactor/compactionResult.ts";

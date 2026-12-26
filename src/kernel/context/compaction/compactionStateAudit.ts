@@ -1,7 +1,7 @@
-import type { ModelMessage } from '../../contracts/ports/model/model.ts';
-import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { HarnessTexts } from '../core/api/messages.ts';
-import { log } from '../util/logger.ts';
+import type { ModelMessage } from '../../../contracts/ports/model/model.ts';
+import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
+import { HarnessTexts } from '../../core/api/messages.ts';
+import { log } from '../../util/api/logging.ts';
 import type { CompactionStateAuditResult } from "./compactionStateAudit/compactionStateAuditResult.ts";
 
 /**

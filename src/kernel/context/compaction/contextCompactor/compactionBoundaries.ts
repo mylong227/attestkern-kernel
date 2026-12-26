@@ -1,6 +1,6 @@
-import type { CompactionState } from '../../../contracts/ports/context/compactionState.ts';
-import type { ModelMessage } from '../../../contracts/ports/model/model.ts';
-import { ContextImageBudget } from '../contextImageBudget.ts';
+import type { CompactionState } from '../../../../contracts/ports/context/compactionState.ts';
+import type { ModelMessage } from '../../../../contracts/ports/model/model.ts';
+import { ContextImageBudget } from '../../contextImageBudget.ts';
 import type { CompactionStateAuditResult } from '../compactionStateAudit.ts';
 import type { CompactionTriggerSignalsResult } from '../compactionTriggerSignals.ts';
 

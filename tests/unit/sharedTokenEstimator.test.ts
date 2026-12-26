@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { ContextCompactor } from '../../src/kernel/util/contextCompactor.ts';
+import { ContextCompactor } from '../../src/kernel/context/compaction/contextCompactor.ts';
 import { TokenEstimator } from '../../src/foundation/tokenEstimator.ts';
 
 test('m8-memory-multipliers: estimatorOf 恒返回同一实例（共享栈的前提）', () => {

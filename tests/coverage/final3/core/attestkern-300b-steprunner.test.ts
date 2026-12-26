@@ -19,7 +19,7 @@ import { SessionRecorder } from '../../../../src/kernel/composition/sessionRecor
 import { StepRunner } from '../../../../src/kernel/composition/stepRunner.ts';
 import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 import { TokenBudgetExceededError } from '../../../../src/kernel/core/turn/tokenBudgetExceededError.ts';
-import { ContextCompactor } from '../../../../src/kernel/util/contextCompactor.ts';
+import { ContextCompactor } from '../../../../src/kernel/context/compaction/contextCompactor.ts';
 import { RepoMapContextEngine } from '../../../../src/kernel/context/repoMap/repoMapContextEngine.ts';
 
 const sessionId = 'cov-300b-steprunner';

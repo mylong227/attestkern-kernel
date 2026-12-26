@@ -10,9 +10,9 @@ ModelToolCallRef,
 } from '../../contracts/ports/model/model.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import { HarnessTexts } from '../core/api/messages.ts';
-import { log } from '../util/logger.ts';
-import { WorkspaceGuard } from '../util/workspaceGuard.ts';
-import { AttachmentContentAddress } from './attachmentContentAddress.ts';
+import { log } from '../util/api/logging.ts';
+import { WorkspaceGuard } from '../util/api/workspace.ts';
+import { AttachmentContentAddress } from '../util/api/identifiers.ts';
 import type { ProjectionCache } from "./contextAssembler/projectionCache.ts";
 import { ContextImageBudget } from './contextImageBudget.ts';
 import { SyntheticUserMessages } from './syntheticUserMessages.ts';

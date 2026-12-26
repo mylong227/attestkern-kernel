@@ -12,10 +12,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { CompactionStateAudit } from '../../src/kernel/util/compactionStateAudit.ts';
-import { CompactionStateCodec } from '../../src/kernel/util/compactionStateCodec.ts';
-import { CompactionTriggerSignals } from '../../src/kernel/util/compactionTriggerSignals.ts';
-import { CompactionReconstructor } from '../../src/kernel/util/compactionReconstructor.ts';
+import { CompactionStateAudit } from '../../src/kernel/context/compaction/compactionStateAudit.ts';
+import { CompactionStateCodec } from '../../src/kernel/context/compaction/compactionStateCodec.ts';
+import { CompactionTriggerSignals } from '../../src/kernel/context/compaction/compactionTriggerSignals.ts';
+import { CompactionReconstructor } from '../../src/kernel/context/compaction/compactionReconstructor.ts';
 import { HarnessTexts } from '../../src/kernel/core/harnessTexts/harnessTexts.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/model.ts';
 
@@ -40,9 +40,9 @@ test('压缩结构审计：确定性重建的摘要必须被判 ok（不得再�
 });
 
 test('零预算不会产生无穷比率，重复的长目标仍能识别', () => {
-  const messages = [{ role: 'assistant', toolCalls: ['a', 'b'].map((id) => ({
+  const messages: ModelMessage[] = [{ role: 'assistant', content: '', toolCalls: ['a', 'b'].map((id) => ({
     id, name: 'read_file', arguments: { path: 'x'.repeat(100) },
-  })) }] as unknown as ModelMessage[];
+  })) }];
   const signals = CompactionTriggerSignals.measure(messages, 10, 0);
   assert.equal(signals.budgetRatio, 0);
   assert.equal(signals.repetitionRate, 1);

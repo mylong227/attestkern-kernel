@@ -16,8 +16,8 @@ import { StepContextBuilder } from '../../src/kernel/context/stepContextBuilder.
 import { ToolExposurePlanner } from '../../src/kernel/core/toolExposurePlanner.ts';
 import type { ContextProjectionDeps } from '../../src/kernel/core/stepTypes/contextProjectionDeps.ts';
 import type { SessionEvent } from '../../src/index.ts';
-import { ContextCompactor } from '../../src/kernel/util/contextCompactor.ts';
-import { CompactionStateCodec } from '../../src/kernel/util/compactionStateCodec.ts';
+import { ContextCompactor } from '../../src/kernel/context/compaction/contextCompactor.ts';
+import { CompactionStateCodec } from '../../src/kernel/context/compaction/compactionStateCodec.ts';
 import { SilentEventPort } from '../../src/index.ts';
 import type { ModelMessage } from '../../src/index.ts';
 

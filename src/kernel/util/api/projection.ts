@@ -1,5 +1,2 @@
-/** 消息构造、压缩游标与裁剪。 */
-export { ContextAssembler } from '../contextAssembler.ts';
-export { ContextShapers } from '../contextShapers.ts';
-export { CompactionStateCodec } from '../compactionStateCodec.ts';
+/** 消息投影消费的工具暴露词表。 */
 export { toolExposureLexicon } from '../toolExposureLexicon/toolExposureLexicon.ts';

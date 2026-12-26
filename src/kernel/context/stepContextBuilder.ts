@@ -10,7 +10,10 @@ import { HarnessTexts } from '../core/api/messages.ts';
 import {
   SessionScopedState, RetrievalSupplyFormat, ToolExposurePlanner, type ContextProjectionDeps, type StepContextPort,
 } from '../core/api/projection.ts';
-import { CompactionStateCodec, ContextAssembler, ContextShapers, toolExposureLexicon } from '../util/api/projection.ts';
+import { CompactionStateCodec } from './compaction/compactionStateCodec.ts';
+import { ContextAssembler } from './contextAssembler.ts';
+import { ContextShapers } from './contextShapers.ts';
+import { toolExposureLexicon } from '../util/api/projection.ts';
 import { RuntimeFlags } from '../core/api/policy.ts';
 import { log } from '../util/api/logging.ts';
 import { ArrayAt } from '../../foundation/arrayAt.ts';

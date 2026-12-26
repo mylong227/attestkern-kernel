@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { ModelMessage } from '../../src/index.ts';
-import { ContextCompactor } from '../../src/kernel/util/contextCompactor.ts';
+import { ContextCompactor } from '../../src/kernel/context/compaction/contextCompactor.ts';
 import { TokenEstimator } from '../../src/foundation/tokenEstimator.ts';
 
 /** 去掉全部空白字符（「不删字符级事实」的判据基线）。 */
@@ -157,8 +157,6 @@ test('R11/L P0 回归：no-head + 前导 system 时，常驻指令与首请求�
   const estimated = estimator.estimateMessages(result.messages);
   assert.ok(estimated <= 150, `no-head 回退不得超预算：实测 ${String(estimated)} > 150`);
 });
-
-
 
 test('新压缩器重新核对工具参数，不能沿用其他实例缓存的旧前缀', async () => {
   const options = { maxTokens: 10_000, keepRecent: 2, deterministicShrink: true };

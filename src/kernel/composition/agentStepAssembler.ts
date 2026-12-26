@@ -4,7 +4,7 @@ import type { CompletionGate } from '../../contracts/ports/runtime/completionGat
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import type { RetrievalContextPort } from '../../contracts/ports/context/retrievalContextPort.ts';
 import type { RepoMapInjectorPort } from '../../contracts/ports/context/repoMapInjectorPort.ts';
-import type { ContextCompactor } from '../util/contextCompactor.ts';
+import type { ContextCompactor } from '../context/install/compaction.ts';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import { RetrievalSupplyFormat } from '../core/turn/retrievalSupplyFormat.ts';
 import { ConfigPolicyDefaults } from '../core/configPolicyDefaults.ts';

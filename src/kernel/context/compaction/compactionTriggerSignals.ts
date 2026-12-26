@@ -1,4 +1,4 @@
-import type { ModelMessage } from '../../contracts/ports/model/modelMessage.ts';
+import type { ModelMessage } from '../../../contracts/ports/model/modelMessage.ts';
 import type { CompactionTriggerSignalsResult } from "./compactionTriggerSignals/compactionTriggerSignalsResult.ts";
 
 /**

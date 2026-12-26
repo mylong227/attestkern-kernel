@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
-import { ContextImageBudget } from '../../src/kernel/util/contextImageBudget.ts';
+import { ContextImageBudget } from '../../src/kernel/context/contextImageBudget.ts';
 import type { FileAttachment } from '../../src/contracts/ports/model/fileAttachment.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/modelMessage.ts';
 

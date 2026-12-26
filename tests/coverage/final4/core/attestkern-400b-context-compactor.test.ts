@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { ModelMessage } from '../../../../src/contracts/ports/model/model.ts';
-import { ContextCompactor } from '../../../../src/kernel/util/contextCompactor.ts';
+import { ContextCompactor } from '../../../../src/kernel/context/compaction/contextCompactor.ts';
 
 const transcript = (): ModelMessage[] => [
   { role: 'system', content: '常驻指令' },

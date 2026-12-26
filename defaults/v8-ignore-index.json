@@ -2750,16 +2750,6 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
-    "file": "src/kernel/util/deterministicCompressor.ts",
-    "line": 75,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "if (oldest.done === true) break;",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "循环条件保证 cache.size > 1 ⇒ 迭代器必有值，`done` 的假分支不可达（类型收口）。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
     "file": "src/kernel/util/pathBoundary.ts",
     "line": 25,
     "directive": "/* v8 ignore next */",

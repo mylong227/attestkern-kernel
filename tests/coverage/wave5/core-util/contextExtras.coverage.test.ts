@@ -14,11 +14,11 @@ import type { ModelMessage } from '../../../../src/contracts/ports/model/model.t
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { EmbeddingPort } from '../../../../src/contracts/ports/model/embedding/embeddingPort.ts';
 import { Canonical } from '../../../../src/foundation/canonical.ts';
-import { CompactionComposer } from '../../../../src/kernel/util/compactionComposer.ts';
-import { CompactionStateCodec } from '../../../../src/kernel/util/compactionStateCodec.ts';
-import { CompactionToolLedger } from '../../../../src/kernel/util/compactionToolLedger.ts';
+import { CompactionComposer } from '../../../../src/kernel/context/compaction/compactionComposer.ts';
+import { CompactionStateCodec } from '../../../../src/kernel/context/compaction/compactionStateCodec.ts';
+import { CompactionToolLedger } from '../../../../src/kernel/context/compaction/compactionToolLedger.ts';
 import { ContextBreakdownEstimator } from '../../../../src/kernel/core/turn/contextBreakdownEstimator.ts';
-import { ContextShapers } from '../../../../src/kernel/util/contextShapers.ts';
+import { ContextShapers } from '../../../../src/kernel/context/contextShapers.ts';
 import { RepoMapInjector } from '../../../../src/kernel/context/repoMapInjector.ts';
 import { RetrievalContextSupply } from '../../../../src/kernel/context/retrievalContextSupply.ts';
 import { SemanticIndex } from '../../../../src/kernel/context/semanticIndex.ts';

@@ -8,7 +8,7 @@ import { test, vi } from 'vitest';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { StepContextBuilder } from '../../src/kernel/context/stepContextBuilder.ts';
-import { ContextShapers } from '../../src/kernel/util/contextShapers.ts';
+import { ContextShapers } from '../../src/kernel/context/contextShapers.ts';
 import type { ContextProjectionDeps } from '../../src/kernel/core/stepTypes/contextProjectionDeps.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { ResolvedContextPolicy } from '../../src/contracts/ports/config/resolvedContextPolicy.ts';

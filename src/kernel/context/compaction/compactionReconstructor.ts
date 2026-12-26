@@ -1,6 +1,6 @@
-import type { ModelMessage } from '../../contracts/ports/model/model.ts';
-import { HarnessTexts } from '../core/api/messages.ts';
-import { SyntheticUserMessages } from '../util/syntheticUserMessages.ts';
+import type { ModelMessage } from '../../../contracts/ports/model/model.ts';
+import { HarnessTexts } from '../../core/api/messages.ts';
+import { SyntheticUserMessages } from '../syntheticUserMessages.ts';
 
 /**
  * 折叠历史的**确定性重建器**（2026-11-03，盘点 BLOCKER 修复：替代 LLM 摘要路径）。

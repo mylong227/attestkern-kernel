@@ -13,7 +13,7 @@ const truncateWindow = guardedBy('src/kernel/core/appendOnlyEventLog.ts',
   'tests/coverage/final2/core/coreSmall.coverage.test.ts', 8);
 const pairing = guardedBy('src/kernel/core/loop/toolCallPairing.ts',
   'tests/unit/metricsDenialFilter.test.ts', 5);
-const compaction = guardedBy('src/kernel/util/deterministicCompressor.ts',
+const compaction = guardedBy('src/kernel/context/compaction/deterministicCompressor.ts',
   'tests/coverage/core/deterministicCompressor.coverage.test.ts', 1);
 const receipt = guardedBy('src/kernel/receipts/receiptChain.ts',
   'tests/coverage/wave5/receipts-config/receiptChain.coverage.test.ts', 1);

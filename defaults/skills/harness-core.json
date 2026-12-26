@@ -46,7 +46,7 @@
     {
       "name": "attestkern-context-compaction",
       "description": "上下文预算逼近上限时的压缩与载荷投送策略，以及跨回合前缀稳定的理由。",
-      "instructions": "两条独立杠杆。其一是压缩：接近预算上限时按确定性策略裁剪历史事件，游标落进事件流以便恢复，压缩本身不得改变工具结果与审批记录（见 src/kernel/util/contextCompactor.ts 与 tests/contract/compactionDeterminism.test.ts）。其二是载荷形态：repo-map 命中哪些文件由排序决定，注入多少字由呈现档位决定；跨回合要保前缀稳定以命中提示缓存——稳定的头部系统段不要随查询变化重排位置，易变段放尾部（见 src/kernel/context/repoMap 与模型适配器的缓存断点规划）。语料缓存取用是 stale-while-revalidate：主循环不做全树同步 IO。诊断口径：先看缓存样本数再看命中率，把「从未被调用」误读成「命中率为零」是假信号。",
+      "instructions": "两条独立杠杆。其一是压缩：接近预算上限时按确定性策略裁剪历史事件，游标落进事件流以便恢复，压缩本身不得改变工具结果与审批记录（见 src/kernel/context/compaction/contextCompactor.ts 与 tests/contract/compactionDeterminism.test.ts）。其二是载荷形态：repo-map 命中哪些文件由排序决定，注入多少字由呈现档位决定；跨回合要保前缀稳定以命中提示缓存——稳定的头部系统段不要随查询变化重排位置，易变段放尾部（见 src/kernel/context/repoMap 与模型适配器的缓存断点规划）。语料缓存取用是 stale-while-revalidate：主循环不做全树同步 IO。诊断口径：先看缓存样本数再看命中率，把「从未被调用」误读成「命中率为零」是假信号。",
       "tags": ["context", "compaction", "payload", "token-budget", "上下文", "压缩", "前缀稳定"]
     },
     {

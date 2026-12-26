@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
-import { ContextAssembler } from '../../../../src/kernel/util/contextAssembler.ts';
+import { ContextAssembler } from '../../../../src/kernel/context/contextAssembler.ts';
 
 let counter = 0;
 

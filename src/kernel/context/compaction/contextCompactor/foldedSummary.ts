@@ -1,4 +1,4 @@
-import type { CompactionState } from "../../../contracts/ports/context/compactionState.ts";
+import type { CompactionState } from "../../../../contracts/ports/context/compactionState.ts";
 import type { CompactionStateAuditResult } from "../compactionStateAudit.ts";
 
 /**

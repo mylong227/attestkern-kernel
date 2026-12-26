@@ -1,5 +1,5 @@
 /**
- * 覆盖补测：`src/kernel/util/contextCompactor.ts`。
+ * 覆盖补测：`src/kernel/context/compaction/contextCompactor.ts`。
  *
  * 既有用例钉了「确定性 / 工具轮配对 / 前导 system 钉住」三条不变量；本文件补**决策分支**：
  * - 阈值来源（显式 maxTokens / contextWindowTokens×0.8×校准比 / 校准比缺省）；
@@ -15,9 +15,8 @@ import { test } from 'vitest';
 import type { ModelMessage } from '../../../../src/contracts/ports/model/model.ts';
 import type { ScratchpadPort } from '../../../../src/contracts/ports/memory/scratchpad/scratchpadPort.ts';
 import type { SpillPort } from '../../../../src/contracts/ports/memory/spill/spillPort.ts';
-import { CompactionStateCodec } from '../../../../src/kernel/util/compactionStateCodec.ts';
-import { ContextCompactor } from '../../../../src/kernel/util/contextCompactor.ts';
-import type { TokenEstimatorCalibrator } from '../../../../src/foundation/tokenEstimatorCalibrator.ts';
+import { CompactionStateCodec } from '../../../../src/kernel/context/compaction/compactionStateCodec.ts';
+import { ContextCompactor } from '../../../../src/kernel/context/compaction/contextCompactor.ts';
 
 /** 构造第 i 轮：user → assistant(tool_call) → tool(result) → assistant(结论)。 */
 const round = (index: number): readonly ModelMessage[] => [
@@ -47,10 +46,6 @@ const stateOf = (
   headHash: new CompactionStateCodec().headFingerprint(messages.slice(0, compactedUpTo)),
   summary,
 });
-
-/** 校准器桩（只读 thresholdRatio）。 */
-const calibratorOf = (ratio: number): TokenEstimatorCalibrator =>
-  ({ thresholdRatio: () => ratio }) as unknown as TokenEstimatorCalibrator;
 
 /** 便签端口桩。 */
 const scratchpadOf = (text: string): ScratchpadPort => ({
@@ -95,7 +90,7 @@ test('阈值：contextWindowTokens×0.8 优先，校准比参与修正', async (
     maxTokens: 1,
     keepRecent: 2,
     contextWindowTokens: 1_000,
-    calibrator: calibratorOf(0.5),
+    calibrator: { thresholdRatio: () => 0.5 },
   });
   // 阈值 = max(100, floor(800×0.5)) = 400：4 轮转录必然超阈值。
   assert.equal((await calibrated.compact(transcript(4), undefined, undefined, true)).compacted, true);

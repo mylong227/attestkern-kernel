@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { ContextCompactor } from '../../src/kernel/util/contextCompactor.ts';
+import { ContextCompactor } from '../../src/kernel/context/compaction/contextCompactor.ts';
 import { TokenEstimator, type TokenAccountableMessage } from '../../src/foundation/tokenEstimator.ts';
 import { StepRunner } from '../../src/kernel/composition/stepRunner.ts';
 import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';

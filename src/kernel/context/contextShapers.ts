@@ -1,7 +1,7 @@
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import { ConfigPolicyDefaults } from '../core/api/policy.ts';
 import { HarnessTexts } from '../core/api/messages.ts';
-import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
+import { ToolRoundSanitizer } from '../util/api/toolRounds.ts';
 import { TokenEstimator } from '../../foundation/tokenEstimator.ts';
 import type { ContextShaperOptions } from "./contextShapers/contextShaperOptions.ts";
 import { HeadTailTrimmer } from '../../foundation/headTailTrimmer.ts';

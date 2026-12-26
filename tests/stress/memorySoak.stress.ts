@@ -15,7 +15,7 @@ import { test } from 'vitest';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { Bm25MemoryIndex } from '../../src/kernel/adapters/retrieval/bm25MemoryIndex.ts';
 import { EffectJournal } from '../../src/kernel/adapters/storage/effectJournal.ts';
-import { ContextCompactor } from '../../src/kernel/util/contextCompactor.ts';
+import { ContextCompactor } from '../../src/kernel/context/compaction/contextCompactor.ts';
 import { WorkbenchHub } from '../../src/kernel/workbench/workbenchHub.ts';
 import type { SpillHandle } from '../../src/contracts/ports/memory/spill/spillHandle.ts';
 import type { SpillPort } from '../../src/contracts/ports/memory/spill/spillPort.ts';

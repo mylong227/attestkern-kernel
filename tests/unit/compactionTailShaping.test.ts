@@ -6,9 +6,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { CompactionComposer } from '../../src/kernel/util/compactionComposer.ts';
+import { CompactionComposer } from '../../src/kernel/context/compaction/compactionComposer.ts';
 import { HeadTailTrimmer } from '../../src/foundation/headTailTrimmer.ts';
-import { ContextShapers } from '../../src/kernel/util/contextShapers.ts';
+import { ContextShapers } from '../../src/kernel/context/contextShapers.ts';
 import { TokenEstimator } from '../../src/foundation/tokenEstimator.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/model.ts';
 

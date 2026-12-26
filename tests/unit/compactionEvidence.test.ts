@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { CompactionStateCodec } from '../../src/kernel/util/compactionStateCodec.ts';
+import { CompactionStateCodec } from '../../src/kernel/context/compaction/compactionStateCodec.ts';
 import type { CompactionState } from '../../src/contracts/ports/context/compactionState.ts';
 
 const BASE: CompactionState = {

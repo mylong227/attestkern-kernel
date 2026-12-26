@@ -9,8 +9,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
-import { CompactionReconstructor } from '../../src/kernel/util/compactionReconstructor.ts';
-import { SyntheticUserMessages } from '../../src/kernel/util/syntheticUserMessages.ts';
+import { CompactionReconstructor } from '../../src/kernel/context/compaction/compactionReconstructor.ts';
+import { SyntheticUserMessages } from '../../src/kernel/context/syntheticUserMessages.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/modelMessage.ts';
 
 const msg = (role: ModelMessage['role'], content: string): ModelMessage => ({ role, content });

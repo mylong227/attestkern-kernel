@@ -1,5 +1,5 @@
 /**
- * 覆盖补测：`src/kernel/util/compactionStateAudit.ts`。
+ * 覆盖补测：`src/kernel/context/compaction/compactionStateAudit.ts`。
  *
  * 既有用例只钉了「结构段标记与重建器同源」；本文件补状态提取（已改文件 / 验证命令 /
  * 未完成待办）与缺失上报的**全部数据形状**：非数组 / 非对象项 / 状态过滤 / 空内容 /
@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { ModelMessage } from '../../../../src/contracts/ports/model/model.ts';
-import { CompactionStateAudit } from '../../../../src/kernel/util/compactionStateAudit.ts';
+import { CompactionStateAudit } from '../../../../src/kernel/context/compaction/compactionStateAudit.ts';
 import { HarnessTexts } from '../../../../src/kernel/core/harnessTexts/harnessTexts.ts';
 
 /** 目标段标记（与重建器同一文案源）。 */

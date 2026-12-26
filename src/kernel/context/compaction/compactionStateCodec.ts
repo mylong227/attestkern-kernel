@@ -1,6 +1,6 @@
-import { COMPACTION_MARKER } from '../../contracts/ports/context/compactionMarker.ts';
-import type { CompactionState } from '../../contracts/ports/context/compactionState.ts';
-import type { ModelMessage } from '../../contracts/ports/model/model.ts';
+import { COMPACTION_MARKER } from '../../../contracts/ports/context/compactionMarker.ts';
+import type { CompactionState } from '../../../contracts/ports/context/compactionState.ts';
+import type { ModelMessage } from '../../../contracts/ports/model/model.ts';
 import type { FingerprintSegment } from "./compactionStateCodec/fingerprintSegment.ts";
 
 /**
