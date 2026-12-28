@@ -2,6 +2,23 @@
 
 运行 `npm run drift:check` 查看当前实测值、上限和超限项。风险指标由 `defaults/convergence-budget.json` 管理，只降不升。源码、脚本与文档体量仅供观察，不参与失败判定或预算写回。旧版迁移台账与额度说明见 [ADR-005](adr/ADR-005-gates-tests-and-budget-migration.md)。
 
+## 2026-12-28 第十七批结构优化
+
+以已推送到 `origin/develop` 的第十六批 `1e88a547` 为基线，本批处理 CR-3 [核心循环测试](../tests/coverage/wave7/autonomy/coreLoop.coverage.test.ts)。取消修复 `3f3da612` 与其余测试改造分开提交。
+
+### 第十七批改动与复核
+
+- [工具执行护栏](../src/kernel/core/loop/toolExecutionGuard.ts)在调用工具前检查取消，但工具也可能在启动时同步触发取消。原来的私有等待逻辑会立即返回取消，漏掉已启动任务随后抛出的错误。现在复用 `StepCancellation.wait` 接收迟到的结果，并在工具报错时复查会话信号。看门狗仍先报告超时，再取消本次调用。
+- 从 `execute` 观察有无会话信号时的结果、启动和等待期间的取消原因、非瞬态失败的原始错误及调用次数。检查工具实际收到的信号在结束后没有残留监听器。[取消边界测试](../tests/unit/cancellationBoundaries.test.ts)还覆盖工具收到取消就立即报错的情况。
+- 审批测试原先只断言事件数量不小于零。现在通过 `AuditRecorder.records()` 核对未登记、已登记、清除后的请求摘要。快照测试使用有效的校准单元，填满 256 项后重复访问首项，再加入新项，验证最早一项被淘汰、第二项仍在、首项再次写入时标识不变。
+- 沿用[语法树统计口径](#测试分层与双重类型断言)，本文件的双重类型断言从 5 处降至 0，全仓测试从 961 处降至 956 处。内联对象从 119 处降至 118 处，具名类型从 738 处降至 734 处，转换后紧接属性访问的仍有 71 处。下一步复核[本地检索测试](../tests/coverage/wave7/autonomy/nativeSearch.coverage.test.ts)中直接调用 `Bm25Index` 私有方法删除词项的用例。
+
+### 第十七批验证
+
+- 原工程使用 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.1.2、Vitest 5.1.2。修复前新增启动时取消用例，该文件 10 个用例的断言全部通过，但 Vitest 报 1 个未处理的 `ECONNRESET`，命令退出 1。初次复用等待逻辑后，工具同步拒绝的反例收到工具错误，未保留 `parent`，命令退出 1。
+- 修复后设置 `VITEST_MAX_WORKERS=2`，`npm test --` 传入 11 个相关文件，82 项通过。`npm run test:fast` 通过 10 个文件、64 项用例。`npm run verify:types` 通过，以上命令退出码均为 0。
+- 在原工程设置 `VITEST_MAX_WORKERS=2`，对两部分改动一起运行完整 `npm run verify`，整链退出 0。1,115 个文件全部通过，8,091 项通过、3 项跳过，另有 24 项压力测试通过。75 项一致性检查和 16 个变异测试通过。语句、分支、函数、行覆盖率分别为 99.38%、98.02%、99.01%、99.62%。分支和行覆盖率较第十六批各下降 0.01 个百分点，未调整门槛或豁免。
+
 ## 2026-12-28 第十六批结构优化
 
 本批从已推送的第十五批 `b2f88c7a` 开始，复核 CR-3 的[核心执行测试](../tests/coverage/wave7/autonomy/core.coverage.test.ts)。测试通过实际请求和会话记录暴露了两个续写问题。续写修复 `52c0eefe` 和其余测试改造分开提交。

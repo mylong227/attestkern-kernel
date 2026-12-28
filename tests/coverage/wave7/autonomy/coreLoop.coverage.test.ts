@@ -2,7 +2,7 @@
  * wave7 补测 · 工具调用审计 / 校准放行 / 执行护栏。
  *
  * - `ToolCallAuditTrail`：共形证据工具名不匹配即丢弃、快照 id 去重与 FIFO 淘汰（>256）、
- *   缺 callId 的旧调用方；全部内存记录器，不落盘；
+ *   审批请求摘要按调用编号关联；全部内存记录器，不落盘；
  * - `CalibratedApprovalPort`：证据桶溢出（同 callId / 桶满）退回审批、缺 callId 仍放行但不归因、
  *   证据取走即删、会话丢弃、observe 透传；
  * - `ToolExecutionGuard`：工具启动和等待期间取消、成功与失败清理、非瞬态错误不重试。
@@ -24,12 +24,13 @@ import { ContextTaintEvaluator } from '../../../../src/kernel/security/contextTa
 import { ConformalSnapshotIds } from '../../../../src/kernel/security/conformalSnapshotIds.ts';
 import { ToolExecutionGuard } from '../../../../src/kernel/core/loop/toolExecutionGuard.ts';
 import { CancelledError } from '../../../../src/foundation/cancelledError.ts';
+import { AuditRecorder } from '../../../../src/kernel/receipts/auditRecorder.ts';
 import { AuditRecorderFactory } from '../../../../src/kernel/receipts/auditRecorder/auditRecorderFactory.ts';
 import type { ApprovalPort } from '../../../../src/contracts/ports/runtime/approval/approvalPort.ts';
-import type { AutonomyCalibrator } from '../../../../src/kernel/security/autonomyCalibrator.ts';
+import type { ApprovalRequest } from '../../../../src/contracts/ports/runtime/approval/approvalRequest.ts';
+import type { AutonomyCalibrationPort } from '../../../../src/contracts/ports/security/autonomyCalibrationPort.ts';
 import type { ConformalDecisionEvidence } from '../../../../src/contracts/ports/security/conformalEvidence/conformalDecisionEvidence.ts';
 import type { ConformalEvidenceSource } from '../../../../src/contracts/ports/security/conformalEvidence/conformalEvidenceSource.ts';
-import type { StepAccountingDeps } from '../../../../src/kernel/core/stepTypes/stepAccountingDeps.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
 
@@ -40,97 +41,120 @@ const recorderOf = (sessionId = SESSION): SessionRecorder =>
 
 const callOf = (id = 'c1', name = 'read_file'): ToolCall => ({ id, name, arguments: { path: 'a.ts' } });
 
-/** 构造一条共形证据（可选覆盖）。 */
-const evidenceOf = (overrides: Partial<ConformalDecisionEvidence> = {}): ConformalDecisionEvidence => ({
+const requestOf = (callId?: string): ApprovalRequest => ({
   sessionId: SESSION,
-  toolCallId: 'c1',
   toolName: 'read_file',
-  effectClass: 'READ_ONLY',
-  riskScore: 10,
-  threshold: 90,
-  alpha: 0.1,
-  calibrationDigest: 'digest-all',
-  classDigest: 'digest-class',
-  unitCount: 1,
-  minCalibration: 1,
-  unitsByClass: { READ_ONLY: [], STATE_MUTATING: [], PRIVILEGED_ACTUATE: [] },
-  riskFeatures: {} as never,
-  riskModelDigest: 'risk-model',
-  ...overrides,
+  target: 'a.ts',
+  ...(callId === undefined ? {} : { callId }),
 });
 
-test('ToolCallAuditTrail：共形证据工具名不匹配 ⇒ 告警并丢弃（不把 A 的放行贴给 B）', () => {
-  const evidence = evidenceOf({ toolName: 'shell' });
-  const source: ConformalEvidenceSource = { takeEvidence: () => evidence };
-  const trail = new ToolCallAuditTrail({
-    recorder: recorderOf(),
-    auditRecords: true,
-    auditRecorderFactory: new AuditRecorderFactory(),
-    conformalEvidence: source,
-  } as unknown as StepAccountingDeps);
-  assert.equal(trail.takeConformal(SESSION, 'c1', 'read_file'), undefined);
-  assert.equal(trail.takeConformal(SESSION, 'c2', 'shell'), evidence);
-});
-
-test('ToolCallAuditTrail：同批快照只落一次；超过 256 个快照 FIFO 淘汰最旧', () => {
-  const recorder = recorderOf();
-  const trail = new ToolCallAuditTrail({
+const trailOf = (recorder: SessionRecorder, conformalEvidence?: ConformalEvidenceSource): ToolCallAuditTrail =>
+  new ToolCallAuditTrail({
     recorder,
     auditRecords: true,
     auditRecorderFactory: new AuditRecorderFactory(),
     conformalSnapshotId: new ConformalSnapshotIds(),
-  } as unknown as StepAccountingDeps);
-  const write = (units: readonly unknown[]): void => {
-    const evidence = evidenceOf({
-      unitsByClass: {
-        READ_ONLY: units as never,
-        STATE_MUTATING: [],
-        PRIVILEGED_ACTUATE: [],
-      },
-      unitCount: units.length,
-    });
-    trail.recordDecision(callOf(), 'allow', 'digest', SESSION, undefined, evidence);
+    conformalEvidence,
+    auditPrincipal: undefined,
+    policySnapshotHash: undefined,
+    calibrationUnitsJournal: undefined,
+  });
+
+const evidenceOf = (overrides: Partial<ConformalDecisionEvidence> = {}): ConformalDecisionEvidence => {
+  const scorer = new ToolRiskScorerPort();
+  const request = requestOf('c1');
+  return {
+    sessionId: SESSION,
+    toolCallId: 'c1',
+    toolName: request.toolName,
+    effectClass: 'READ_ONLY',
+    riskScore: scorer.score(request),
+    threshold: 90,
+    alpha: 0.1,
+    calibrationDigest: 'digest-all',
+    classDigest: 'digest-class',
+    unitCount: 1,
+    minCalibration: 1,
+    unitsByClass: { READ_ONLY: [{ score: 0, adverse: 0 }], STATE_MUTATING: [], PRIVILEGED_ACTUATE: [] },
+    riskFeatures: scorer.featuresOf(request),
+    riskModelDigest: scorer.modelDigest(),
+    ...overrides,
   };
-  const snapshots = (): number =>
-    recorder
-      .allEvents()
-      .filter((event) => JSON.stringify(event).includes('calibration_snapshot')).length;
-  write([{ id: 'u1' }]);
-  const afterFirst = snapshots();
-  assert.equal(afterFirst, 1);
-  write([{ id: 'u1' }]);
-  assert.equal(snapshots(), afterFirst, '同一快照 id 不重复落盘');
-  for (let index = 0; index < 300; index += 1) write([{ id: `u-${String(index)}` }]);
-  assert.equal(snapshots(), 301, '300 个不同快照全部落盘（FIFO 只淘汰内存索引）');
+};
+
+test('ToolCallAuditTrail：只返回工具名匹配的放行证据', () => {
+  const evidence = evidenceOf({ toolName: 'shell' });
+  const trail = trailOf(recorderOf(), { takeEvidence: () => evidence });
+  assert.equal(trail.takeConformal(SESSION, 'c1', 'read_file'), undefined);
+  assert.equal(trail.takeConformal(SESSION, 'c2', 'shell'), evidence);
 });
 
-test('ToolCallAuditTrail：旧调用方缺 callId ⇒ approval 记录摘要为空串', () => {
+test('ToolCallAuditTrail：同批快照去重，超过 256 个快照后按写入顺序淘汰', () => {
   const recorder = recorderOf();
-  const trail = new ToolCallAuditTrail({
-    recorder,
-    auditRecords: true,
-    auditRecorderFactory: new AuditRecorderFactory(),
-  } as unknown as StepAccountingDeps);
-  const observer = trail.approvalObserver();
-  observer({ phase: 'request', sessionId: SESSION, callId: 'missing', toolName: 'read_file', target: 'a.ts' });
-  assert.ok(recorder.allEvents().length >= 0);
+  const trail = trailOf(recorder);
+  const audit = AuditRecorder.fromSink(recorder);
+  const evidence = evidenceOf();
+  const write = (index: number): void => {
+    trail.recordDecision(callOf(), 'allow', 'digest', SESSION, undefined, {
+      ...evidence,
+      unitsByClass: { ...evidence.unitsByClass, READ_ONLY: [{ score: index / 300, adverse: 0 }] },
+    });
+  };
+  const snapshots = () => audit.records().map(entry => entry.record)
+    .filter(record => record.kind === 'calibration_snapshot');
+
+  write(0);
+  const first = snapshots();
+  assert.equal(first.length, 1);
+  write(0);
+  assert.equal(snapshots().length, 1);
+  for (let index = 1; index < 256; index += 1) write(index);
+  write(0);
+  assert.equal(snapshots().length, 256, '容量内重复访问不改变写入顺序');
+  write(256);
+  write(1);
+  assert.equal(snapshots().length, 257, '第二个快照仍在缓存中');
+  write(0);
+  const reloaded = snapshots();
+  assert.equal(reloaded.length, 258);
+  assert.equal(reloaded.at(-1)?.snapshotId, first[0]!.snapshotId, '最早的快照已淘汰，必须重新写入');
+  for (let index = 257; index <= 300; index += 1) write(index);
+  assert.equal(snapshots().length, 302, '301 个不同快照和一次重新写入都保留在审计链中');
 });
 
-/** 校准器桩：阈值固定放行全部调用。 */
-const calibratorOf = (): { readonly calibrator: AutonomyCalibrator; readonly observes: unknown[][] } => {
-  const observes: unknown[][] = [];
-  const units = { READ_ONLY: [{}], STATE_MUTATING: [], PRIVILEGED_ACTUATE: [] };
-  const calibrator = {
-    thresholdFor: () => ({ calibrated: true, threshold: 1_000 }),
-    unitsSnapshot: () => units,
+test('ToolCallAuditTrail：审批按调用编号关联摘要，未登记或已清除时使用空串', () => {
+  const recorder = recorderOf();
+  const trail = trailOf(recorder);
+  const observer = trail.approvalObserver();
+  const call = callOf();
+  const digest = trail.digestOf(call, SESSION);
+  const request = { phase: 'request', sessionId: SESSION, toolName: call.name, target: 'a.ts' } as const;
+  trail.rememberDigest(call.id, digest);
+  observer({ ...request, callId: 'missing' });
+  observer({ ...request, callId: call.id });
+  trail.forgetDigest(call.id);
+  observer({ ...request, callId: call.id });
+  const records = AuditRecorder.fromSink(recorder).records().map(entry => entry.record);
+  assert.deepEqual(
+    records.filter(record => record.kind === 'approval').map(record => [record.approvalId, record.requestDigest]),
+    [['ap:missing', ''], ['ap:c1', digest], ['ap:c1', '']],
+  );
+});
+
+const calibratorOf = () => {
+  const observes: Parameters<AutonomyCalibrationPort['observe']>[] = [];
+  const calibrator: AutonomyCalibrationPort = {
+    thresholdFor: () => ({ calibrated: true, threshold: 1_000, unitCount: 1 }),
+    unitsSnapshot: () => ({ READ_ONLY: [{ score: 0, adverse: 0 }], STATE_MUTATING: [], PRIVILEGED_ACTUATE: [] }),
     alphaOf: () => 0.1,
-    snapshot: () => ({ digest: 'calibration-digest' }),
+    snapshot: () => ({
+      digest: 'calibration-digest',
+      counts: { READ_ONLY: 1, STATE_MUTATING: 0, PRIVILEGED_ACTUATE: 0 },
+    }),
     classDigestOf: () => 'class-digest',
     minCalibrationOf: () => 1,
-    observe: (...args: unknown[]) => {
-      observes.push(args);
-    },
-  } as unknown as AutonomyCalibrator;
+    observe: (...args) => { observes.push(args); },
+  };
   return { calibrator, observes };
 };
 
@@ -145,19 +169,6 @@ const innerOf = (): { readonly port: ApprovalPort; readonly calls: () => number 
   };
   return { port, calls: () => calls };
 };
-
-const requestOf = (callId?: string): {
-  readonly sessionId: string;
-  readonly toolName: string;
-  readonly target: string;
-  readonly args?: Record<string, unknown>;
-  readonly callId?: string;
-} => ({
-  sessionId: SESSION,
-  toolName: 'read_file',
-  target: 'a.ts',
-  ...(callId === undefined ? {} : { callId }),
-});
 
 test('CalibratedApprovalPort：同 callId 证据重复 ⇒ 第二次退回审批（不覆盖在途证据）', async () => {
   const { calibrator } = calibratorOf();
