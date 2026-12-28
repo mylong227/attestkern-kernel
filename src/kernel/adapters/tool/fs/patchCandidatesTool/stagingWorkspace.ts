@@ -31,8 +31,9 @@ export class StagingWorkspace {
 
   /**
    * @param path 已创建并复制完成的临时工作区根。
+   * @param remove 递归删除暂存目录。
    */
-  public constructor(path: string) {
+  public constructor(path: string, private readonly remove: typeof rm = rm) {
     this.path = path;
     this.guard = new WorkspaceGuard(path);
   }
@@ -68,14 +69,12 @@ export class StagingWorkspace {
    */
   public async cleanup(): Promise<void> {
     try {
-      await rm(this.path, { recursive: true, force: true });
-    /* v8 ignore start */
+      await this.remove(this.path, { recursive: true, force: true });
     } catch (error) {
       log.warn('tool.patch_candidates.staging.cleanup_failed', {
         path: this.path,
         error: String(ErrorMessage.of(error)),
       });
     }
-    /* v8 ignore stop */
   }
 }

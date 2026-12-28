@@ -1,21 +1,19 @@
 /**
  * Wave3 / entries：`builtinWasmWorker.ts`（wasm 执行 worker 入口）的可测化判据。
  *
- * 判据口径：**不 spawn 真实 worker 线程**——`node:worker_threads` 用可变的假模块
- * （`parentPort` / `workerData` 走 getter，模块内按使用时读取），入口顶层
- * `await BuiltinWasmWorker.main()` 在 import 时以 `parentPort === null` 走「非 worker
- * 环境静默返回」；随后逐条设置假端口 + 假 `workerData` 调用 `main()`。
+ * 每次执行注入单独的端口和引擎，避免跨用例改写线程模块或 WebAssembly 全局。
  *
  * wasm 模块字节是手写二进制（无外部 fixture）：RUN_VOID / RUN_I32 / IMPORTS / C-ABI
  * 四个模块在用例里先由真实 `WebAssembly.Module` 编译验证，避免「假的 wasm 夹具」。
  * `callWithInput` 用假 exports + 真 `WebAssembly.Memory` 覆盖 ok/trap/越界/超限。
  */
 import assert from 'node:assert/strict';
-import { test, vi } from 'vitest';
+import { test } from 'vitest';
 
 import { BuiltinWasmWorker } from '../../../../src/kernel/adapters/isolation/builtinWasmWorker.ts';
 import type { BuiltinWasmWorkerData } from '../../../../src/kernel/adapters/isolation/builtinWasmWorker/builtinWasmWorkerData.ts';
 import type { BuiltinWasmWorkerMessage } from '../../../../src/kernel/adapters/isolation/builtinWasmWorker/builtinWasmWorkerMessage.ts';
+import type { WasmApi } from '../../../../src/kernel/adapters/isolation/builtinWasmWorker/wasmApi.ts';
 
 /** 只用到 `postMessage` 的假端口。 */
 interface FakePort {
@@ -23,32 +21,9 @@ interface FakePort {
   postMessage(message: unknown): void;
 }
 
-const mockState = vi.hoisted(() => ({
-  parentPort: null as FakePort | null,
-  workerData: undefined as unknown,
-}));
-
-// 模块按「使用时读取」消费这两个绑定：getter 让每个用例能换端口/载荷。
-vi.mock('node:worker_threads', () => ({
-  get parentPort() {
-    return mockState.parentPort;
-  },
-  get workerData() {
-    return mockState.workerData;
-  },
-}));
-
-/** wasm 线性内存的最小面。 */
-interface MemoryLike {
-  readonly buffer: ArrayBuffer;
-}
-
-/** 测试需要的 `WebAssembly` 最小面（主 tsconfig 无 DOM lib，故就地声明）。 */
-interface WasmGlobalFace {
-  readonly Memory: new (descriptor: { readonly initial: number }) => MemoryLike;
-  instantiate(module: object, imports: object): Promise<{ exports: Record<string, unknown> }>;
-  readonly Module: new (bytes: Uint8Array) => object;
-}
+type WasmGlobalFace = WasmApi & {
+  readonly Module: WasmApi['Module'] & (new (bytes: Uint8Array) => object);
+};
 
 const wasmGlobal = (globalThis as unknown as { readonly WebAssembly: WasmGlobalFace }).WebAssembly;
 
@@ -86,31 +61,30 @@ const fakePort = (): FakePort => {
 };
 
 /** 以给定 `workerData` 跑一次 `main()`，返回端口收到的消息。 */
-const runMain = async (workerData: BuiltinWasmWorkerData): Promise<readonly unknown[]> => {
+const runMain = async (
+  workerData: BuiltinWasmWorkerData,
+  wasm: WasmApi = wasmGlobal,
+): Promise<readonly unknown[]> => {
   const port = fakePort();
-  mockState.parentPort = port;
-  mockState.workerData = workerData;
-  try {
-    await BuiltinWasmWorker.main();
-  } finally {
-    mockState.parentPort = null;
-  }
+  await new BuiltinWasmWorker(wasm).main(port, workerData);
   return port.messages;
 };
+
+const withInstantiate = (instantiate: WasmApi['instantiate']): WasmApi => ({
+  Memory: wasmGlobal.Memory,
+  Module: wasmGlobal.Module,
+  compile: (bytes) => wasmGlobal.compile(bytes),
+  instantiate,
+});
 
 /** 保留真实编译和导入检查，在实例化边界提供可控的 ABI 导出。 */
 const runAbi = async (
   exports: Record<string, unknown>,
   data: BuiltinWasmWorkerData,
 ): Promise<BuiltinWasmWorkerMessage> => {
-  const instantiate = vi.spyOn(wasmGlobal, 'instantiate').mockResolvedValueOnce({ exports });
-  try {
-    const messages = await runMain(data);
-    assert.equal(messages.length, 1);
-    return messages[0] as BuiltinWasmWorkerMessage;
-  } finally {
-    instantiate.mockRestore();
-  }
+  const messages = await runMain(data, withInstantiate(async () => ({ exports })));
+  assert.equal(messages.length, 1);
+  return messages[0] as BuiltinWasmWorkerMessage;
 };
 
 /** 造一组合法 C-ABI 导出：alloc 返回 0，entry 写 output 到 2048 并回 packed(ptr,len)。 */
@@ -135,7 +109,7 @@ const abiFixture = (
   const outPtr = options.outPtr ?? 2_048;
   const deallocated: number[][] = [];
   const entry = options.entry ?? ((): bigint | number => {
-    const target = (options.memory ?? memory) as MemoryLike;
+    const target = (options.memory ?? memory) as InstanceType<WasmApi['Memory']>;
     if (outPtr + output.length <= target.buffer.byteLength) {
       new Uint8Array(target.buffer).set(output, outPtr);
     }
@@ -160,8 +134,8 @@ test('夹具自检：四个手写 wasm 模块都能被真实引擎编译', () =>
 });
 
 test('import 安全：非 worker 环境（parentPort === null）main() 静默返回，不抛', async () => {
-  mockState.parentPort = null;
-  await assert.doesNotReject(() => BuiltinWasmWorker.main());
+  const worker = new BuiltinWasmWorker(wasmGlobal);
+  await assert.doesNotReject(() => worker.main(null, { bytesBase64: WASM_BASE64.EMPTY }));
 });
 
 test('main：声明了 import 的模块一律 imports-denied（含模块名与字段名）', async () => {
@@ -330,27 +304,18 @@ test('main：trap 的原因对「非 Error 抛出」同样可读（String(...) �
   assert.deepEqual(messages, [{ kind: 'trap', reason: 'string-fault' }]);
 });
 
-test('main：环境缺 WebAssembly 全局 → trap（不静默降级；重新 import 以覆盖模块级快照）', async () => {
+test('main：环境缺 WebAssembly 引擎时拒绝执行', async () => {
   const port = fakePort();
-  mockState.parentPort = port;
-  mockState.workerData = { bytesBase64: WASM_BASE64.EMPTY } satisfies BuiltinWasmWorkerData;
-  vi.stubGlobal('WebAssembly', undefined);
-  try {
-    vi.resetModules();
-    await import('../../../../src/kernel/adapters/isolation/builtinWasmWorker.ts');
-  } finally {
-    vi.unstubAllGlobals();
-    mockState.parentPort = null;
-  }
+  await new BuiltinWasmWorker(undefined).main(port, { bytesBase64: WASM_BASE64.EMPTY });
   assert.deepEqual(port.messages, [
     { kind: 'trap', reason: '运行环境缺 WebAssembly 全局（wasm 档不可用，不静默降级）' },
   ]);
 });
 
-/**
- * 仍不可达：
- * - `private constructor() {}`：纯静态类按设计禁止实例化，构造体永不被调用
- *   （V8 计入函数覆盖，故函数覆盖停在 ~92% 而非 100%）。
- * - wasm `instantiate` 失败分支：走到 instantiate 之前已先按 import 列表拒绝，构造不出
- *   「能编译、无 import、但实例化失败」的合法模块；该分支由 catch 统一覆盖（编译失败同路径）。
- */
+test('main：一个引擎实例化失败，不影响并发执行的另一个引擎', async () => {
+  const data = { bytesBase64: WASM_BASE64.RUN_I32 };
+  const broken = withInstantiate(async () => { throw new Error('instantiate failed'); });
+  const [failure, success] = await Promise.all([runMain(data, broken), runMain(data)]);
+  assert.deepEqual(failure, [{ kind: 'trap', reason: 'Error: instantiate failed' }]);
+  assert.deepEqual(success, [{ kind: 'ok', value: '7' }]);
+});

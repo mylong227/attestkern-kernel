@@ -70,6 +70,22 @@
 
 2026-12-26 第五批移除两条豁免。[压缩游标编解码器](../../src/kernel/context/compaction/compactionStateCodec.ts)按实例保管指纹缓存，去掉空私有构造器。[文本缓存](../../src/kernel/context/compaction/deterministicCompressor/compressionTextCache.ts)按最近使用顺序遍历并移除旧键，去掉手动取下一条时的空迭代器防御分支。[缓存测试](../../tests/unit/deterministicCompressorCache.test.ts)验证超长键绕过缓存、连续淘汰和实例隔离。索引和上限降至 **316**，私有构造器 108 条、防御分支 149 条、端口注入 30 条、平台差异 9 条、I/O 边界 20 条。
 
+2026-12-28，CR-8 从 316 条中撤销 33 条，索引与上限同步降至 **283**。保留私有构造器 106 条、防御分支 148 条、端口注入 8 条、平台差异 8 条、I/O 边界 13 条。逐项比对索引时，两个持锁守卫的代码相同，按各自在原方法中的位置核对行号，未改动适用范围或依据。
+
+| 撤销原因 | 指令数 | 可复核的行为 |
+| --- | ---: | --- |
+| 隔离与沙箱 | 5 | 三个线程入口直接注入端口，线性内存逐项检查上限，[超时后的消息](../../tests/coverage/wave7/autonomy/isolation.coverage.test.ts)不改变首次结果。 |
+| 语言服务 | 5 | [缺省启动参数、反向请求、打开与更新](../../tests/coverage/adapters/lspAdapters.test.ts)经连接验证。只用文档版本表记录打开状态，直接传递 Node 的 PID。 |
+| 模型 | 2 | [已释放的超时回调](../../tests/coverage/wave3/models/modelHelpers.coverage.test.ts)不再中止请求，[退避期间取消](../../tests/coverage/wave3/models/modelWrappers.coverage.test.ts)阻止下一次调用。 |
+| 补丁候选 | 7 | [两种执行模式耗尽预算、目录建链与清理失败](../../tests/unit/patchCandidatesStaging.test.ts)均可复现。两组区间各包含开始和结束标记。 |
+| 语料索引 | 4 | [遍历器抛出非 Error 或缺少堆栈](../../tests/coverage/final2/core/corpusIndexFactory.coverage.test.ts)，同步和异步重建都拒绝返回半成品。 |
+| 对照确认已有覆盖 | 3 | MCP 服务在已结束的响应上停止写入。[SDK 探测用例](../../tests/coverage/wave7/protocols/mcpSdkProbeResidual.coverage.test.ts)覆盖可选版本信息与向上查找到根目录。 |
+| 浏览器与协议 | 7 | [CDP 请求缺少 URL 或判定失败](../../tests/coverage/adapters/browserAdapters.test.ts)、[MCP 缺少模板列表](../../tests/coverage/wave2/browser-mcp/sdkMcpClientAdapter.test.ts)与[异步连接地址](../../tests/coverage/wave2/browser-mcp/sdkMcpConnector.test.ts)有回归测试。AG-UI 请求体错误使用共享消息提取逻辑。 |
+
+**本批无豁免对照**使用 Windows 上的 `540cd485` 归档。按[前述方法](#无豁免对照)仅在工程外将 316 条指令替换为等长空格。副本直接编译时无法创建输出目录，改用同一提交在原工程 `npm run build` 生成的产物，依赖复用该工程的安装。副本的覆盖率命令通过 8,098 项，跳过 3 项，语句 99.19%、行 99.51%、函数 97.84%、分支 97.40%。函数和分支低于现有门槛，命令退出 1。
+
+按原行号逐项核对语句、函数声明与分支位置。3 条的执行点已有完整覆盖，另 313 条各有至少一个未命中位置。后者中有 30 条经本批修改或补测撤销。保留项的依据及移除条件仍由[逐项索引](../../defaults/v8-ignore-index.json)记录。[原工程验证](../CONVERGENCE.md#第二十批验证)使用实际交付的源码与阈值。
+
 如需比较分层门槛，必须在同一提交、同一依赖与平台矩阵下并行评估新旧方案。
 保留上述拒绝、取消、并发和变异反例，并逐项说明旧门槛会拒绝而新门槛会接受的变化。
 只有关键域的检出能力不退化且新决策获批后才能调整。出现漏检时保留当前门槛。

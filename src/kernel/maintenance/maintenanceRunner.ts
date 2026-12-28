@@ -35,7 +35,8 @@ import { AttestHome } from '../util/api/home.ts';
 import { runtimeLimits } from '../util/api/limits.ts';
 import { SessionArchiveLayout } from '../adapters/storage/api/archive.ts';
 import type { MaintenanceOptions } from "./maintenanceRunner/maintenanceOptions.ts";
-import { ServeInstance, type ServeInstanceRecord } from './serveInstance.ts';
+import type { ServeInstanceRecord } from './serveInstance/serveInstanceRecord.ts';
+import { serveInstanceRegistry } from './serveInstanceRegistry.ts';
 import { SessionGc, type SessionGcOptions, type SessionGcReport } from './sessionGc.ts';
 import { SessionStorageLocation } from './sessionStorageLocation.ts';
 import { TmpSweep, type TmpSweepReport } from './tmpSweep.ts';
@@ -123,7 +124,7 @@ export class MaintenanceRunner {
     let pidSwept: ServeInstanceRecord[] = [];
     try {
       pidSwept = [
-        ...ServeInstance.sweepAll(options.home, options.aliveFn, options.dryRun === true),
+        ...serveInstanceRegistry.sweepAll(options.home, options.aliveFn, options.dryRun === true),
       ];
     } catch {
       /* 判活环境异常时跳过本轮 */

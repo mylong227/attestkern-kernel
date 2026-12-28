@@ -76,7 +76,7 @@ export const moduleInterfaces = {
   'src/kernel/util/api/endpoints.ts': { consumers: ['composition', 'model-access', 'tools'] },
   'src/kernel/core/api/enforcement.ts': { consumers: ['composition', 'policy-safety'] },
   'src/kernel/util/api/fileAccess.ts': { consumers: [
-    'audit-receipts', 'context-memory', 'extensions-autonomy', 'persistence', 'policy-safety', 'tools',
+    'audit-receipts', 'context-memory', 'evaluation-ops', 'extensions-autonomy', 'persistence', 'policy-safety', 'tools',
   ] },
   'src/kernel/util/api/home.ts': { consumers: ['composition', 'context-memory', 'evaluation-ops', 'extensions-autonomy'] },
   'src/kernel/util/api/identifiers.ts': { consumers: ['context-memory', 'evaluation-ops', 'extensions-autonomy', 'persistence', 'tools'] },

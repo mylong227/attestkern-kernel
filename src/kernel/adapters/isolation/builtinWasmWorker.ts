@@ -1,35 +1,13 @@
 /**
- * wasm 执行 worker（`BuiltinWasmRunner` 的子进程侧；**J8** 的强制点在这里）。
- *
- * ## 为什么必须另起线程
- *
- * V8 的 `WebAssembly` **没有 fuel 计量**，也无法从宿主线程打断一个进入无限循环的实例
- * （`vm` 的 `timeout` 只覆盖 JS 脚本，管不到 wasm 执行）。故本档把"预算"落在**线程**上：
- * 主线程到点 `terminate()` —— 这是唯一能真正中止 wasm 的手段，也是本档称得上"隔离"的前提。
- *
- * ## 三条强制（fail-closed）
- *
- * 1. **默认拒绝全部 import**：模块只要声明了任何 import（`env.*` / WASI 等），一律拒绝执行
- *    ——"能不能触达宿主能力"不该由被隔离方声明决定；
- * 2. **超预算即被主线程终止**（本文件不负责计时；它只负责执行，超时由 {@link BuiltinWasmRunner} 处理）；
- * 3. **任何异常都回 `trap`**（含越界访问的 `RuntimeError`、编译失败、内存分配失败），
- *    并带上**可读原因**（J8 要求"拒执行且 reason 可读"）。
- *
- * ## 返回协议
- *
- * `{ kind:'ok', value }` / `{ kind:'trap', reason }` / `{ kind:'imports-denied', imports }` /
- * `{ kind:'entry-missing', entry }`。值一律转字符串（`i64` 是 bigint，结构化克隆到主线程后仍可用，
- * 但字符串更省事且不影响判据口径：本档证的是"跑没跑成"，不是"值是什么类型"）。
+ * 独立线程执行 Wasm。V8 无法按指令计费，主线程的 BuiltinWasmRunner 在超时后终止线程。
+ * 编译后先检查导入，拒绝任何宿主能力。入口缺失单独报告，编译、实例化或调用失败均返回 trap。
+ * 成功值以字符串回传，无返回值时为 null。
  */
-import { parentPort, workerData } from 'node:worker_threads';
+import { parentPort, workerData, type MessagePort } from 'node:worker_threads';
 import type { WasmModuleFace } from "./builtinWasmWorker/wasmModuleFace.ts";
-import type { WasmMemoryFace } from "./builtinWasmWorker/wasmMemoryFace.ts";
 import type { BuiltinWasmWorkerData } from "./builtinWasmWorker/builtinWasmWorkerData.ts";
 import type { WasmApi } from "./builtinWasmWorker/wasmApi.ts";
 
-/** 取 `WebAssembly` 全局（缺失即抛——本档在无该全局的环境下不可用，属环境缺陷而非静默降级）。 */
-const wasm = (globalThis as unknown as { readonly WebAssembly?: WasmApi }).WebAssembly;
-void (undefined as unknown as WasmModuleFace);
 export type { BuiltinWasmWorkerData } from "./builtinWasmWorker/builtinWasmWorkerData.ts";
 export type { BuiltinWasmWorkerMessage } from "./builtinWasmWorker/builtinWasmWorkerMessage.ts";
 
@@ -37,9 +15,11 @@ import type { BuiltinWasmWorkerMessage } from "./builtinWasmWorker/builtinWasmWo
 
 /** wasm 执行 worker 主体。 */
 export class BuiltinWasmWorker {
-  /* v8 ignore next 2 */
-  // 纯静态类：私有构造器，实例化路径刻意不可达。
-  private constructor() {}
+  private readonly wasm: WasmApi | undefined;
+
+  public constructor(wasm: WasmApi | undefined) {
+    this.wasm = wasm;
+  }
 
   /**
    * C-ABI 调用：写内存 → 调入口 → 读回 → 释放（每一步的失败都回可读 `trap`）。
@@ -47,12 +27,14 @@ export class BuiltinWasmWorker {
    * 协议（与 `crates/attestkern-wasm` 一致）：`attestkern_alloc(len) -> ptr`、
    * 入口 `(ptr, len) -> i64`（低 32 位 ptr / 高 32 位 len）、`attestkern_dealloc(ptr, len)`。
    * @param exports 模块导出
-   * @param data worker 入参（含 `input`）
+   * @param data 已确认包含输入的载荷。
+   * @param Memory 当前引擎的线性内存构造器。
    * @returns worker 回传消息
    */
-  private static callWithInput(
+  private callWithInput(
     exports: Record<string, unknown>,
-    data: BuiltinWasmWorkerData,
+    data: Pick<BuiltinWasmWorkerData, 'entry' | 'maxOutputBytes'> & { readonly input: string },
+    Memory: WasmApi['Memory'],
   ): BuiltinWasmWorkerMessage {
     const alloc = exports['attestkern_alloc'];
     const dealloc = exports['attestkern_dealloc'];
@@ -66,8 +48,7 @@ export class BuiltinWasmWorker {
       typeof entry !== 'function' ||
       memory === null ||
       typeof memory !== 'object' ||
-      wasm === undefined ||
-      !(memory instanceof wasm.Memory)
+      !(memory instanceof Memory)
     ) {
       return {
         kind: 'trap',
@@ -76,11 +57,9 @@ export class BuiltinWasmWorker {
           `；实际入口 ${String(entryName)}=${String(typeof entry)}`,
       };
     }
-    // main() 只在 `data.input !== undefined` 时进入本方法，故 `?? ''` 的兜底不可达。
-    const bytes = Buffer.from(data.input ?? '', 'utf8');
+    const bytes = Buffer.from(data.input, 'utf8');
     const ptr = (alloc as (len: number) => number)(bytes.length);
-    const memoryFace = memory as WasmMemoryFace;
-    new Uint8Array(memoryFace.buffer, ptr, bytes.length).set(bytes);
+    new Uint8Array(memory.buffer, ptr, bytes.length).set(bytes);
     const packed = (entry as (ptr: number, len: number) => bigint | number)(ptr, bytes.length);
     // i64 返回：BigInt 与本仓 worker 的 i64 语义一致；低 32 位 ptr / 高 32 位 len。
     const value = typeof packed === 'bigint' ? packed : BigInt(packed);
@@ -94,14 +73,13 @@ export class BuiltinWasmWorker {
         reason: `返回值超限（${String(outLen)} > ${String(cap)} 字节）：模块声明的返回长度不可信，拒绝读回`,
       };
     }
-    const face = memoryFace as WasmMemoryFace;
-    if (outPtr + outLen > face.buffer.byteLength) {
+    if (outPtr + outLen > memory.buffer.byteLength) {
       return {
         kind: 'trap',
-        reason: `返回值越界（ptr ${String(outPtr)} + len ${String(outLen)} > 内存 ${String(face.buffer.byteLength)}）`,
+        reason: `返回值越界（ptr ${String(outPtr)} + len ${String(outLen)} > 内存 ${String(memory.buffer.byteLength)}）`,
       };
     }
-    const response = Buffer.from(new Uint8Array(memoryFace.buffer, outPtr, outLen)).toString(
+    const response = Buffer.from(new Uint8Array(memory.buffer, outPtr, outLen)).toString(
       'utf8',
     );
     if (typeof dealloc === 'function') {
@@ -112,12 +90,16 @@ export class BuiltinWasmWorker {
 
   /**
    * 执行载荷并回传结果（协议见模块注释）。
-   * @returns 无返回值（结果经 `parentPort` 发出）
+   * @param port 宿主回传端口。
+   * @param data 本次执行的载荷。
+   * @returns 无返回值（结果经端口发出）。
    */
-  public static async main(): Promise<void> {
-    const port = parentPort;
+  public async main(
+    port: Pick<MessagePort, 'postMessage'> | null,
+    data: BuiltinWasmWorkerData,
+  ): Promise<void> {
     if (port === null) return; // 非 worker 环境（被误 import）：静默返回，不抛。
-    const data = workerData as BuiltinWasmWorkerData;
+    const wasm = this.wasm;
     try {
       if (wasm === undefined) {
         // 环境缺 `WebAssembly` 全局：如实拒绝，不静默降级（本档的全部保证都建立在它之上）。
@@ -128,7 +110,7 @@ export class BuiltinWasmWorker {
         return;
       }
       const bytes = Buffer.from(data.bytesBase64, 'base64');
-      const module = await wasm.compile(bytes);
+      const module: WasmModuleFace = await wasm.compile(bytes);
       const imports = wasm.Module.imports(module).map((entry) => `${entry.module}.${entry.name}`);
       if (imports.length > 0) {
         // 默认拒绝全部 import：不提供任何宿主函数，也不假装提供。
@@ -136,10 +118,12 @@ export class BuiltinWasmWorker {
         return;
       }
       const instance = await wasm.instantiate(module, {});
-      const exports = instance.exports as Record<string, unknown>;
+      const { exports } = instance;
       // C-ABI 模式（给了入参）：走 attestkern_alloc/process/dealloc 协议，见 crates/attestkern-wasm 的 ABI 注释。
-      if (data.input !== undefined) {
-        port.postMessage(BuiltinWasmWorker.callWithInput(exports, data));
+      const { input } = data;
+      if (input !== undefined) {
+        const { entry, maxOutputBytes } = data;
+        port.postMessage(this.callWithInput(exports, { input, entry, maxOutputBytes }, wasm.Memory));
         return;
       }
       const entry =
@@ -165,4 +149,5 @@ export class BuiltinWasmWorker {
   }
 }
 
-await BuiltinWasmWorker.main();
+const wasm = (globalThis as unknown as { readonly WebAssembly?: WasmApi }).WebAssembly;
+await new BuiltinWasmWorker(wasm).main(parentPort, workerData as BuiltinWasmWorkerData);

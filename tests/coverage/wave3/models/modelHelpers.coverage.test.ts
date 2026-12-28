@@ -753,6 +753,29 @@ test('ModelRequestGuard/RequestStallGuard：解析/开守卫/超时归类/外部
   timerGuard.touch();
 });
 
+test('RequestStallGuard：释放后已出队的计时回调无效，迟到的进度也不能重启计时', () => {
+  const callbacks: Array<() => void> = [];
+  const cleared: NodeJS.Timeout[] = [];
+  const guard = new RequestStallGuard(1_000, undefined, {
+    setTimeout: (callback, ms) => {
+      callbacks.push(callback);
+      return setTimeout(callback, ms);
+    },
+    clearTimeout: (timer) => {
+      cleared.push(timer);
+      clearTimeout(timer);
+    },
+  });
+  guard.dispose();
+  guard.touch();
+  guard.dispose();
+  assert.equal(cleared.length, 1);
+  assert.equal(callbacks.length, 1);
+  callbacks[0]!();
+  assert.equal(guard.timedOut, false);
+  assert.equal(guard.signal.aborted, false);
+});
+
 // ------------------------------- MockModel -------------------------------
 
 test('MockModel：首次工具脚本/后续文本/结构化输出/尾部 system', async () => {

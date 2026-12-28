@@ -9,7 +9,7 @@
 | 接续任务 | I/O 候选类 | 可变字段 | 处理决定 |
 | --- | ---: | ---: | --- |
 | 2.2 插件 | 4 | 0 | 分离读包、加载和目录探测，保留字节解码及清单解析 |
-| 2.3 平台、启动与运行服务 | 44 | 0 | 首次迁移 28 个，后续迁出 12 个，保留 4 个平台适配器，详见下表 |
+| 2.3 平台、启动与运行服务 | 44 | 0 | 首次迁移 28 个，后续迁出 16 个，整类例外清零 |
 | 2.4 共享状态 | 1 | 10 | 启动文案同时涉及读文件和缓存，两个条件分别核销 |
 | 2.5 审计与回执 | 3 | 0 | 分离归档写入、时钟及密钥存储，保持签发顺序和同步拒绝 |
 | 合计 | 52 | 10 | 以类或字段为单位，两列有重叠 |
@@ -27,7 +27,7 @@
 - [SessionArchiveLayout](../src/kernel/adapters/storage/sessionArchiveLayout.ts) 归存储模块，使用实例的文件操作与时钟。运维与遥测通过[归档入口](../src/kernel/adapters/storage/api/archive.ts)复用同一布局。跨盘移动保持临时文件校验、替换、删除源文件的顺序。
 - [AtomicFileWriter](../src/kernel/util/concurrency/atomicFileWriter.ts) 通过构造器接收文件操作、平台及等待策略。默认实例只读，状态属于单次写入。[插件替换](../tests/coverage/adapters/pluginBundle.test.ts)和[补丁恢复](../tests/unit/coverageGapClosure2.test.ts)的失败测试分别使用独立实例。
 - 2026-12-26 第三批将 [ProcessTreeKiller](../src/kernel/adapters/tool/shell/processTreeKiller.ts) 改成实例，构造时接收平台、信号和命令执行器。默认实例只持有冻结的操作集合。Windows 按句柄异步终止、按 PID 同步终止，POSIX 先终止进程组，失败再尝试单进程。[平台回退测试](../tests/coverage/wave5/tools/shellInvocationAndTreeKiller.coverage.test.ts)使用替身，避免对真实 PID 发信号。
-- [当前清单](../defaults/impure-static-allowlist.json)剩 4 个整类例外。隔离适配器的 2 个归策略安全，工具适配器的 1 个归工具执行，另 1 个归评测运维。`kernel-util` 与 `foundation` 没有登记 I/O 例外。
+- 2026-12-28，[例外清单](../defaults/impure-static-allowlist.json)中的整类 I/O、混合类静态 I/O 成员、可变静态字段均为 0。对应检查仍在 `npm run verify` 中执行。
 - 2026-12-25 将最后 7 个混合类 / 8 个静态 I/O 成员迁出：`PathSuggestion` 整类实例化（缓存/时钟/目录读取注入）；`PathBinaryResolver.forEnvironment`、`StagingWorkspace.create`、`WorkflowIsolation.create`、`WorkflowWriteSnapshot.capture`、`EffectJournal.open` 与合作 `LongTaskSandbox.materialize`/`initGit` 迁为实例方法或实例服务；`WorkflowIsolation.create` 改为 `WorkflowIsolationCreator.create` 实例方法；其余 5 个公开静态入口保留同签名薄委托（`PathBinaryResolver.forEnvironment` → `BinaryPathEnvironment`，`StagingWorkspace.create` → `StagingWorkspaceProvisioner`，`WorkflowWriteSnapshot.capture` → `WorkflowWriteSnapshotCapturer`，`EffectJournal.open` → `EffectJournal.load`，`LongTaskSandbox.materialize` → `LongTaskSandbox.build`），逻辑全在显式实例。重放解析仍只在 `EffectJournal` 保有唯一校验口径。复核时按 `file` 确定责任模块，按 `members` 数组长度统计；`ioMembers` 现为空。容器沙箱已复用 [SandboxCommandProbe](../src/kernel/adapters/sandbox/sandboxCommandProbe.ts)，移除 `commandOnPath`，保留服务可用性检查 `probeServer`。
 
 ## 2.3 迁移结果
@@ -39,14 +39,16 @@
 - [出站策略](../src/kernel/security/egressPolicy.ts)逐个检查解析地址，[绑定地址的传输](../src/kernel/security/pinnedFetch.ts)管理每次请求的连接代理。授权回调、超时与令牌写入由授权实例管理。风险权重经内建默认值加载器读取，审批和回执复核共用冻结的权重快照。
 - [工作树操作](../src/kernel/subagent/worktreeOps.ts)复用键控读写锁。同一进程的编排器共享仓库互斥，最后一个操作退出即移除键。目录复制失败也会清理已分配的目录。[实例隔离测试](../tests/unit/runtimeServiceIsolation.test.ts)覆盖不同来源、并行出站判定、复制失败和锁释放。
 
-### 保留的 4 个平台适配器
+### 最后四个入口的迁移
 
-| 入口 | 保留原因 |
-| --- | --- |
-| `BuiltinWasmWorker`、`IsolationVmWorker`、`CodeSandboxWorker` | 每个 Worker 自己接入线程数据和消息端口，入口随线程结束。不得把端口共享到别的线程。 |
-| `ServeInstance` | 校验进程身份后清理登记文件，依赖本机进程资源。 |
+| 入口 | 实例职责 | 验证 |
+| --- | --- | --- |
+| `BuiltinWasmWorker` | 线程入口提供引擎、端口与载荷。编译后仍先拒绝导入，再实例化并检查内存。 | [真实模块、缺失引擎及并发实例化失败](../tests/coverage/wave3/entries/builtinWasmWorker.test.ts) |
+| `IsolationVmWorker` | 每次执行只回传一次结果，取消延迟回传并移除自己注册的两项异常监听。 | [拒绝、异常、再入与监听隔离](../tests/coverage/wave3/tools/isolationVmWorker.coverage.test.ts) |
+| `CodeSandboxWorker` | 每个沙箱管理独立的端口与待回复请求。成功和失败都解除消息监听。 | [并发同序号请求和失败清理](../tests/coverage/wave3/entries/codeSandboxWorker.test.ts) |
+| `ServeInstance` | 维护模块以 [ServeInstanceRegistry](../src/kernel/maintenance/serveInstanceRegistry.ts) 管理登记，复用原子写入器，退役前核对 PID。 | [进程接管、写入失败及清扫](../tests/unit/serveInstance.test.ts) |
 
-每项的具体移除条件仍在[例外清单](../defaults/impure-static-allowlist.json)。阶段号标识复核批次，保留项仍受逐文件、逐类检查。2.5 已移除当时剩余的 3 个审计与回执类。
+`@attestkern/kernel/maintenance` 保留已发布的 `ServeInstance` 方法签名，由维护模块负责。内部巡检直接调用实例。只有公开入口按兼容流程退役后才可删除委托。
 
 ## 2.4 共享状态
 

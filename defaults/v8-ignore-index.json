@@ -320,46 +320,6 @@
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
-    "file": "src/kernel/adapters/browser/browserRequestGuard.ts",
-    "line": 74,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "error: error instanceof Error ? error.message : String(error),",
-    "owner": "src/kernel/adapters/browser",
-    "category": "port-injection",
-    "evidence": "第三方 CDP 客户端抛值形态；非 Error 仅版本漂移时出现。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
-    "file": "src/kernel/adapters/browser/browserRequestGuard.ts",
-    "line": 149,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "const url = typeof paused.request?.url === 'string' ? paused.request.url : '';",
-    "owner": "src/kernel/adapters/browser",
-    "category": "port-injection",
-    "evidence": "第三方 CDP 事件形状边界：request.url 缺失只在浏览器版本漂移时出现。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
-    "file": "src/kernel/adapters/browser/browserRequestGuard.ts",
-    "line": 157,
-    "directive": "/* v8 ignore next 3 */",
-    "target": "} catch (error) {\n      reason = `请求守卫判定异常（fail-closed）：${String(error instanceof Error ? error.message : String(error))}`;\n    }",
-    "owner": "src/kernel/adapters/browser",
-    "category": "port-injection",
-    "evidence": "集成边界：判定器（EgressPolicy.checkAsync）是纯函数，正常不抛；该 fail-closed 文案只在策略实现/解析异常时出现。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
-    "file": "src/kernel/adapters/browser/browserRequestGuard.ts",
-    "line": 177,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "error: error instanceof Error ? error.message : String(error),",
-    "owner": "src/kernel/adapters/browser",
-    "category": "port-injection",
-    "evidence": "第三方 CDP 客户端抛值形态；非 Error 仅版本漂移时出现。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
     "file": "src/kernel/adapters/browser/cdpBrowserActions.ts",
     "line": 164,
     "directive": "/* v8 ignore next 1 */",
@@ -450,36 +410,6 @@
     "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
   },
   {
-    "file": "src/kernel/adapters/isolation/builtinWasmRunner.ts",
-    "line": 148,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "(bytesMax, memory) => Math.max(bytesMax, (memory.maxPages ?? 0) * WASM_PAGE_BYTES),",
-    "owner": "src/kernel/adapters/isolation",
-    "category": "defensive-unreachable",
-    "evidence": "上一段已拒绝所有「maxPages 未声明」的内存，故此处 maxPages 必有值；`?? 0` 只为类型收口。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/adapters/isolation/builtinWasmRunner.ts",
-    "line": 194,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "if (settled) return;",
-    "owner": "src/kernel/adapters/isolation",
-    "category": "port-injection",
-    "evidence": "竞态：超时 terminate 之后，worker 仍可能再投递一条 message（或反向）；首次结算后忽略后续，保证 Promise 只 resolve 一次。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
-    "file": "src/kernel/adapters/isolation/builtinWasmWorker.ts",
-    "line": 40,
-    "directive": "/* v8 ignore next 2 */",
-    "target": "// 纯静态类：私有构造器，实例化路径刻意不可达。\n  private constructor() {}",
-    "owner": "src/kernel/adapters/isolation",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
     "file": "src/kernel/adapters/isolation/isolationLadderFactory.ts",
     "line": 35,
     "directive": "/* v8 ignore next 2 */",
@@ -488,16 +418,6 @@
     "category": "private-constructor",
     "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/adapters/isolation/isolationVmWorker.ts",
-    "line": 165,
-    "directive": "/* v8 ignore next 3 */",
-    "target": "if (entryPort !== null) {\n  IsolationVmWorker.start(entryPort, workerData as IsolationVmWorkerData);\n}",
-    "owner": "src/kernel/adapters/isolation",
-    "category": "port-injection",
-    "evidence": "只有带 parentPort 的工作线程才注册消息处理，主线程加载不启动隔离任务。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
   },
   {
     "file": "src/kernel/adapters/isolation/wasmMemoryLimits.ts",
@@ -538,56 +458,6 @@
     "category": "defensive-unreachable",
     "evidence": "size > MAX 保证迭代器非空（`done` 恒 false）；防御出口只为类型收口。",
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/adapters/lsp/lspJsonRpcConnection.ts",
-    "line": 288,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "result: answer !== undefined ? answer(msg.method) : {},",
-    "owner": "src/kernel/adapters/lsp",
-    "category": "port-injection",
-    "evidence": "无应答器时按协议缺省回 `{}`（LSP 允许空结果）；该形态由集成方注入缺失时出现。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
-    "file": "src/kernel/adapters/lsp/lspProcessAdapter.ts",
-    "line": 314,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "args: this.cfg.serverArgs ?? [],",
-    "owner": "src/kernel/adapters/lsp",
-    "category": "port-injection",
-    "evidence": "集成边界：缺省 args 的形态需要真实语言服务器进程（本机无 LSP 服务器；fake 脚本必须经 serverArgs 传入）。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
-    "file": "src/kernel/adapters/lsp/lspProcessAdapter.ts",
-    "line": 319,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "...(this.requestTimeoutMs !== undefined ? { requestTimeoutMs: this.requestTimeoutMs } : {}),",
-    "owner": "src/kernel/adapters/lsp",
-    "category": "port-injection",
-    "evidence": "语言服务进程的请求超时由装配层按可选参数传入，当前集成夹具没有覆盖另一种参数形态。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
-    "file": "src/kernel/adapters/lsp/lspProcessAdapter.ts",
-    "line": 327,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "processId: process.pid ?? 0,",
-    "owner": "src/kernel/adapters/lsp",
-    "category": "platform",
-    "evidence": "`process.pid` 在 Node 进程内恒为 number；`?? 0` 只为类型收口。",
-    "removeWhen": "对应平台的独立用例能稳定触发该分支后移除，并复核其他平台的覆盖率。"
-  },
-  {
-    "file": "src/kernel/adapters/lsp/lspProcessAdapter.ts",
-    "line": 395,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "const version = (this.versions.get(file) ?? 1) + 1;",
-    "owner": "src/kernel/adapters/lsp",
-    "category": "port-injection",
-    "evidence": "opened.has(file) 只在 didOpen 成功后成立，didOpen 同时写入 versions=1，故 `?? 1` 右支不可达。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
   },
   {
     "file": "src/kernel/adapters/lsp/lspResultNormalizer.ts",
@@ -668,26 +538,6 @@
     "category": "private-constructor",
     "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/adapters/model/requestStallGuard.ts",
-    "line": 95,
-    "directive": "/* v8 ignore next 4 */",
-    "target": "if (this.disposed) {\n        return;\n      }\n      this.stalled = true;",
-    "owner": "src/kernel/adapters/model",
-    "category": "port-injection",
-    "evidence": "竞态豁免：dispose 会清掉计时器，只有「回调已入队、dispose 恰好同时置位」的窗口才会走到这里；该窗口无法在确定性用例里稳定复现。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
-    "file": "src/kernel/adapters/model/retryingModel.ts",
-    "line": 177,
-    "directive": "/* v8 ignore next 4 */",
-    "target": "if (signal.aborted) {\n        resolve();\n        return;\n      }",
-    "owner": "src/kernel/adapters/model",
-    "category": "port-injection",
-    "evidence": "竞态豁免：进入退避前已 throwIfAborted，只有「检查与注册之间恰好被取消」的窗口才会走到这里；该窗口无法在确定性用例里稳定复现。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
   },
   {
     "file": "src/kernel/adapters/model/sseFrames.ts",
@@ -880,16 +730,6 @@
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
-    "file": "src/kernel/adapters/tool/code/codeSandboxWorker.ts",
-    "line": 33,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/adapters/tool/code",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
     "line": 252,
     "directive": "/* v8 ignore next 1 */",
@@ -1061,17 +901,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 316,
-    "directive": "/* v8 ignore next 8 */",
-    "target": "if (remaining <= 0) {\n      return {\n        index: candidate.index,\n        passed: false,\n        exitCode: null,\n        timedOut: true,\n        note: '总测试预算耗尽，未运行',\n      };",
-    "owner": "src/kernel/adapters/tool/fs",
-    "category": "port-injection",
-    "evidence": "只有前序候选把 600s 总预算跑光才会出现（时间维度，单测不可稳定构造）。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
-    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 430,
+    "line": 428,
     "directive": "/* v8 ignore next 1 */",
     "target": "return candidatesByIndex.get(passed[0]?.index ?? -1);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1081,7 +911,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 497,
+    "line": 495,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lease === undefined) return `目标未持锁: ${String(target)}`;",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1091,7 +921,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 597,
+    "line": 595,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lease === undefined) throw new AttestError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1101,73 +931,13 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 607,
+    "line": 605,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lease === undefined) throw new AttestError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);",
     "owner": "src/kernel/adapters/tool/fs",
     "category": "defensive-unreachable",
     "evidence": "路径都来自本次 withWriteMany 的 absolutes；守卫只为类型收口。",
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagedCandidateRunner.ts",
-    "line": 44,
-    "directive": "/* v8 ignore next 8 */",
-    "target": "if (remaining <= 0) {\n      return {\n        index: candidate.index,\n        passed: false,\n        exitCode: null,\n        timedOut: true,\n        note: '总测试预算耗尽，未运行',\n      };",
-    "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",
-    "category": "port-injection",
-    "evidence": "时间维度不可稳定构造（前序候选已耗尽 600s 总预算）。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
-    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
-    "line": 72,
-    "directive": "/* v8 ignore start */",
-    "target": "} catch (error) {\n      log.warn('tool.patch_candidates.staging.cleanup_failed', {\n        path: this.path,\n        error: String(ErrorMessage.of(error)),\n      });\n    }",
-    "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",
-    "category": "io-boundary",
-    "evidence": "正常释放会移除隔离目录。只有文件系统拒绝清理时才进入记录告警的分支。",
-    "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
-  },
-  {
-    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
-    "line": 79,
-    "directive": "/* v8 ignore stop */",
-    "target": "} catch (error) {\n      log.warn('tool.patch_candidates.staging.cleanup_failed', {\n        path: this.path,\n        error: String(ErrorMessage.of(error)),\n      });\n    }",
-    "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",
-    "category": "io-boundary",
-    "evidence": "正常释放会移除隔离目录。只有文件系统拒绝清理时才进入记录告警的分支。",
-    "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
-  },
-  {
-    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspaceProvisioner.ts",
-    "line": 82,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "if (existsSync(destination)) return;",
-    "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",
-    "category": "io-boundary",
-    "evidence": "创建隔离目录后会排除依赖目录。仅当挂接前目标已被其他写者建立时提前返回。",
-    "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
-  },
-  {
-    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspaceProvisioner.ts",
-    "line": 86,
-    "directive": "/* v8 ignore start */",
-    "target": "} catch (error) {\n      // 链接失败不阻断：没有依赖目录时测试会自己报「找不到模块」，比拒绝整个候选更可诊断。\n      log.warn('tool.patch_candidates.staging.link_failed', {\n        source,\n        destination,\n        error: String(ErrorMessage.of(error)),\n      });\n    }",
-    "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",
-    "category": "io-boundary",
-    "evidence": "建立目录链接失败依赖实际的操作系统权限或文件系统能力，正常隔离目录允许创建链接。",
-    "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
-  },
-  {
-    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspaceProvisioner.ts",
-    "line": 95,
-    "directive": "/* v8 ignore stop */",
-    "target": "} catch (error) {\n      // 链接失败不阻断：没有依赖目录时测试会自己报「找不到模块」，比拒绝整个候选更可诊断。\n      log.warn('tool.patch_candidates.staging.link_failed', {\n        source,\n        destination,\n        error: String(ErrorMessage.of(error)),\n      });\n    }",
-    "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",
-    "category": "io-boundary",
-    "evidence": "建立目录链接失败依赖实际的操作系统权限或文件系统能力，正常隔离目录允许创建链接。",
-    "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
   },
   {
     "file": "src/kernel/adapters/tool/fs/pathSuggestion.ts",
@@ -1630,46 +1400,6 @@
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
-    "file": "src/kernel/context/corpusIndexFactory.ts",
-    "line": 159,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "const stack = error instanceof Error ? error.stack : undefined;",
-    "owner": "src/kernel/context",
-    "category": "port-injection",
-    "evidence": "ContextEngine.indexCorpus 的失败路径只抛 Error（AttestError/Node fs 错误）⇒ `instanceof`恒真、stack 恒有值；非 Error / 无 stack 的回退仅在外部替换实现时可达。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
-    "file": "src/kernel/context/corpusIndexFactory.ts",
-    "line": 164,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "...(stack !== undefined ? { stack } : {}),",
-    "owner": "src/kernel/context",
-    "category": "port-injection",
-    "evidence": "索引创建失败时记录可选错误栈，受支持的错误对象附带栈信息。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
-    "file": "src/kernel/context/corpusIndexFactory.ts",
-    "line": 194,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "const stack = error instanceof Error ? error.stack : undefined;",
-    "owner": "src/kernel/context",
-    "category": "port-injection",
-    "evidence": "同 buildFresh：indexCorpusAsync 只抛 Error，非 Error/无 stack 回退不可达。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
-    "file": "src/kernel/context/corpusIndexFactory.ts",
-    "line": 199,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "...(stack !== undefined ? { stack } : {}),",
-    "owner": "src/kernel/context",
-    "category": "port-injection",
-    "evidence": "索引更新失败时记录可选错误栈，受支持的错误对象附带栈信息。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
     "file": "src/kernel/context/embeddingContentCache.ts",
     "line": 114,
     "directive": "/* v8 ignore next 1 */",
@@ -2091,7 +1821,7 @@
   },
   {
     "file": "src/kernel/maintenance/serveInstance.ts",
-    "line": 42,
+    "line": 13,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/maintenance",
@@ -2901,7 +2631,7 @@
   },
   {
     "file": "src/protocols/agui/aguiHttpServer.ts",
-    "line": 113,
+    "line": 114,
     "directive": "/* v8 ignore next 2 */",
     "target": "}\n        res.destroy();",
     "owner": "src/protocols/agui",
@@ -2911,7 +2641,7 @@
   },
   {
     "file": "src/protocols/agui/aguiHttpServer.ts",
-    "line": 132,
+    "line": 133,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (address === null || typeof address !== 'object') return resolve(safePort);",
     "owner": "src/protocols/agui",
@@ -2921,7 +2651,7 @@
   },
   {
     "file": "src/protocols/agui/aguiHttpServer.ts",
-    "line": 168,
+    "line": 169,
     "directive": "/* v8 ignore next 1 */",
     "target": "const path = (req.url ?? '').split('?')[0] ?? '';",
     "owner": "src/protocols/agui",
@@ -2931,17 +2661,7 @@
   },
   {
     "file": "src/protocols/agui/aguiHttpServer.ts",
-    "line": 205,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "res.end(`invalid body: ${error instanceof Error ? error.message : String(error)}`);",
-    "owner": "src/protocols/agui",
-    "category": "port-injection",
-    "evidence": "结构不可达：`JSON.parse` 与上面的形状守卫抛出的都是 Error 子类，`String(error)` 臂只服务 `unknown` 抛出值的类型收窄。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
-    "file": "src/protocols/agui/aguiHttpServer.ts",
-    "line": 301,
+    "line": 299,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (settled) return;",
     "owner": "src/protocols/agui",
@@ -2951,7 +2671,7 @@
   },
   {
     "file": "src/protocols/agui/aguiHttpServer.ts",
-    "line": 344,
+    "line": 342,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (res.writableEnded) return;",
     "owner": "src/protocols/agui",
@@ -3011,17 +2731,7 @@
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 458,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "if (finished || response.writableEnded) return;",
-    "owner": "src/protocols/mcp",
-    "category": "port-injection",
-    "evidence": "结构不可达：流在 `finish()` 与 `close` 处理器里都会先注销，本回调只在「已登记且响应未收尾」的窗口内被调用，两个提前返回条件在运行时恒为 false。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
-    "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 543,
+    "line": 540,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (reply === undefined) return undefined;",
     "owner": "src/protocols/mcp",
@@ -3031,7 +2741,7 @@
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 558,
+    "line": 555,
     "directive": "/* v8 ignore next 1 */",
     "target": "return response ?? replies[0];",
     "owner": "src/protocols/mcp",
@@ -3041,7 +2751,7 @@
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 616,
+    "line": 613,
     "directive": "/* v8 ignore next 2 */",
     "target": "if (error === undefined) resolve();\n        else reject(error);",
     "owner": "src/protocols/mcp",
@@ -3110,26 +2820,6 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
-    "file": "src/protocols/mcpBridge/mcpSdkProbe.ts",
-    "line": 110,
-    "directive": "/* v8 ignore next 2 */",
-    "target": "...(version !== undefined ? { version } : {}),\n        ...(protocol.current !== undefined ? { protocolVersion: protocol.current } : {}),",
-    "owner": "src/protocols/mcpBridge",
-    "category": "io-boundary",
-    "evidence": "环境边界：本仓依赖树含 SDK v2 时 version/protocol 恒有值；未安装形态由『不可用』分支表达。",
-    "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
-  },
-  {
-    "file": "src/protocols/mcpBridge/mcpSdkProbe.ts",
-    "line": 172,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "if (parent === dir) return undefined;",
-    "owner": "src/protocols/mcpBridge",
-    "category": "io-boundary",
-    "evidence": "平台边界：仅当解析结果深到根目录（POSIX `/` 或 Windows 盘根）时才可能相等；私有调用链只对已安装的 SDK 包调用，命中发生在包根，故该出口不可达。",
-    "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
-  },
-  {
     "file": "src/protocols/mcpBridge/sdkMcpClientAdapter.ts",
     "line": 160,
     "directive": "/* v8 ignore next 3 */",
@@ -3138,25 +2828,5 @@
     "category": "defensive-unreachable",
     "evidence": "私有构造器在握手成功后才产出实例（handshake 必已赋值）；该 throw 是防御性出口。",
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/protocols/mcpBridge/sdkMcpClientAdapter.ts",
-    "line": 280,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "return (result.prompts ?? []).map((entry) => SdkMcpClientAdapter.promptOf(entry));",
-    "owner": "src/protocols/mcpBridge",
-    "category": "port-injection",
-    "evidence": "第三方契约边界：SDK 的 listPrompts 恒带 prompts 字段；`?? []` 只兜 SDK 版本漂移。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
-    "file": "src/protocols/mcpBridge/sdkMcpConnector.ts",
-    "line": 146,
-    "directive": "/* v8 ignore next 4 */",
-    "target": "if (!/^https?:\\/\\//i.test(url ?? '')) {\n      throw new AttestError(ErrorCode.INVALID_ARGUMENT, \n        `MCP 服务器 \"${String(server.name)}\" 的 url 必须是 http/https（实际: ${String(url ?? `缺失`)}）`,\n      );",
-    "owner": "src/protocols/mcpBridge",
-    "category": "port-injection",
-    "evidence": "connect() 仅在 url !== undefined 时进入远端形态，故 `url ?? ''` / `url ?? 缺失` 的兜底不可达。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
   }
 ]

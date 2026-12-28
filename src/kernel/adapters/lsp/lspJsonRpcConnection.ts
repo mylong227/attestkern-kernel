@@ -285,7 +285,6 @@ export class LspJsonRpcConnection {
         jsonrpc: '2.0',
         id: msg.id,
         // 无应答器时按协议缺省回 `{}`（LSP 允许空结果）；该形态由集成方注入缺失时出现。
-        /* v8 ignore next 1 */
         result: answer !== undefined ? answer(msg.method) : {},
       });
     }

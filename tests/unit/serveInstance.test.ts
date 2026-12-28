@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
 import { ServeInstance } from '../../src/kernel/maintenance/serveInstance.ts';
+import { ServeInstanceRegistry } from '../../src/kernel/maintenance/serveInstanceRegistry.ts';
 
 const homes: string[] = [];
 
@@ -52,6 +53,30 @@ test('announce 先写临时文件再换入：读回即得原记录；一端口�
   // 目录里没有半截 .tmp 残留（rename 换入后清理）。
   const raw = readFileSync(ServeInstance.pathFor(8787, dir), 'utf8');
   assert.match(raw, /"pid"/u);
+});
+
+test('不同进程的登记独立判活，旧实例不得退役后来接管的记录', () => {
+  const first = new ServeInstanceRegistry(101, () => { throw new Error('gone'); });
+  const second = new ServeInstanceRegistry(202, () => undefined);
+  const path = first.pathFor(8787, newHome());
+  first.announce(record(8787, 101), path);
+  second.announce(record(8787, 202), path);
+  assert.equal(first.retire(path), false);
+  assert.equal(first.isAlive(202), false);
+  assert.deepEqual(second.sweep(path), { swept: false, record: record(8787, 202) });
+  assert.equal(second.retire(path), true);
+  assert.equal(first.read(path), null);
+});
+
+test('原子登记写入失败时保留旧记录并向调用方报错', () => {
+  const path = ServeInstance.pathFor(8787, newHome());
+  const original = record(8787, 101);
+  ServeInstance.announce(original, path);
+  const broken = new ServeInstanceRegistry(202, () => undefined, {
+    writeSync: () => { throw new Error('write failed'); },
+  });
+  assert.throws(() => broken.announce(record(8787, 202), path), /write failed/u);
+  assert.deepEqual(ServeInstance.read(path), original);
 });
 
 test('read fail-closed：缺失 / 非法 JSON / 缺字段 / 非正整数 pid 一律 null', () => {

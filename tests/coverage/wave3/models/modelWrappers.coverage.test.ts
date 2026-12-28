@@ -1110,6 +1110,17 @@ test('ModelCapabilityProbe：行为不符 fail / 异常 error / 无流式 unsupp
   assert.match(ModelCapabilityProbe.render(unsupportedCard, false), /未实现 stream/u);
 });
 
+test('RetryingModel：计算退避期间收到取消，未挂起的等待器也不会触发第二次调用', async () => {
+  const controller = new AbortController();
+  const generate = vi.fn().mockRejectedValue(new ModelCallError('retry', { retryable: true }));
+  const model = new RetryingModel({ name: 'cancelled', generate }, undefined, {
+    random: () => { controller.abort(); return 0.5; },
+    delay: async () => {},
+  });
+  await assert.rejects(model.generate({ ...request(), signal: controller.signal }), { name: 'AbortError' });
+  assert.equal(generate.mock.calls.length, 1);
+});
+
 test('RetryingModel：等待器和抖动源按包装器隔离', async () => {
   const run = async (random: number): Promise<number[]> => {
     const delays: number[] = [];

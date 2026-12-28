@@ -91,6 +91,7 @@ test('BuiltinWasmRunner：worker 回传 ok 后 exit 被守卫吞掉（不二次�
   const worker = workerState.last;
   assert.ok(worker !== undefined);
   worker.emit('message', { kind: 'ok', value: '42' });
+  worker.emit('error', new Error('late failure'));
   worker.emit('exit', 0);
   const result = await pending;
   assert.equal(result.ok, true);
@@ -125,7 +126,12 @@ test('BuiltinWasmRunner：时间预算到点 terminate 并按 timeout 拒绝', a
   workerState.terminated = 0;
   const runner = new BuiltinWasmRunner({ timeoutMs: 5_000 });
   const pending = runner.run(requestOf({}, 1));
+  const worker = workerState.last;
+  assert.ok(worker !== undefined);
   const result = await pending;
+  worker.emit('message', { kind: 'ok', value: 'late' });
+  worker.emit('exit', 0);
+  assert.equal(await pending, result);
   assert.equal(result.ok, false);
   assert.equal(result.ok ? '' : result.denied.code, 'timeout');
   assert.equal(workerState.terminated, 1);

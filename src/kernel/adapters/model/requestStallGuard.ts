@@ -27,12 +27,22 @@ export class RequestStallGuard {
   private external: AbortSignal | undefined;
   /** 是否已释放（释放后不得再因泄漏的定时器/监听器中止请求）。 */
   private disposed = false;
+  private readonly timers: {
+    setTimeout(callback: () => void, ms: number): NodeJS.Timeout;
+    clearTimeout(timer: NodeJS.Timeout): void;
+  };
 
   /**
    * @param idleMs 空闲阈值毫秒数；`<=0` 时只转发外部信号、不武装计时器。
    * @param external 调用方自带的取消信号（可选）；其中止会联动中止本守卫。
+   * @param timers 调度和撤销空闲计时器。
    */
-  public constructor(idleMs: number, external?: AbortSignal) {
+  public constructor(
+    idleMs: number,
+    external?: AbortSignal,
+    timers: RequestStallGuard['timers'] = { setTimeout, clearTimeout },
+  ) {
+    this.timers = timers;
     this.idleMs = idleMs;
     if (idleMs > 0) {
       this.arm();
@@ -56,7 +66,7 @@ export class RequestStallGuard {
    * @returns 无返回值。
    */
   public touch(): void {
-    if (this.idleMs <= 0 || this.controller.signal.aborted) {
+    if (this.disposed || this.idleMs <= 0 || this.controller.signal.aborted) {
       return;
     }
     this.arm();
@@ -68,7 +78,7 @@ export class RequestStallGuard {
   public dispose(): void {
     this.disposed = true;
     if (this.timer !== undefined) {
-      clearTimeout(this.timer);
+      this.timers.clearTimeout(this.timer);
       this.timer = undefined;
     }
     // 外部信号可能是**长寿命**的（会话级取消令牌被成百上千次请求复用）：不摘监听器的话，每次
@@ -86,13 +96,10 @@ export class RequestStallGuard {
    */
   private arm(): void {
     if (this.timer !== undefined) {
-      clearTimeout(this.timer);
+      this.timers.clearTimeout(this.timer);
     }
-    this.timer = setTimeout(() => {
+    this.timer = this.timers.setTimeout(() => {
       this.timer = undefined;
-      // 竞态豁免：dispose 会清掉计时器，只有「回调已入队、dispose 恰好同时置位」的窗口
-      // 才会走到这里；该窗口无法在确定性用例里稳定复现。
-      /* v8 ignore next 4 */
       if (this.disposed) {
         return;
       }

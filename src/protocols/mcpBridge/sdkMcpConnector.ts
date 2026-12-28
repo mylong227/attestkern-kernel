@@ -65,7 +65,8 @@ export class SdkMcpConnector implements McpConnectorPort {
       ctaContext,
       ...(this.deps.host !== undefined ? { host: this.deps.host } : {}),
     };
-    if (server.url !== undefined) {
+    const { name, url } = server;
+    if (url !== undefined) {
       const headers = await this.auth.headersOf(
         server,
         this.deps.host?.env.current() ?? {},
@@ -73,7 +74,7 @@ export class SdkMcpConnector implements McpConnectorPort {
         undefined,
         this.deps.host?.log ?? new NoopHostLogger(),
       );
-      return await SdkMcpConnector.connectRemote(server, clientOptions, this.deps, headers);
+      return await this.connectRemote({ name, url }, clientOptions, headers);
     }
     return await SdkMcpConnector.connectStdio(server, clientOptions, this.deps);
   }
@@ -132,24 +133,22 @@ export class SdkMcpConnector implements McpConnectorPort {
    *
    * @param server 服务器配置（必须含 http/https url）。
    * @param clientOptions 客户端选项。
-   * @param deps 传输工厂注入缝（缺省用官方 HTTP / SSE 传输）。
+   * @param headers 已解析的请求头。
    * @returns 连接句柄。
    */
-  private static async connectRemote(
-    server: McpServerConfig,
+  private async connectRemote(
+    server: { readonly name: string; readonly url: string },
     clientOptions: SdkMcpClientOptions,
-    deps: SdkMcpConnectorDeps,
     headers: Record<string, string>,
   ): Promise<McpConnectionHandle> {
-    const url = server.url;
-    // connect() 仅在 url !== undefined 时进入远端形态，故 `url ?? ''` / `url ?? 缺失` 的兜底不可达。
-    /* v8 ignore next 4 */
-    if (!/^https?:\/\//i.test(url ?? '')) {
-      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
-        `MCP 服务器 "${String(server.name)}" 的 url 必须是 http/https（实际: ${String(url ?? `缺失`)}）`,
+    const { url } = server;
+    const deps = this.deps;
+    if (!/^https?:\/\//i.test(url)) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT,
+        `MCP 服务器 "${String(server.name)}" 的 url 必须是 http/https（实际: ${String(url)}）`,
       );
     }
-    const target = new URL(url as string);
+    const target = new URL(url);
     // CR P2：URL 内嵌凭据会进 SDK 传输日志/错误消息；密钥应走 headers。
     if (target.username !== '' || target.password !== '') {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, `MCP 服务器 "${String(server.name)}" 的 url 不得内嵌凭据（请走 headers 配置）`);

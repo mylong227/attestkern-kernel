@@ -453,9 +453,6 @@ export class McpHttpServer {
       if (!response.writableEnded) response.end();
     };
     this.transport.registerStream(id, (frame) => {
-      // 结构不可达：流在 `finish()` 与 `close` 处理器里都会先注销，本回调只在「已登记且
-      // 响应未收尾」的窗口内被调用，两个提前返回条件在运行时恒为 false。
-      /* v8 ignore next 1 */
       if (finished || response.writableEnded) return;
       response.write(McpSseResponseTransport.encode(frame));
       if (response.writableLength > McpHttpServer.MAX_SSE_BACKLOG_BYTES) {

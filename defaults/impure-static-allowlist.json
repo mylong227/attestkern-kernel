@@ -1,36 +1,7 @@
 {
   "version": 2,
   "note": "静态服务复核见 docs/STATIC_REVIEW.md。每项仅覆盖当前文件中的指定类、具名静态成员或字段。既有混合类按成员登记并列出移除条件，迁移后删除条目。",
-  "ioClasses": [
-    {
-      "file": "src/kernel/adapters/isolation/builtinWasmWorker.ts",
-      "class": "BuiltinWasmWorker",
-      "owner": "policy-safety",
-      "reason": "main 直接读取 workerData 和 parentPort",
-      "removeWhen": "2.3 保留线程入口，将执行交给接收数据和端口的实例"
-    },
-    {
-      "file": "src/kernel/adapters/isolation/isolationVmWorker.ts",
-      "class": "IsolationVmWorker",
-      "owner": "policy-safety",
-      "reason": "模块入口读取线程数据，run 管理超时",
-      "removeWhen": "2.3 保留入口接线，执行实例负责端口和定时器释放"
-    },
-    {
-      "file": "src/kernel/adapters/tool/code/codeSandboxWorker.ts",
-      "class": "CodeSandboxWorker",
-      "owner": "tools",
-      "reason": "模块入口接入 parentPort，类内用传入的端口运行沙箱",
-      "removeWhen": "2.3 保留线程入口，由执行实例管理消息和上下文"
-    },
-    {
-      "file": "src/kernel/maintenance/serveInstance.ts",
-      "class": "ServeInstance",
-      "owner": "evaluation-ops",
-      "reason": "写入、读取、清理服务实例登记",
-      "removeWhen": "2.3 服务实例接管登记文件的原子更新和退出清理"
-    }
-  ],
+  "ioClasses": [],
   "ioMembers": [],
   "mutableFields": []
 }

@@ -159,6 +159,10 @@
       "reason": "维护/GC 命令，由 maintenance 入口显式调用"
     },
     {
+      "file": "src/kernel/maintenance/serveInstanceRegistry.ts",
+      "reason": "maintenance 子路径由 ServeInstance 提供进程登记，MaintenanceRunner 调用同一实例巡检陈旧记录"
+    },
+    {
       "file": "src/protocols/acp/acpSessionRegistry.ts",
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },

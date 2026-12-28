@@ -1,212 +1,66 @@
 /**
- * `serve` **实例记录**（2026-10-15，销看板 §8.17 那条"未修边界"）。
- *
- * ## 为什么还要一个文件（`/healthz` 不是已经报 pid 了吗）
- *
- * §8.17 把"端口被占"从一句 `EADDRINUSE` 变成了可行动诊断，但那条路只在**有人应答**时成立：
- * 进程已经死了、端口被别人抢走、或用户根本不记得上次用的是哪个端口时，健康体什么都问不到。
- * 而排障第一问恰恰是"上一个跑在这台机器上的 serve 是谁、什么时候起的、在哪个工作区"。
- *
- * ## 三条纪律（都有判据）
- *
- * 1. **只删自己的记录**：`retire()` 核对记录里的 pid 与本进程一致才删——否则删掉的就是别人的记录，
- *    而"记录被顺手删了"比"记录陈旧"更难查（与 `WorkflowRunLock` 的"只删自己的锁"同口径）。
- * 2. **脏记录当"没有记录"**：非法 JSON / 缺字段 / pid 非正整数一律返回 `null`（fail-closed）——
- *    宁可说"我不知道上次是谁"，也不拿半条记录去误导排障。
- * 3. **pid 判活把 EPERM 当存活**：能发信号但没权限（EPERM）说明进程在，只是不属于我们；
- *    判死只在 ESRCH（或非 Windows 的等价错误）时成立。
- *
- * ## 它**不是**锁
- *
- * 记录不做互斥（真正的互斥是操作系统的端口绑定，任何自研锁都只会更弱）。它的价值是
- * **可识别 + 可清扫**：绑定成功后写下，正常退出时删掉，进程意外消失时由下次启动清扫。
- * 默认**绝不**因为记录存在就去杀任何进程。
+ * serve 绑定端口后登记进程，便于健康检查不可用时追查上一次启动的实例。
+ * 端口互斥由操作系统保证。登记不加锁，也不会终止任何进程。
+ * 临时端口可能不再复用，MaintenanceRunner 因此按目录清扫残留记录。
  */
-import {
-existsSync,
-mkdirSync,
-readFileSync,
-readdirSync,
-renameSync,
-rmSync,
-writeFileSync,
-} from 'node:fs';
-import { dirname, join } from 'node:path';
-import { AttestHome } from '../util/api/home.ts';
+import { serveInstanceRegistry } from './serveInstanceRegistry.ts';
 import type { ServeInstanceRecord } from "./serveInstance/serveInstanceRecord.ts";
 export type { ServeInstanceRecord } from "./serveInstance/serveInstanceRecord.ts";
 
-/** serve 实例记录：写、读、清扫、退役。 */
+/** 对外保留已发布的静态调用方式，登记文件由当前进程的 ServeInstanceRegistry 管理。 */
 export class ServeInstance {
-  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  // 公开静态入口没有实例构造路径。
   /* v8 ignore next */
   private constructor() {}
 
-  /**
-   * 记录目录（用户级：与 `daemon.pid` / 会话存档同一层，归属根由 `AttestHome` 裁决）。
-   * @param home 家目录（缺省按归属根解析；判据注入临时目录以保持离线与 hermetic）。
-   * @returns 记录目录绝对路径。
-   */
+  /** 用户级登记目录，与 daemon.pid 同属 AttestHome。 */
   public static dirOf(home?: string): string {
-    return AttestHome.dir(home);
+    return serveInstanceRegistry.dirOf(home);
   }
 
-  /**
-   * 某端口的记录文件路径（一端口一份，互不覆盖）。
-   * @param port 端口。
-   * @param home 家目录（缺省按归属根解析）。
-   * @returns 记录文件绝对路径。
-   */
+  /** 每个端口使用独立的登记路径。 */
   public static pathFor(port: number, home?: string): string {
-    return join(ServeInstance.dirOf(home), `serve-${String(port)}.pid`);
+    return serveInstanceRegistry.pathFor(port, home);
   }
 
-  /**
-   * 写下本实例记录（先写临时文件再 `rename` 换入：读者永远看不到半截 JSON）。
-   * @param record 记录内容。
-   * @param path 目标路径（缺省按 `record.port` 推导）。
-   * @returns 实际写入的路径。
-   */
+  /** 绑定成功后原子写入，返回实际路径。 */
   public static announce(record: ServeInstanceRecord, path?: string): string {
-    const target = path ?? ServeInstance.pathFor(record.port);
-    mkdirSync(dirname(target), { recursive: true });
-    const tmp = `${target}.${String(process.pid)}.tmp`;
-    writeFileSync(tmp, `${JSON.stringify(record, null, 2)}\n`, 'utf8');
-    renameSync(tmp, target);
-    return target;
+    return serveInstanceRegistry.announce(record, path);
   }
 
-  /**
-   * 读取记录（结构不合法一律当"没有记录"，不抛错、不半信）。
-   * @param path 记录文件路径。
-   * @returns 记录；缺失或脏数据时为 null。
-   */
+  /** 记录缺失、格式损坏或身份无效时返回 null。 */
   public static read(path: string): ServeInstanceRecord | null {
-    if (!existsSync(path)) return null;
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(readFileSync(path, 'utf8')) as unknown;
-    } catch {
-      return null;
-    }
-    if (parsed === null || typeof parsed !== 'object') return null;
-    const raw = parsed as Record<string, unknown>;
-    const pid = raw['pid'];
-    const port = raw['port'];
-    if (typeof pid !== 'number' || !Number.isInteger(pid) || pid <= 0) return null;
-    if (typeof port !== 'number' || !Number.isInteger(port) || port <= 0) return null;
-    return {
-      pid,
-      port,
-      host: typeof raw['host'] === 'string' ? raw['host'] : '',
-      startedAt: typeof raw['startedAt'] === 'string' ? raw['startedAt'] : '',
-      workspace: typeof raw['workspace'] === 'string' ? raw['workspace'] : '',
-      version: typeof raw['version'] === 'string' ? raw['version'] : '',
-    };
+    return serveInstanceRegistry.read(path);
   }
 
-  /**
-   * 进程是否存活：能发信号即存活（**EPERM 也算存活**——进程在，只是不属于我们）。
-   * @param pid PID。
-   * @param probe 发信号探针（缺省 `process.kill(pid, 0)`；判据注入以离线覆盖 EPERM/ESRCH 两条分支）。
-   * @returns 存活为 true；ESRCH（进程不存在）为 false。
-   */
-  public static isAlive(
-    pid: number,
-    probe: (pid: number) => void = (target) => process.kill(target, 0),
-  ): boolean {
-    if (!Number.isInteger(pid) || pid <= 0) return false;
-    try {
-      probe(pid);
-      return true;
-    } catch (error) {
-      // EPERM：进程存在但无权限发信号 ⇒ 存活。其余（ESRCH / EINVAL）按不存在处理。
-      return (error as NodeJS.ErrnoException).code === 'EPERM';
-    }
+  /** 默认用信号 0 探测，权限不足（EPERM）仍算存活。 */
+  public static isAlive(pid: number, probe?: (pid: number) => void): boolean {
+    return serveInstanceRegistry.isAlive(pid, probe);
   }
 
-  /**
-   * 退役本实例记录：**只删自己的**（记录里的 pid 必须是本进程）。
-   * @param path 记录文件路径。
-   * @returns 删掉了返回 true；不是自己的记录 / 没有记录返回 false。
-   */
+  /** 退出时仅删除当前 PID 的登记，返回是否已删除。 */
   public static retire(path: string): boolean {
-    const record = ServeInstance.read(path);
-    if (record === null || record.pid !== process.pid) return false;
-    rmSync(path, { force: true });
-    return true;
+    return serveInstanceRegistry.retire(path);
   }
 
-  /**
-   * 清扫**已死**进程留下的记录（自愈：不会让陈旧记录长期撒谎）。
-   *
-   * 活着的持有者记录**原样保留**（那是正在跑的实例，删了就是删别人的记录）。
-   * @param path 记录文件路径。
-   * @param aliveFn 存活判定（缺省 {@link ServeInstance.isAlive}；判据注入以离线覆盖两条分支）。
-   * @returns 是否清扫了、以及被清扫的那条记录（无记录时为 null）。
-   */
+  /** 保留存活进程的登记，返回清理结果与原记录。 */
   public static sweep(
     path: string,
-    aliveFn: (pid: number) => boolean = (pid) => ServeInstance.isAlive(pid),
+    aliveFn?: (pid: number) => boolean,
   ): { readonly swept: boolean; readonly record: ServeInstanceRecord | null } {
-    const record = ServeInstance.read(path);
-    if (record === null) {
-      return { swept: false, record: null };
-    }
-    if (aliveFn(record.pid)) {
-      return { swept: false, record };
-    }
-    rmSync(path, { force: true });
-    return { swept: true, record };
+    return serveInstanceRegistry.sweep(path, aliveFn);
   }
 
-  /**
-   * 全量清扫记录目录里**所有**死进程的 `serve-*.pid`（2026-10-26）。
-   *
-   * 为什么只有 `sweep` 不够：它只在「新 serve 起同一端口」时被调，而端口号来自**上一次启动
-   * 的临时选择**（`--port 0` 的高位端口如 58227、46449 几乎不会被重启）——本机实测积了 19 份
-   * 陈旧记录，每一份都要等到"恰好再用同一个端口"才有机会自愈，等于永远不会。维护巡检
-   * （`MaintenanceRunner`）按目录整体扫一遍，把判活失败的记录一次清完。
-   *
-   * 只认 `serve-*.pid` 命名；`daemon.pid` / `vault.key` 等同层文件不碰。
-   * @param home 家目录（缺省按归属根解析；判据注入临时目录）。
-   * @param aliveFn 存活判定（判据注入以离线覆盖）。
-   * @param dryRun true 只报告不删除（`gc --dry-run` 的审计面）。
-   * @returns 被清扫（dry-run 时为「将会被清扫」）的记录列表。
-   */
+  /** 遍历所有端口，清理陈旧或损坏的登记。dryRun 仅报告可识别的死进程记录。 */
   public static sweepAll(
     home?: string,
-    aliveFn: (pid: number) => boolean = (pid) => ServeInstance.isAlive(pid),
-    dryRun: boolean = false,
+    aliveFn?: (pid: number) => boolean,
+    dryRun?: boolean,
   ): readonly ServeInstanceRecord[] {
-    const dir = ServeInstance.dirOf(home);
-    let names: string[];
-    try {
-      names = readdirSync(dir);
-    } catch {
-      return [];
-    }
-    const swept: ServeInstanceRecord[] = [];
-    for (const name of names) {
-      if (!name.startsWith('serve-') || !name.endsWith('.pid')) continue;
-      const record = ServeInstance.read(join(dir, name));
-      if (record === null) {
-        // 脏记录当"没有记录"（与 read 的 fail-closed 同口径），但文件本身是本仓产物且已无意义，清掉。
-        if (!dryRun) rmSync(join(dir, name), { force: true });
-        continue;
-      }
-      if (aliveFn(record.pid)) continue;
-      if (!dryRun) rmSync(join(dir, name), { force: true });
-      swept.push(record);
-    }
-    return swept;
+    return serveInstanceRegistry.sweepAll(home, aliveFn, dryRun);
   }
 
-  /**
-   * 一行人可读描述（进日志/诊断提示，不含任何猜测）。
-   * @param record 记录。
-   * @returns 形如 `pid=1234 启动于 2026-10-15T… 工作区 D:\ws（serve-8787.pid）`。
-   */
+  /** 输出已知的进程、启动时间、工作区与登记文件。 */
   public static describe(record: ServeInstanceRecord): string {
     const parts = [`pid=${String(record.pid)}`];
     if (record.startedAt !== '') {

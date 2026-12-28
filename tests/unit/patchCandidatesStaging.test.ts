@@ -10,11 +10,12 @@ import { existsSync, lstatSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 
 import { PatchCandidatesTool } from '../../src/kernel/adapters/tool/fs/patchCandidatesTool.ts';
 import { stagedCandidateRunner } from '../../src/kernel/adapters/tool/fs/patchCandidatesTool/stagedCandidateRunner.ts';
 import { StagingWorkspace } from '../../src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts';
+import { StagingWorkspaceProvisioner } from '../../src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspaceProvisioner.ts';
 import { SelfVerifyPolicy } from '../../src/kernel/adapters/tool/verify/selfVerifyPolicy.ts';
 import type { TestCommandRunner } from '../../src/contracts/ports/runtime/testCommandRunner.ts';
 import type { TestRunOutcome } from '../../src/contracts/ports/runtime/testRunOutcome.ts';
@@ -93,6 +94,46 @@ class StagingRunner implements TestCommandRunner {
   }
 }
 
+test('隔离目录删除失败后仍能重试，不影响真实工作区', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-pc-cleanup-'));
+  const remove = vi.fn(rm).mockRejectedValueOnce(new Error('busy'));
+  try {
+    const workspace = new StagingWorkspace(root, remove);
+    await workspace.cleanup();
+    assert.equal(existsSync(root), true);
+    await workspace.cleanup();
+    assert.equal(existsSync(root), false);
+    assert.equal(remove.mock.calls.length, 2);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test.each([true, false])('依赖目录已存在时不覆盖，拒绝建链时保留可用副本，已存在=%s', async (exists) => {
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-pc-link-'));
+  const symlinkSync = vi.fn(() => { throw new Error('denied'); });
+  try {
+    const source = join(root, 'node_modules');
+    await mkdir(source);
+    await writeFile(join(root, 'calc.ts'), BROKEN);
+    const provisioner = new StagingWorkspaceProvisioner({
+      existsSync: (path) => path === source || exists,
+      symlinkSync,
+    });
+    const path = await provisioner.provision(root);
+    try {
+      assert.equal(symlinkSync.mock.calls.length, exists ? 0 : 1);
+      assert.equal(await readFile(join(path, 'calc.ts'), 'utf8'), BROKEN);
+      assert.equal(existsSync(source), true);
+    } finally {
+      await new StagingWorkspace(path).cleanup();
+    }
+    assert.equal(existsSync(path), false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('staging：候选只写临时拷贝，测试窗口内真实文件保持原文；胜出后再写回', async () => {
   const root = await mkdtemp(join(tmpdir(), 'attestkern-pc-stage-'));
   try {
@@ -136,6 +177,31 @@ test('staging：全部候选失败 ⇒ 真实工作区保持原文，且不需�
     await rm(root, { recursive: true, force: true });
   }
 });
+test.each([true, false])('前一个候选耗尽总预算时跳过剩余候选且保留原文，staging=%s', async (staging) => {
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-pc-budget-'));
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    const file = join(root, 'calc.ts');
+    await writeFile(file, BROKEN);
+    const run = vi.fn(async () => {
+      vi.setSystemTime(Date.now() + 600_000);
+      return { exitCode: 1, output: '', timedOut: false };
+    });
+    const result = await new PatchCandidatesTool(root, {
+      staging,
+      runner: { run },
+      policy: SelfVerifyPolicy.from({ command: 'npm test', timeoutMs: 5_000, maxOutputBytes: 4_096 }),
+    }).handle(callOf('budget', [patchOf(PLUS), patchOf(SWAPPED)]), ctxOf(root));
+    assert.equal(result.ok, false);
+    assert.match(result.error ?? '', /总测试预算耗尽，未运行/u);
+    assert.equal(run.mock.calls.length, 1);
+    assert.equal(await readFile(file, 'utf8'), BROKEN);
+  } finally {
+    vi.useRealTimers();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('staged runner：候选计算后目标被外部改动 ⇒ 不建隔离树、不跑测试', async () => {
   const root = await mkdtemp(join(tmpdir(), 'attestkern-pc-stage-'));
   try {

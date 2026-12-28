@@ -39,8 +39,16 @@ export class IsolationVmWorker {
   private static readonly IMPORT_PATTERN =
     /\bimport(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*(?:\n|$))*\(/u;
 
-  /** 纯静态类：入口由模块顶层启动，禁止实例化。 */
-  private constructor() {}
+  private readonly failures: Pick<NodeJS.EventEmitter, 'on' | 'off'>;
+  private readonly timers: Pick<typeof globalThis, 'setTimeout' | 'clearTimeout'>;
+
+  public constructor(
+    failures: Pick<NodeJS.EventEmitter, 'on' | 'off'>,
+    timers = { setTimeout, clearTimeout },
+  ) {
+    this.failures = failures;
+    this.timers = timers;
+  }
 
   /**
    * 启动 Worker 侧执行：挂进程级兜底、建受限上下文、求值并回传。
@@ -49,11 +57,16 @@ export class IsolationVmWorker {
    * @param data 源码 / 文件名 / 超时。
    * @returns 无返回值（结果经 `port.postMessage` 回传）。
    */
-  public static start(port: MessagePort, data: IsolationVmWorkerData): void {
+  public start(port: Pick<MessagePort, 'postMessage'> | null, data: IsolationVmWorkerData): void {
+    if (port === null) return;
+    let timer: NodeJS.Timeout | undefined;
     let settled = false;
     const settle = (message: IsolationVmWorkerMessage): void => {
       if (settled) return;
       settled = true;
+      if (timer !== undefined) this.timers.clearTimeout(timer);
+      this.failures.off('uncaughtException', onException);
+      this.failures.off('unhandledRejection', onRejection);
       try {
         port.postMessage(message);
       } catch (error) {
@@ -65,14 +78,16 @@ export class IsolationVmWorker {
       }
     };
     // 进程级兜底：这两类事件发生在 runInContext 返回之后，主线程接不住。
-    process.on('uncaughtException', (error: Error) => {
+    const onException = (error: unknown): void => {
       settle({ kind: 'failure', reason: `未捕获异常：${String(ErrorMessage.of(error))}` });
-    });
-    process.on('unhandledRejection', (reason: unknown) => {
+    };
+    const onRejection = (reason: unknown): void => {
       settle({ kind: 'failure', reason: `未处理的 Promise 拒绝：${String(ErrorMessage.of(reason))}` });
-    });
+    };
+    this.failures.on('uncaughtException', onException);
+    this.failures.on('unhandledRejection', onRejection);
     try {
-      IsolationVmWorker.run(data, settle);
+      timer = this.run(data, settle);
     } catch (error) {
       const message = ErrorMessage.of(error);
       if (/timed out|timeout/i.test(message)) {
@@ -92,12 +107,12 @@ export class IsolationVmWorker {
    *
    * @param data 源码 / 文件名 / 超时。
    * @param settle 一次性结算函数。
-   * @returns 无返回值（结果经 `settle` 回传）。
+   * @returns 延迟回传的定时器，失败先到时由调用方取消。
    */
-  private static run(
+  private run(
     data: IsolationVmWorkerData,
     settle: (message: IsolationVmWorkerMessage) => void,
-  ): void {
+  ): NodeJS.Timeout | undefined {
     if (IsolationVmWorker.IMPORT_PATTERN.test(data.code)) {
       settle({
         kind: 'denied',
@@ -155,14 +170,10 @@ export class IsolationVmWorker {
     }
     // 给「丢弃的 rejected Promise / 异步 import 崩溃」一个事件循环回合：进程级兜底先结算失败，
     // 成功路径只在没有失败时回传，避免把「刚炸过的载荷」报成 ok:true。
-    setTimeout(() => {
+    return this.timers.setTimeout(() => {
       settle({ kind: 'ok', value });
     }, 0);
   }
 }
 
-const entryPort = parentPort;
-/* v8 ignore next 3 */
-if (entryPort !== null) {
-  IsolationVmWorker.start(entryPort, workerData as IsolationVmWorkerData);
-}
+new IsolationVmWorker(process).start(parentPort, workerData as IsolationVmWorkerData);

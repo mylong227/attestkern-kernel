@@ -2,6 +2,7 @@ import http from 'node:http';
 import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
 import type { HostAuthGuard } from '../../contracts/ports/host/hostAuthGuard.ts';
 import { LoopbackHost } from '../../foundation/loopbackHost.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { AgUiEventStream } from './aguiEventStream.ts';
 import type { AgUiAgentRunner } from './aguiProtocol/agUiAgentRunner.ts';
 import type { AgUiEvent } from './aguiProtocol/agUiEvent.ts';
@@ -200,10 +201,7 @@ export class AgUiHttpServer {
       input = parsed as AgUiRunInput;
     } catch (error) {
       res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
-      // 结构不可达：`JSON.parse` 与上面的形状守卫抛出的都是 Error 子类，`String(error)` 臂
-      // 只服务 `unknown` 抛出值的类型收窄。
-      /* v8 ignore next 1 */
-      res.end(`invalid body: ${error instanceof Error ? error.message : String(error)}`);
+      res.end(`invalid body: ${ErrorMessage.of(error)}`);
       return;
     }
     if (this.authorize !== undefined && (await this.authorize(req, {

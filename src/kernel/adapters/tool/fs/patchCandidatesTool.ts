@@ -312,8 +312,6 @@ export class PatchCandidatesTool {
       });
     }
     const remaining = deadline - Date.now();
-    // 只有前序候选把 600s 总预算跑光才会出现（时间维度，单测不可稳定构造）。
-    /* v8 ignore next 8 */
     if (remaining <= 0) {
       return {
         index: candidate.index,

@@ -477,7 +477,9 @@ test('BrowserRequestGuard：拒绝缓存 / 允许重判 / fail-closed / 缓存�
 });
 
 test('BrowserRequestGuard：CDP Fetch 启用成功 / 不可用 / 拦截派发', async () => {
-  const guard = new BrowserRequestGuard(navigationStub((url) => (url.includes('blocked') ? 'no' : undefined)));
+  const guard = new BrowserRequestGuard(navigationStub((url) =>
+    url === '' || url.includes('blocked') ? 'no' : undefined,
+  ));
   const listeners = new Map<string, (params: unknown) => void>();
   const calls: { method: string; params: unknown }[] = [];
   let detached = 0;
@@ -489,14 +491,14 @@ test('BrowserRequestGuard：CDP Fetch 启用成功 / 不可用 / 拦截派发', 
       };
     },
     send: async (method: string, params: unknown) => {
-      if (method === 'Fetch.enable' && failEnable) throw new Error('unsupported');
-      if (method === 'Fetch.continueRequest' && failContinue) throw new Error('session-gone');
+      if (method === 'Fetch.enable' && failEnable !== undefined) throw failEnable;
+      if (method === 'Fetch.continueRequest' && failContinue !== undefined) throw failContinue;
       calls.push({ method, params });
       return {};
     },
   } as unknown as CdpClient;
-  let failEnable = false;
-  let failContinue = false;
+  let failEnable: unknown;
+  let failContinue: unknown;
 
   assert.equal(await guard.attachCdp(client, 'page-1'), true);
   const paused = listeners.get('Fetch.requestPaused');
@@ -517,16 +519,34 @@ test('BrowserRequestGuard：CDP Fetch 启用成功 / 不可用 / 拦截派发', 
   await Promise.resolve();
   assert.equal(calls.length, before);
 
-  failContinue = true;
-  paused?.({ requestId: 'r3', request: { url: 'https://allowed-again' } });
-  await Promise.resolve();
-  await Promise.resolve();
-  await Promise.resolve();
-  failContinue = false;
+  paused?.({ requestId: 'no-url' });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.deepEqual(calls.at(-1), {
+    method: 'Fetch.failRequest', params: { requestId: 'no-url', errorReason: 'BlockedByClient' },
+  });
 
-  failEnable = true;
-  assert.equal(await guard.attachCdp(client, undefined), false);
-  assert.equal(detached, 1);
+  const verdict = vi.spyOn(guard, 'verdictOf');
+  for (const fault of [new Error('guard failure'), 'guard unavailable']) {
+    verdict.mockRejectedValueOnce(fault);
+    const requestId = String(fault);
+    paused?.({ requestId, request: { url: 'https://allowed' } });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.deepEqual(calls.at(-1), {
+      method: 'Fetch.failRequest', params: { requestId, errorReason: 'BlockedByClient' },
+    });
+  }
+  verdict.mockRestore();
+
+  for (const fault of [new Error('session-gone'), 'disconnected']) {
+    failContinue = fault;
+    paused?.({ requestId: 'r3', request: { url: 'https://allowed-again' } });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    failContinue = undefined;
+    const previous = detached;
+    failEnable = fault;
+    assert.equal(await guard.attachCdp(client, undefined), false);
+    assert.equal(detached, previous + 1);
+  }
 });
 
 test('BrowserRequestGuard：Playwright route 不可用 / 拒绝 / 放行', async () => {

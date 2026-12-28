@@ -23,6 +23,8 @@ export class StagingWorkspaceProvisioner {
     'coverage',
   ]);
 
+  public constructor(private readonly links = { existsSync, symlinkSync }) {}
+
   /**
    * 复制真实工作区到临时目录。
    *
@@ -77,13 +79,11 @@ export class StagingWorkspaceProvisioner {
    */
   private linkIfPresent(root: string, staging: string, name: string): void {
     const source = join(root, name);
-    if (!existsSync(source)) return;
+    if (!this.links.existsSync(source)) return;
     const destination = join(staging, name);
-    /* v8 ignore next 1 */
-    if (existsSync(destination)) return;
+    if (this.links.existsSync(destination)) return;
     try {
-      symlinkSync(source, destination, process.platform === 'win32' ? 'junction' : 'dir');
-    /* v8 ignore start */
+      this.links.symlinkSync(source, destination, process.platform === 'win32' ? 'junction' : 'dir');
     } catch (error) {
       // 链接失败不阻断：没有依赖目录时测试会自己报「找不到模块」，比拒绝整个候选更可诊断。
       log.warn('tool.patch_candidates.staging.link_failed', {
@@ -92,6 +92,5 @@ export class StagingWorkspaceProvisioner {
         error: String(ErrorMessage.of(error)),
       });
     }
-    /* v8 ignore stop */
   }
 }

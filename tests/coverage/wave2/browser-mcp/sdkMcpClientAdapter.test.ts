@@ -418,6 +418,8 @@ test('listPrompts / getPrompt：参数模板归一与非字符串实参丢弃', 
   });
   assert.deepEqual(prompts[1], { name: '', arguments: [] });
   assert.deepEqual(prompts[2], { name: '', arguments: [] });
+  fake.FakeClient.nextPrompts = {};
+  assert.deepEqual(await adapter.listPrompts(), []);
 
   const text = await adapter.getPrompt('summarize', {
     text: 'hi',

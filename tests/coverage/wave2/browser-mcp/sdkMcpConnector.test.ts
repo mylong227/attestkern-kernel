@@ -225,6 +225,26 @@ test('远端：http(s) 优先 StreamableHTTP，携带合并后的请求头', asy
   assert.equal(transport.closes, 1);
 });
 
+test('远端：解析请求头期间配置发生变化时仍使用本次选定的地址', async () => {
+  connectSpy().mockResolvedValue(asClient(new FakeClient()));
+  const targets: string[] = [];
+  const connector = new SdkMcpConnector({}, {
+    createStreamableHttpTransport: (target) => {
+      targets.push(target.href);
+      return transportOf() as unknown as Transport;
+    },
+  });
+  const server = { name: 'first', url: 'https://first.invalid/mcp' };
+  const pending = connector.connect(server);
+  server.url = 'https://second.invalid/mcp';
+  const handle = await pending;
+  try {
+    assert.deepEqual(targets, ['https://first.invalid/mcp']);
+  } finally {
+    handle.close();
+  }
+});
+
 test('远端：StreamableHTTP 失败回落 SSE（如实降级）', async () => {
   const client = new FakeClient();
   const httpTransport = transportOf();

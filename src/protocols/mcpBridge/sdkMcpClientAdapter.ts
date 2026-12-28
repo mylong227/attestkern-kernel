@@ -276,8 +276,6 @@ export class SdkMcpClientAdapter implements McpClientPort {
     const result = (await this.request(() =>
       this.client.listPrompts(undefined, this.requestOptions()),
     )) as { readonly prompts?: readonly unknown[] };
-    // 第三方契约边界：SDK 的 listPrompts 恒带 prompts 字段；`?? []` 只兜 SDK 版本漂移。
-    /* v8 ignore next 1 */
     return (result.prompts ?? []).map((entry) => SdkMcpClientAdapter.promptOf(entry));
   }
 

@@ -483,7 +483,17 @@ const writeMessage = (message) => {
   process.stdout.write(payload);
 };
 const notification = (method, params) => writeMessage({ jsonrpc: '2.0', method, params });
+let requester;
 const dispatch = (message) => {
+  if (message.method === 'ask-client') {
+    requester = message.id;
+    writeMessage({ jsonrpc: '2.0', id: 99, method: 'server/register' });
+    return;
+  }
+  if (requester !== undefined && message.id === 99 && message.method === undefined) {
+    writeMessage({ jsonrpc: '2.0', id: requester, result: message.result });
+    return;
+  }
   const handler = handlers[message.method];
   if (message.id !== undefined) {
     if (handler === undefined) {
@@ -632,6 +642,20 @@ setInterval(() => {}, 1000);
   frameConnection.forceClose();
 });
 
+test('LspJsonRpcConnection：没有应答器时反向请求收到空对象，连接仍可用', async () => {
+  const connection = new LspJsonRpcConnection({
+    command: process.execPath,
+    args: [writeScript(FIXTURE_SERVER)],
+  });
+  connection.start();
+  try {
+    assert.deepEqual(await connection.request('ask-client', {}), {});
+    assert.equal(await connection.request('echo', 'ready'), 'ready');
+  } finally {
+    connection.forceClose();
+  }
+});
+
 test('LspJsonRpcConnection：非法 JSON 帧整帧丢弃、服务器请求被应答、通知转发', async () => {
   notifications.length = 0;
   const script = writeScript(`
@@ -729,6 +753,20 @@ ${ADAPTER_FIXTURE}
     await port.shutdown();
   }
   assert.equal(port.ready, false);
+});
+
+test('LspProcessAdapter：省略启动参数和超时时，启动失败按空参数收尾', async () => {
+  const dir = makeTempDir();
+  const serverCommand = join(dir, 'missing-language-server');
+  const adapter = new LspProcessAdapter({ serverCommand, rootUri: LspUri.fileToUri(dir) });
+  try {
+    await assert.rejects(adapter.workspaceSymbols('missing'));
+    const [command, args] = vi.mocked(spawn).mock.calls.at(-1)!;
+    assert.equal(command, serverCommand);
+    assert.deepEqual(args, []);
+  } finally {
+    await adapter.shutdown();
+  }
 });
 
 test('LspProcessAdapter：导航 / 悬停 / 符号 / 代码操作全链路', async () => {

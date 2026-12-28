@@ -6,14 +6,12 @@
  * 资源边界仍由 worker 线程 + 硬超时 terminate 兜底（vm 不是强安全边界）。
  */
 import { createContext, runInContext } from 'node:vm';
-import { parentPort, workerData, type MessagePort } from 'node:worker_threads';
+import { parentPort, workerData } from 'node:worker_threads';
 import type { SandboxToHost } from "./codeSandboxWorker/sandboxToHost.ts";
 import type { HostReply } from "./codeSandboxWorker/hostReply.ts";
 import type { SandboxWorkerData } from "./codeSandboxWorker/sandboxWorkerData.ts";
 
-/**
- * 代码沙箱 Worker（纯静态类：入口由模块顶层启动，禁止实例化）。
- */
+/** 每个沙箱独立监听宿主端口，程序结束时解除订阅。 */
 export class CodeSandboxWorker {
   /** 累计日志字符预算（超出后只保留尾部）。 */
   public static readonly MAX_LOG_CHARS = 256 * 1024;
@@ -29,17 +27,23 @@ export class CodeSandboxWorker {
     return `\n…[输出已截断]`;
   }
 
-  /** 纯静态类：全部入口均为 static，任何路径都不会实例化。 */
-  /* v8 ignore next 1 */
-  private constructor() {}
+  private readonly port: {
+    on(event: 'message', listener: (reply: HostReply) => void): void;
+    off(event: 'message', listener: (reply: HostReply) => void): void;
+    postMessage(message: SandboxToHost): void;
+  };
+
+  public constructor(port: CodeSandboxWorker['port']) {
+    this.port = port;
+  }
 
   /**
    * 启动沙箱：挂监听、定义全局能力、执行程序体。
-   * @param port 与宿主通信的端口（生产为 `parentPort`，测试可注入假端口）。
    * @param code 待执行的程序体（async 函数体语义）。
    * @returns 无返回值（结果经 `done` 消息回传）。
    */
-  public static start(port: MessagePort, code: string): void {
+  public start(code: string): void {
+    const port = this.port;
     const pending = new Map<
       number,
       { readonly resolve: (value: string) => void; readonly reject: (reason: string) => void }
@@ -75,7 +79,7 @@ export class CodeSandboxWorker {
         } satisfies SandboxToHost);
       });
 
-    port.on('message', (reply: HostReply) => {
+    const onReply = (reply: HostReply): void => {
       if (reply.kind !== 'result') return;
       const waiter = pending.get(reply.seq);
       if (waiter === undefined) return;
@@ -88,11 +92,12 @@ export class CodeSandboxWorker {
         // 上下文内由 `call` 外壳重新构造 context-realm 的 Error（见 runProgram）。
         waiter.reject(reply.error ?? `工具调用失败`);
       }
-    });
+    };
+    port.on('message', onReply);
 
     const run = async (): Promise<void> => {
       try {
-        const returned = await CodeSandboxWorker.runProgram(code, call, appendLog);
+        const returned = await this.runProgram(code, call, appendLog);
         const returnedText = returned === undefined ? '' : CodeSandboxWorker.textOf(returned);
         port.postMessage({
           kind: 'done',
@@ -106,6 +111,9 @@ export class CodeSandboxWorker {
           ok: false,
           output: CodeSandboxWorker.renderOutput(logs, reason),
         } satisfies SandboxToHost);
+      } finally {
+        port.off('message', onReply);
+        pending.clear();
       }
     };
     void run();
@@ -120,7 +128,7 @@ export class CodeSandboxWorker {
    * @param log 宿主日志桥。
    * @returns 程序返回值（已 await）。
    */
-  private static runProgram(
+  private runProgram(
     code: string,
     call: (name: string, args?: unknown) => Promise<string>,
     log: (value: unknown) => void,
@@ -193,5 +201,5 @@ export class CodeSandboxWorker {
 const entryPort = parentPort;
 if (entryPort !== null) {
   const data = workerData as SandboxWorkerData | null;
-  CodeSandboxWorker.start(entryPort, String(data?.code ?? ''));
+  new CodeSandboxWorker(entryPort).start(String(data?.code ?? ''));
 }

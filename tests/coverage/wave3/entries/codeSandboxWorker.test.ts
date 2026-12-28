@@ -2,7 +2,7 @@
  * Wave3 / entries：`codeSandboxWorker.ts`（代码沙箱 Worker 入口）的可测化判据。
  *
  * 判据口径：不 spawn 真实 worker_threads——用 `EventEmitter + postMessage 捕获` 的假
- * MessagePort 调用 `CodeSandboxWorker.start(port, code)`，驱动 call/result 与 done；
+ * MessagePort 调用 `new CodeSandboxWorker(port).start(code)`，驱动 call/result 与 done；
  * 程序体在真实 `node:vm` 隔离上下文里执行（不是 mock），因此越权逃逸、日志截断、
  * 实参归整都按生产路径走。
  *
@@ -10,15 +10,14 @@
  */
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import type { MessagePort } from 'node:worker_threads';
 import { test, vi } from 'vitest';
 
 import { CodeSandboxWorker } from '../../../../src/kernel/adapters/tool/code/codeSandboxWorker.ts';
 import type { HostReply } from '../../../../src/kernel/adapters/tool/code/codeSandboxWorker/hostReply.ts';
 import type { SandboxToHost } from '../../../../src/kernel/adapters/tool/code/codeSandboxWorker/sandboxToHost.ts';
 
-/** 假端口（只用到 postMessage/on）。 */
-interface FakePort {
+/** 每个沙箱持有独立的消息端口。 */
+interface FakePort extends EventEmitter {
   readonly messages: SandboxToHost[];
   postMessage(message: unknown): void;
 }
@@ -43,7 +42,7 @@ type DoneMessage = Extract<SandboxToHost, { readonly kind: 'done' }>;
 
 /** 假端口的观测面。 */
 interface Harness {
-  readonly port: MessagePort;
+  readonly port: FakePort;
   readonly messages: SandboxToHost[];
   readonly done: Promise<DoneMessage>;
   reply(reply: HostReply): void;
@@ -56,14 +55,14 @@ const harnessOf = (): Harness => {
   const done = new Promise<DoneMessage>((resolve) => {
     settleDone = resolve;
   });
-  const port = emitter as unknown as MessagePort;
-  (port as unknown as { postMessage(message: unknown): void }).postMessage = (
-    message: unknown,
-  ): void => {
-    const typed = message as SandboxToHost;
-    messages.push(typed);
-    if (typed.kind === 'done') settleDone?.(typed);
-  };
+  const port = Object.assign(emitter, {
+    messages,
+    postMessage(message: unknown): void {
+      const typed = message as SandboxToHost;
+      messages.push(typed);
+      if (typed.kind === 'done') settleDone?.(typed);
+    },
+  });
   return {
     port,
     messages,
@@ -89,7 +88,7 @@ const hostify = <T>(value: T): T => structuredClone(value);
 
 const startWith = (code: string): Harness => {
   const harness = harnessOf();
-  CodeSandboxWorker.start(harness.port, code);
+  new CodeSandboxWorker(harness.port).start(code);
   return harness;
 };
 
@@ -289,11 +288,24 @@ test('程序体抛宿主 SyntaxError（宿主 realm）→ done ok:false 且带 s
   assert.ok(done.output.includes('SyntaxError'));
 });
 
+test('并行沙箱可以复用同一序号，完成后只解除各自监听', async () => {
+  const first = startWith("return await call('echo');");
+  const second = startWith("return await call('echo');");
+  await waitFor(() => callsOf(first).length === 1 && callsOf(second).length === 1);
+  second.reply({ kind: 'result', seq: 0, ok: true, output: 'second' });
+  assert.deepEqual(await second.done, { kind: 'done', ok: true, output: 'second' });
+  assert.equal(second.port.listenerCount('message'), 0);
+  assert.equal(first.port.listenerCount('message'), 1);
+  first.reply({ kind: 'result', seq: 0, ok: true, output: 'first' });
+  assert.deepEqual(await first.done, { kind: 'done', ok: true, output: 'first' });
+  assert.equal(first.port.listenerCount('message'), 0);
+});
+
 test('未捕获的宿主错误（log 桥抛错）→ done ok:false 且带宿主 stack', async () => {
   const harness = harnessOf();
-  const original = (harness.port as unknown as { postMessage(message: unknown): void }).postMessage;
+  const original = harness.port.postMessage;
   let faulted = false;
-  (harness.port as unknown as { postMessage(message: unknown): void }).postMessage = (
+  harness.port.postMessage = (
     message: unknown,
   ): void => {
     if ((message as { kind?: string }).kind === 'log' && !faulted) {
@@ -302,9 +314,10 @@ test('未捕获的宿主错误（log 桥抛错）→ done ok:false 且带宿主 
     }
     original(message);
   };
-  CodeSandboxWorker.start(harness.port, `log('boom'); return 'unreachable';`);
+  new CodeSandboxWorker(harness.port).start(`log('boom'); return 'unreachable';`);
   const done = await harness.done;
   assert.equal(done.ok, false);
+  assert.equal(harness.port.listenerCount('message'), 0);
   assert.ok(done.output.includes('HOST_BRIDGE_FAULT'));
   assert.ok(done.output.includes('codeSandboxWorker'), '应有宿主 stack 帧');
 });
@@ -352,7 +365,7 @@ test('call：宿主回 ok:true 但没带 output → 以空串 resolve', async ()
 
 test('入口守卫：parentPort 非空（真 worker 线程）时用 workerData.code 启动沙箱', async () => {
   const harness = harnessOf();
-  mockState.parentPort = harness.port as unknown as FakePort;
+  mockState.parentPort = harness.port;
   mockState.workerData = { code: `log('worker'); return 2;` };
   try {
     vi.resetModules();
@@ -365,7 +378,7 @@ test('入口守卫：parentPort 非空（真 worker 线程）时用 workerData.c
 
 test('入口守卫：workerData 缺失时按空程序体执行（String(undefined ?? "")）', async () => {
   const harness = harnessOf();
-  mockState.parentPort = harness.port as unknown as FakePort;
+  mockState.parentPort = harness.port;
   mockState.workerData = null;
   try {
     vi.resetModules();
@@ -378,7 +391,7 @@ test('入口守卫：workerData 缺失时按空程序体执行（String(undefine
 
 test('未捕获的宿主 Error 无 stack 时退回 message（error.stack ?? error.message）', async () => {
   const harness = harnessOf();
-  const portFace = harness.port as unknown as { postMessage(message: unknown): void };
+  const portFace = harness.port;
   const original = portFace.postMessage;
   let faulted = false;
   portFace.postMessage = (message: unknown): void => {
@@ -390,7 +403,7 @@ test('未捕获的宿主 Error 无 stack 时退回 message（error.stack ?? erro
     }
     original(message);
   };
-  CodeSandboxWorker.start(harness.port, `log('boom');`);
+  new CodeSandboxWorker(harness.port).start(`log('boom');`);
   assert.deepEqual(await harness.done, { kind: 'done', ok: false, output: 'boom\nNO_STACK' });
 });
 

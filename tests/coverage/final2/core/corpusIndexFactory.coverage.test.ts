@@ -10,9 +10,10 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 
 import { CorpusIndexFactory } from '../../../../src/kernel/context/corpusIndexFactory.ts';
+import { CorpusWalker } from '../../../../src/kernel/context/corpusWalker.ts';
 import { CorpusIndexCache } from '../../../../src/kernel/context/corpusIndexCache.ts';
 import { DEFAULT_TTL_MS } from '../../../../src/kernel/context/corpusIndexCache/corpusIndexCacheOptions.ts';
 import { RepoMapInjectorFactory } from '../../../../src/kernel/composition/repoMapInjectorFactory.ts';
@@ -119,6 +120,26 @@ test('CorpusIndexFactory.buildFresh / buildFreshAsync：成功路径返回语料
     assert.ok(async.corpus.files.length > 0);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CorpusIndexFactory：同步和异步遍历遇到非 Error 或缺失堆栈均返回 null', async () => {
+  const walker = new CorpusWalker();
+  const factory = new CorpusIndexFactory(walker);
+  const noStack = new Error('no stack');
+  delete noStack.stack;
+  const sync = vi.spyOn(walker, 'walk');
+  const asyncWalk = vi.spyOn(walker, 'walkAsync');
+  try {
+    for (const fault of ['reader unavailable', noStack]) {
+      sync.mockImplementationOnce(() => { throw fault; });
+      asyncWalk.mockRejectedValueOnce(fault);
+      assert.equal(factory.buildFresh(tmpdir()), null);
+      assert.equal(await factory.buildFreshAsync(tmpdir()), null);
+    }
+  } finally {
+    sync.mockRestore();
+    asyncWalk.mockRestore();
   }
 });
 

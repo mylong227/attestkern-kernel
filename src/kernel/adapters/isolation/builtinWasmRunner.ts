@@ -136,19 +136,16 @@ export class BuiltinWasmRunner {
         `模块内存声明不可解析：${String(memoryScan.reason)}`,
       );
     }
-    const declared = memoryScan.memories.find((memory) => memory.maxPages === undefined);
-    if (declared !== undefined) {
-      return BuiltinWasmRunner.deny(
-        'payload-unsupported',
-        `模块声明了**无上限**线性内存（limits 未给 max ⇒ 可无限 grow）：本档要求内存有上限，拒绝执行`,
-      );
+    let worst = 0;
+    for (const { maxPages } of memoryScan.memories) {
+      if (maxPages === undefined) {
+        return BuiltinWasmRunner.deny(
+          'payload-unsupported',
+          `模块声明了**无上限**线性内存（limits 未给 max ⇒ 可无限 grow）：本档要求内存有上限，拒绝执行`,
+        );
+      }
+      worst = Math.max(worst, maxPages * WASM_PAGE_BYTES);
     }
-    const worst = memoryScan.memories.reduce(
-      // 上一段已拒绝所有「maxPages 未声明」的内存，故此处 maxPages 必有值；`?? 0` 只为类型收口。
-      /* v8 ignore next 1 */
-      (bytesMax, memory) => Math.max(bytesMax, (memory.maxPages ?? 0) * WASM_PAGE_BYTES),
-      0,
-    );
     if (worst > this.maxMemoryBytes) {
       return BuiltinWasmRunner.deny(
         'payload-unsupported',
@@ -191,7 +188,6 @@ export class BuiltinWasmRunner {
       const finish = (result: IsolationResult<T>): void => {
         // 竞态：超时 terminate 之后，worker 仍可能再投递一条 message（或反向）；
         // 首次结算后忽略后续，保证 Promise 只 resolve 一次。
-        /* v8 ignore next 1 */
         if (settled) return;
         settled = true;
         clearTimeout(timer);

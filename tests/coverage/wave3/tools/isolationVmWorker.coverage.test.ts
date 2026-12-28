@@ -3,11 +3,11 @@
  *
  * Worker 正常由 `IsolationLadder` 以独立线程拉起；这里直接调用 `start` 并注入捕获端口，
  * 把「成功 / 文本闸门 / 未自求值 / thenable / 超时 / 普通异常 / 未处理拒绝 / 回传失败」
- * 八条分支拉进覆盖率。进程级监听在每个用例后按基线差集移除，避免污染后续测试。
+ * 八条分支拉进覆盖率。回传时验证 Worker 已释放自己的进程级监听。
  */
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { test } from 'vitest';
-import type { MessagePort } from 'node:worker_threads';
 
 import { IsolationVmWorker } from '../../../../src/kernel/adapters/isolation/isolationVmWorker.ts';
 import type { IsolationVmWorkerData } from '../../../../src/kernel/adapters/isolation/isolationVmWorker/isolationVmWorkerData.ts';
@@ -80,20 +80,35 @@ const runWorker = async (
   data: IsolationVmWorkerData,
   port: CapturePort = new CapturePort(),
 ): Promise<IsolationVmWorkerMessage> => {
-  const baselineUncaught = new Set(process.listeners('uncaughtException'));
-  const baselineUnhandled = new Set(process.listeners('unhandledRejection'));
-  try {
-    IsolationVmWorker.start(port as unknown as MessagePort, data);
-    return await port.next();
-  } finally {
-    for (const listener of process.listeners('uncaughtException')) {
-      if (!baselineUncaught.has(listener)) process.removeListener('uncaughtException', listener);
-    }
-    for (const listener of process.listeners('unhandledRejection')) {
-      if (!baselineUnhandled.has(listener)) process.removeListener('unhandledRejection', listener);
-    }
-  }
+  const baselineUncaught = process.listeners('uncaughtException');
+  const baselineUnhandled = process.listeners('unhandledRejection');
+  new IsolationVmWorker(process).start(port, data);
+  const result = await port.next();
+  assert.deepEqual(process.listeners('uncaughtException'), baselineUncaught);
+  assert.deepEqual(process.listeners('unhandledRejection'), baselineUnhandled);
+  return result;
 };
+
+test('IsolationVmWorker：异步失败先结算，仅解绑本实例监听，其他线程正常回传', async () => {
+  const failed = new EventEmitter();
+  const healthy = new EventEmitter();
+  const first = new CapturePort();
+  const second = new CapturePort();
+  const unrelated = (): void => {};
+  failed.on('uncaughtException', unrelated);
+  // EventEmitter 已复制本轮回调，再入的异常先完成结算，随后抵达的拒绝不得覆盖结果。
+  failed.once('unhandledRejection', () => failed.emit('uncaughtException', new Error('isolated')));
+  const data = { code: '42', filename: 'isolated.js', timeoutMs: RESULT_TIMEOUT_MS };
+  new IsolationVmWorker(failed).start(first, data);
+  new IsolationVmWorker(healthy).start(second, data);
+  failed.emit('unhandledRejection', new Error('late rejection'));
+  assert.deepEqual(failed.listeners('uncaughtException'), [unrelated]);
+  assert.equal(failed.listenerCount('unhandledRejection'), 0);
+  assert.deepEqual(await second.next(), { kind: 'ok', value: 42 });
+  assert.deepEqual(first.messages, [{ kind: 'failure', reason: '未捕获异常：isolated' }]);
+  assert.equal(healthy.listenerCount('uncaughtException'), 0);
+  assert.equal(healthy.listenerCount('unhandledRejection'), 0);
+});
 
 test('IsolationVmWorker：成功路径回传结构化克隆值', async () => {
   const message = await runWorker({ code: '(() => 6 * 7)()', filename: 'ok.js', timeoutMs: RESULT_TIMEOUT_MS });

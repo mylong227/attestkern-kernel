@@ -63,9 +63,7 @@ export class LspProcessAdapter implements LspPort {
   private conn: LspJsonRpcConnection | undefined;
   /** 进行中的启动握手 Promise（并发调用共享同一次启动，避免重复 spawn）。 */
   private starting: Promise<void> | undefined;
-  /** 已发送过 didOpen 的文件集合（会话生命周期内每文件只 open 一次）。 */
-  private readonly opened = new Set<string>();
-  /** 各文件当前文档版本（didChange 需要严格递增，否则服务器会拒收）。 */
+  /** 记录已打开文件的当前版本，didOpen 从 1 开始，didChange 严格递增。 */
   private readonly versions = new Map<string, number>();
   /** 诊断收集器（订阅推送 → 归一化 → 缓存 → 唤醒等待者）。
    * 单独成类是因为本类当时已 609 行 / 32 方法，越过「一文件一类 + 上帝类」红线。 */
@@ -229,7 +227,6 @@ export class LspProcessAdapter implements LspPort {
     const conn = this.conn;
     this.conn = undefined;
     this.starting = undefined;
-    this.opened.clear();
     this.versions.clear();
     this.collector.clear();
     if (conn === undefined) {
@@ -307,25 +304,20 @@ export class LspProcessAdapter implements LspPort {
    * @returns 无返回值。
    */
   private async startConnection(): Promise<void> {
-    this.opened.clear();
+    this.versions.clear();
     const conn = new LspJsonRpcConnection({
       command: this.cfg.serverCommand,
-      // 集成边界：缺省 args 的形态需要真实语言服务器进程（本机无 LSP 服务器；fake 脚本必须经 serverArgs 传入）。
-      /* v8 ignore next 1 */
       args: this.cfg.serverArgs ?? [],
       answerServerRequest: (method) => this.answerServerRequest(method),
       // 订阅服务器推送：诊断是被「推」过来的，不订阅就永远拿不到（原实现整类忽略）。
       onNotification: (method, params) => this.onServerNotification(method, params),
-      /* v8 ignore next 1 */
       ...(this.requestTimeoutMs !== undefined ? { requestTimeoutMs: this.requestTimeoutMs } : {}),
     });
     this.conn = conn;
     conn.start();
     try {
       await conn.request('initialize', {
-        // `process.pid` 在 Node 进程内恒为 number；`?? 0` 只为类型收口。
-        /* v8 ignore next 1 */
-        processId: process.pid ?? 0,
+        processId: process.pid,
         rootUri: this.cfg.rootUri,
         // 只声明本适配器**确实会发**的请求能力（workspaceSymbol 于 2026-09-19 补齐），
         // 不虚报 documentSymbol/codeAction 之外的项，避免服务器按虚假能力改变应答行为。
@@ -352,11 +344,10 @@ export class LspProcessAdapter implements LspPort {
    * @returns 同步完成
    */
   private async didOpen(file: string): Promise<void> {
-    if (this.opened.has(file)) {
+    if (this.versions.has(file)) {
       await this.syncDocument(file);
       return;
     }
-    this.opened.add(file);
     this.versions.set(file, 1);
     let text = '';
     try {
@@ -387,13 +378,12 @@ export class LspProcessAdapter implements LspPort {
    * @returns 同步完成
    */
   private async syncDocument(file: string): Promise<void> {
-    if (!this.opened.has(file)) {
+    const previous = this.versions.get(file);
+    if (previous === undefined) {
       await this.didOpen(file);
       return;
     }
-    // opened.has(file) 只在 didOpen 成功后成立，didOpen 同时写入 versions=1，故 `?? 1` 右支不可达。
-    /* v8 ignore next 1 */
-    const version = (this.versions.get(file) ?? 1) + 1;
+    const version = previous + 1;
     this.versions.set(file, version);
     let text = '';
     try {

@@ -40,8 +40,6 @@ export class StagedCandidateRunner {
   }): Promise<CandidateRun> {
     const { root, candidate, command, timeoutMs, deadline, context, runner } = options;
     const remaining = deadline - this.now();
-    // 时间维度不可稳定构造（前序候选已耗尽 600s 总预算）。
-    /* v8 ignore next 8 */
     if (remaining <= 0) {
       return {
         index: candidate.index,
