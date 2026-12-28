@@ -4,6 +4,7 @@ import { test } from 'vitest';
 import { BOOLEAN_FIELDS, ENUM_VALUES, STRING_FIELDS } from '../../../src/kernel/config/configFieldSpecs.ts';
 import { ConfigFieldGuard } from '../../../src/kernel/config/configError/configFieldGuard.ts';
 import { ConfigError } from '../../../src/contracts/errors/configError.ts';
+import { extensionSettingsSlice } from '../../../src/kernel/config/slices/extensionSettingsSlice.ts';
 import { contextSettingsSlice } from '../../../src/kernel/config/slices/contextSettingsSlice.ts';
 import { accessPolicySlice } from '../../../src/kernel/config/slices/accessPolicySlice.ts';
 import { SLICE_OWNED_FILE_KEYS } from '../../../src/kernel/config/configError/configSliceFieldGuard.ts';
@@ -21,6 +22,7 @@ test('已迁字段集合由 slice 的 fileKeys 派生，未硬编码第二份清
   for (const key of [
     ...modelAccessSlice.fileKeys, ...costBudgetSlice.fileKeys, ...turnLimitsSlice.fileKeys,
     ...runtimeLimits.slice.fileKeys, ...accessPolicySlice.fileKeys, ...contextSettingsSlice.fileKeys,
+    ...extensionSettingsSlice.fileKeys,
   ]) {
     assert.ok(SLICE_OWNED_FILE_KEYS.has(key), `应包含 ${key}`);
     const grouped: readonly string[] = Object.values(CONFIG_FILE_GROUPS).flat();
@@ -116,7 +118,7 @@ test('切片声明的 fileKeys 进入文件面白名单，声明与校验不再�
   assert.equal(normalized.modelRetryBaseDelayMs, 250);
   assert.equal(normalized.costBudgetOnExceed, 'warn');
   assert.throws(() => ConfigValidation.normalizeConfig({ longTermMemoryScope: 'team' }), /longTermMemoryScope/);
-  for (const key of [...modelAccessSlice.fileKeys, ...contextSettingsSlice.fileKeys]) {
+  for (const key of [...modelAccessSlice.fileKeys, ...contextSettingsSlice.fileKeys, ...extensionSettingsSlice.fileKeys]) {
     assert.ok(ConfigValidation.knownConfigKeys().includes(key), `白名单应含 ${key}`);
   }
 });

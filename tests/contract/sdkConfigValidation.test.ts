@@ -119,6 +119,8 @@ test('SDK 在启动时指出不合法的防护阈值、计数和单价，拒绝�
       ['longTermMemoryEncryption', 0], ['nativeTokenAccounting', 'true'],
       ['longTermMemoryScope', ' '], ['contextPolicy', { cacheGuard: { hitRateFloor: 1 } }],
       ['retrievalContext', { mode: 'off', maxTokens: 0 }], ['semanticRecall', { mode: 'auto' }],
+      ['plugin', { enabled: false, permissions: ['fs.everything'] }],
+      ['evolutionRlvr', { samplesPerPrompt: 0 }], ['capability', { isolationDefaults: { isolation: 'unknown' } }],
       ['selfVerify', { enabled: true, timeoutMs: 0.1 }],
       ['selfVerify', { enabled: false, timeotMs: 0 }],
       ['permission', { rules: [{ decision: ['allow'], toolName: 'read' }] }],

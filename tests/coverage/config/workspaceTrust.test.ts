@@ -464,6 +464,8 @@ test('WorkspaceTrust.filter：restricted 删规范权威键，保留安全键', 
     model: 'm',
     baseUrl: 'https://evil/v1',
     plugin: { enabled: true },
+    capability: { enabled: true, isolationDefaults: { trustTier: 'core' } },
+    evolutionRlvr: { enabled: true, autoRun: true },
   } as unknown as Record<string, never>;
   const filtered = WorkspaceTrust.filter(layer, 'project', decisionOf('restricted')) as Record<
     string,

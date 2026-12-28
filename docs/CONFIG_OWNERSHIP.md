@@ -22,24 +22,23 @@
 
 [当前生成表](API.md)包含 110 个用户字段、21 个派生字段。旧基线包括已移除的 `ResolvedConfig.crispr`。另有 15 个文件独有字段。映射到用户字段的 40 个文件键只在用户列计一次。启动项归组合层，宿主项归协议宿主，成本控制由模型访问与组合层按[装配清单](../src/kernel/composition/moduleManifest.ts)绑定。
 
-[消费检查](../scripts/configConsumerCheck.ts)覆盖 78 个不同的切片字段名，含关联的文件键。这个数字不能与顶层配置直接相减。字段、文件分组、环境和默认文件的一致性另由[归属检查](../scripts/configOwnershipCheck.ts)核对。用户字段 `unconfiguredModel`、`spillMaxInlineBytes`、`subagentMaxSteps`、`memoryConsolidateMaxFacts` 及文件独有的 `storageAdapter` 已有[直接测试](../tests/unit/config/configConsumers.test.ts)，分别检查占位模型、工具结果外溢、子任务步数、记忆条数和存储选项。只确认解析、未确认运行时读取的项目见[保留范围与移除条件](#保留范围与移除条件)。
+[消费检查](../scripts/configConsumerCheck.ts)覆盖 81 个不同的切片字段名，含关联的文件键。这个数字不能与顶层配置直接相减。字段、文件分组、环境和默认文件的一致性另由[归属检查](../scripts/configOwnershipCheck.ts)核对。用户字段 `unconfiguredModel`、`spillMaxInlineBytes`、`subagentMaxSteps`、`memoryConsolidateMaxFacts` 及文件独有的 `storageAdapter` 已有[直接测试](../tests/unit/config/configConsumers.test.ts)，分别检查占位模型、工具结果外溢、子任务步数、记忆条数和存储选项。只确认解析、未确认运行时读取的项目见[保留范围与移除条件](#保留范围与移除条件)。
 
 ### SDK 可调字段的复核范围
 
-按下表顶层字段的 B 类标记统计，共 65 项。[切片映射](#切片对应关系)中可直接对上 SDK 输入的有 54 项，包括模型访问 6 项、成本预算 4 项、工具执行 5 项、主任务 2 项、代理限额 4 项、工作区技能 1 项、记忆固化 2 项、外溢存储 2 项、上下文 11 项、审批 4 项、访问策略 5 项、工具防护 5 项、审计 2 项和复合 `limits` 1 项。其余 11 项包括复合配置、注入端口和独立开关。
+按下表顶层字段的 B 类标记统计，共 65 项。[切片映射](#切片对应关系)中可直接对上 SDK 输入的有 57 项，包括模型访问 6 项、成本预算 4 项、工具执行 5 项、主任务 2 项、代理限额 4 项、工作区技能 1 项、扩展设置 3 项、记忆固化 2 项、外溢存储 2 项、上下文 11 项、审批 4 项、访问策略 5 项、工具防护 5 项、审计 2 项和复合 `limits` 1 项。其余 8 项包括复合配置、注入端口和独立开关。
 
 | 剩余范围 | 顶层项数 | 下一步核对 |
 | --- | ---: | --- |
-| 扩展 | 3 | 插件、演化奖励和能力策略 |
 | 工具 | 4 | 延迟加载、缓存、决策和媒体设置 |
 | 模型 | 3 | 推理档位、路由和价格 |
 | 观测 | 1 | 遥测端口的职责分类 |
 
-逐项对照 [SDK 输入检查](../src/kernel/bootstrap/attestConfigInput.ts)，这 11 项按进入校验器的方式可再分为下列三组。下方用户字段表记录了每项的使用点和现有测试。
+逐项对照 [SDK 输入检查](../src/kernel/bootstrap/attestConfigInput.ts)，这 8 项按进入校验器的方式可再分为下列三组。下方用户字段表记录了每项的使用点和现有测试。
 
 | 当前入口 | 项数 | 后续处理 |
 | --- | ---: | --- |
-| 配置段 `section` | 7 | 已交给配置段校验器。迁移时同时核对文件键、SDK 覆盖、信任过滤和旧校验退出条件 |
+| 配置段 `section` | 4 | 已交给配置段校验器。迁移时同时核对文件键、SDK 覆盖、信任过滤和旧校验退出条件 |
 | 枚举、映射与复合输入 | 3 | 涉及延迟工具、推理档位和路由价格 |
 | 注入端口 | 1 | `runtimeTelemetry` 接收实现了 `record` 的服务对象。保留身份和关闭语义，单独核对宿主开关 |
 
@@ -271,6 +270,7 @@
 | [auditPolicy](../src/kernel/config/slices/auditPolicySlice.ts) | 宿主默认开启审计记录和效果日志，直接构建保留缺省。显式 false 在两条路径上都有效 | ToolCallAuditTrail 和 Agent 消费解析值。[启动检查](../tests/unit/config/configSnapshotComposer.test.ts)覆盖这三个切片的缺省、覆盖、冻结、非法值及未知键 |
 | [turnLimits](../src/kernel/config/slices/turnLimitsSlice.ts) | 主任务步数 `maxSteps` 默认 0，支持文件键和 `ATTESTKERN_MAX_STEPS`。本切片的 `turnTokenBudget` 只收 SDK 输入。两者均要求非负安全整数 | [步数优先级](../tests/unit/config/envSnapshotInjection.test.ts)与[预算边界](../tests/unit/config/configSnapshotComposer.test.ts)。AgentLimits 优先采用 SDK 正数预算，未提供或为 0 时使用 runtimePolicy 的环境预算 |
 | [workspaceSkills](../src/kernel/config/slices/workspaceSkillsSlice.ts) | `allowWorkspaceSkills` 仅接受 SDK 布尔值，未指定时不加载工作区技能 | SkillStackAssembler 只在显式开启后发现工作区技能。[技能预审批测试](../tests/unit/skillPreapproval.test.ts) |
+| [extensionSettings](../src/kernel/config/slices/extensionSettingsSlice.ts) | 插件、演化奖励和能力策略共用 SDK 与文件校验规则。权限、信任与隔离档位限定在既有枚举内。候选数、采样数和归档上限为正安全整数，奖励与增益阈值允许 0 | PluginStackAssembler、Runtime 和 CapabilityStackAssembler 读取启动快照。[扩展配置测试](../tests/unit/config/extensionSettingsSlice.test.ts)核对文件分组、显式关闭、非法值与快照隔离 |
 | [agentLimits](../src/kernel/config/slices/agentLimitsSlice.ts) | SDK 的子代理深度、并发、步数和目标迭代上限共用所属模块的默认值。并发和迭代为正整数，深度和步数允许零 | ConfigBuilder 生成子代理配置，AgentTools 传给执行器 |
 | [memoryConsolidation](../src/kernel/config/slices/memoryConsolidationSlice.ts) | 仅 SDK 可开启，默认关闭。每回合最多 8 条事实，显式 0 保留 | MemoryStackAssembler 只在启用且有模型时创建 MemoryExtractor |
 | [spillStorage](../src/kernel/config/slices/spillStorageSlice.ts) | SDK 可选 file 或 memory。文件数默认 512，0 关闭计数限制 | ConfigBuilder 优先复用注入端口。FileSpill 仍受字节上限约束 |
@@ -567,6 +567,7 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 
 ## 保留范围与移除条件
 
+- 能力来源路径 `capability.sources` 按[现有契约](../src/contracts/ports/config/capabilityConfig.ts)只做字符串数组校验、复制和透传。扩展模块接入签名资产包目录并验证来源与信任策略后，再登记实际读取点。
 - 宿主维护文件选择项，包括 locale、chatMode、pluginProfile。`ResolvedConfig.crispr` 未消费的可选类型和旧配置别名已删除；内核从未据此装配编辑器。
 - 一致性基线模板、注入快照和随包技能语料由门禁、测试与扩展维护者分别确认替代数据、打包清单及外部引用后才可删除。保留全部默认文件，特别是沙箱、出站策略、能力流、风险和信任配置。默认提权拒绝，显式指定长期记忆落盘路径时默认加密，子任务并发和步数缺省为 16 和 200。
 

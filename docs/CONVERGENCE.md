@@ -2,6 +2,24 @@
 
 运行 `npm run drift:check` 查看当前实测值、上限和超限项。风险指标由 `defaults/convergence-budget.json` 管理，只降不升。源码、脚本与文档体量仅供观察，不参与失败判定或预算写回。旧版迁移台账与额度说明见 [ADR-005](adr/ADR-005-gates-tests-and-budget-migration.md)。
 
+## 2026-12-28 第十二批结构优化
+
+以已推送到 `origin/develop` 的第十一批 `82c7d928` 为基线，本批处理 CR-2 的 3 个扩展配置段。验证环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。
+
+### 第十二批改动与复核
+
+- [扩展配置切片](../src/kernel/config/slices/extensionSettingsSlice.ts)接管插件、演化奖励和能力策略。SDK、直接构建与文件入口使用同一套字段约束，文件白名单取自切片。缺省不补写，关闭功能仍检查显式参数。受限工作区会过滤这三个配置段。
+- 插件权限沿用已登记的权限列表，权限缺省仍拒绝。能力配置复用现有的信任与隔离档位，装配时仍只能收紧默认档。[来源路径](../src/contracts/ports/config/capabilityConfig.ts)沿用只校验和透传的约定。演化候选数、采样数和每桶归档上限要求正安全整数，奖励和增益阈值允许 0。启用和自动执行保持独立。
+- [SDK 可调字段](CONFIG_OWNERSHIP.md#sdk-可调字段的复核范围)由 54/65 项迁至 57/65 项。生成表由 72 行增至 75 行，消费检查由 78 个不同字段名增至 81 个。剩余 8 项为工具 4 项、模型 3 项和观测 1 项。
+
+### 第十二批验证
+
+- 原工程 `npm test --` 传入 17 个相关文件，改动前 202 项通过，退出 0。新增的[回归用例](../tests/unit/config/extensionSettingsSlice.test.ts)在旧实现上 3 项失败，退出 1。直接生成快照时未拒绝未知插件权限，也未记录这组配置。
+- 首次 `npm run arch:update` 退出 1，发现两处跨模块内部引用。将演化字段规则移到[启动配置层](../src/kernel/config/evolutionRlvrSchema.ts)后重新运行退出 0。运行时环、含类型文件环、跨层违规和核心对具体实现的直接依赖均为 0。
+- 增加分组写入与读取、受限工作区过滤检查后，`npm test --` 传入 19 个相关文件，223 项通过，退出 0。`npm run verify:types`、`npm run docs:config`、`npm run docs:modules` 和 `npm run config:consumer:check` 均退出 0。覆盖率索引只同步 1 个原有构造器的行号，豁免仍为 316 条。
+- 原工程 `npm run verify` 整链退出码 0。75 项一致性检查和 16 个真实变异均通过。13 个公开入口、594 个符号和 2450 条声明与原快照一致。未改动依赖、锁文件、公开接口基准和检查阈值。
+- 1113 个测试文件全部通过，8070 项通过，3 项按原有条件跳过。9 个文件的 24 项压力测试全部通过，200 步用例耗时 4676 毫秒。语句覆盖率 99.39%、行 99.63%、函数 99.00%（9019/9110）。分支覆盖率 98.02%，较上一批下降 0.01 个百分点，仍通过原门槛。
+
 ## 2026-12-26 第十一批结构优化
 
 第十批安全配置迁移 `f503cc93` 已推送到 `origin/develop`，远端回读与本地一致。本批在该提交上继续 CR-2。验证环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。

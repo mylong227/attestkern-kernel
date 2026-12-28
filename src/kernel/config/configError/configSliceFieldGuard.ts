@@ -2,6 +2,7 @@ import type { ZodType } from 'zod';
 
 import type { FileConfig } from '../../../contracts/ports/config/fileConfig.ts';
 import { ssrfPolicyValidator } from '../ssrfPolicyValidator.ts';
+import { extensionSettingsSlice } from '../slices/extensionSettingsSlice.ts';
 import { contextSettingsSlice } from '../slices/contextSettingsSlice.ts';
 import { accessPolicySlice } from '../slices/accessPolicySlice.ts';
 import { ModelAccessProjection } from '../slices/modelAccessProjection.ts';
@@ -18,6 +19,7 @@ export const SLICE_OWNED_FILE_KEYS: ReadonlySet<string> = new Set<string>([
   // 段校验器复用切片的子 schema，保持文件校验的顺序和错误路径。
   ...accessPolicySlice.fileKeys,
   ...contextSettingsSlice.fileKeys,
+  ...extensionSettingsSlice.fileKeys,
   ...modelAccessSlice.fileKeys,
   ...costBudgetSlice.fileKeys,
   // 复合段由 LimitsConfigValidator 走同一切片，保留配置错误的路径提示。

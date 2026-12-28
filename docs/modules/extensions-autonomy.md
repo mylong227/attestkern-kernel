@@ -24,6 +24,10 @@
 
 `config.skills` 传入技能集合。工作区发现的扩展还要受宿主信任与审批策略限制。
 
+[扩展配置切片](../../src/kernel/config/slices/extensionSettingsSlice.ts)在启动时校验插件、演化奖励和能力策略，三者均须显式启用。文件的 `plugins` 分组容纳 `plugin` 和 `capability`，`evolution` 分组容纳 `evolutionRlvr`。受限工作区不能通过项目配置启用这些能力。
+
+插件只接受已登记的权限。演化自动执行需要单独开启 `autoRun`，奖励和增益阈值允许 0。能力的信任档与隔离档只能收紧默认值，`sources` 当前只校验和传递路径。
+
 ## 测试
 
 核对插件登记、重复项和配置档位的可见范围。

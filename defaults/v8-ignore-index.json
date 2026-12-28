@@ -1481,7 +1481,7 @@
   },
   {
     "file": "src/kernel/config/capabilityConfigValidator.ts",
-    "line": 23,
+    "line": 30,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/config",

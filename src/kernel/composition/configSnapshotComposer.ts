@@ -26,6 +26,7 @@ import { accessPolicySlice } from '../config/slices/accessPolicySlice.ts';
 import { toolSafetySlice } from '../config/slices/toolSafetySlice.ts';
 import { approvalPolicySlice } from '../config/slices/approvalPolicySlice.ts';
 import { turnLimitsSlice } from '../config/slices/turnLimitsSlice.ts';
+import { extensionSettingsSlice } from '../config/slices/extensionSettingsSlice.ts';
 import { workspaceSkillsSlice } from '../config/slices/workspaceSkillsSlice.ts';
 import { auditPolicySlice } from '../config/slices/auditPolicySlice.ts';
 import type { agentLimitsSlice } from '../config/slices/agentLimitsSlice.ts';
@@ -112,6 +113,7 @@ export class ConfigSnapshotComposer {
       accessPolicy: explicitValues(partial, accessPolicySlice.schema.shape),
       toolSafety: explicitValues(partial, toolSafetySlice.schema.shape),
       turnLimits: explicitValues(partial, turnLimitsSlice.schema.shape),
+      extensionSettings: explicitValues(partial, extensionSettingsSlice.schema.shape),
       workspaceSkills: explicitValues(partial, workspaceSkillsSlice.schema.shape),
       auditPolicy: explicitValues(partial, auditPolicySlice.schema.shape),
       agentLimits: {
@@ -140,6 +142,7 @@ export class ConfigSnapshotComposer {
     const accessPolicy = parsed.accessPolicy as ReturnType<typeof accessPolicySlice.parse>;
     const toolSafety = parsed.toolSafety as ReturnType<typeof toolSafetySlice.parse>;
     const turnLimits = parsed.turnLimits as ReturnType<typeof turnLimitsSlice.parse>;
+    const extensionSettings = parsed.extensionSettings as ReturnType<typeof extensionSettingsSlice.parse>;
     const workspaceSkills = parsed.workspaceSkills as ReturnType<typeof workspaceSkillsSlice.parse>;
     const auditPolicy = parsed.auditPolicy as ReturnType<typeof auditPolicySlice.parse>;
     const agentLimits = parsed.agentLimits as ReturnType<typeof agentLimitsSlice.parse>;
@@ -149,7 +152,8 @@ export class ConfigSnapshotComposer {
     const policy = parsed.runtimePolicy as ReturnType<typeof runtimePolicySlice.parse>;
     const cache = parsed.repoMapCache as ReturnType<typeof repoMapCacheSlice.parse>;
     const legacy = ConfigSnapshotComposer.copy({
-      ...partial, ...contextSettings, ...approvalPolicy, ...accessPolicy, ...toolSafety, ...auditPolicy, ...workspaceSkills,
+      ...partial, ...contextSettings, ...approvalPolicy, ...accessPolicy, ...toolSafety, ...auditPolicy,
+      ...extensionSettings, ...workspaceSkills,
       // 其余显式输入仅校验，不把切片缺省值写回旧配置。
       ...(partial.costBudgetUsd === undefined ? {} : { costBudgetUsd: costBudget.costBudgetUsd }),
     });

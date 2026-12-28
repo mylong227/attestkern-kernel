@@ -13,6 +13,7 @@ import { spillStorageSlice } from '../config/slices/spillStorageSlice.ts';
 import { costBudgetSlice } from '../config/slices/costBudgetSlice.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import { turnLimitsSlice } from '../config/slices/turnLimitsSlice.ts';
+import { extensionSettingsSlice } from '../config/slices/extensionSettingsSlice.ts';
 import { workspaceSkillsSlice } from '../config/slices/workspaceSkillsSlice.ts';
 import { runtimePolicySlice } from '../config/slices/runtimePolicySlice.ts';
 import { repoMapCacheSlice } from '../config/slices/repoMapCacheSlice.ts';
@@ -89,7 +90,7 @@ export const MODULE_MANIFEST = Object.freeze([
     }),
   }),
   moduleOf({
-    id: 'extensions-autonomy', requires: ['tools'], configSlices: [agentLimitsSlice, workspaceSkillsSlice],
+    id: 'extensions-autonomy', requires: ['tools'], configSlices: [agentLimitsSlice, workspaceSkillsSlice, extensionSettingsSlice],
     ...ExtensionContribution.bind(optionalModuleKeys.hooks),
   }),
   moduleOf({

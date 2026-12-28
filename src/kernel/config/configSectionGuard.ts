@@ -28,7 +28,7 @@ export class ConfigSectionGuard {
       typeof key === 'number' ? `[${key}]` : `.${String(key)}`,
     ).join('');
     if (issue.code === 'unrecognized_keys') {
-      const label = name === 'ssrfPolicy' ? '未知 key' : '未知配置项';
+      const label = name === 'ssrfPolicy' || name === 'plugin' ? '未知 key' : '未知配置项';
       return `${path} 含${label} "${issue.keys[0]}"`;
     }
     return `${path} ${issue.message}`;

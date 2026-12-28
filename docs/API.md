@@ -456,7 +456,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 
 **合计 131 个字段（110 个用户可写 + 21 个仅解析后存在）。**
 
-**已迁移配置切片（72 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
+**已迁移配置切片（75 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
 
 | 切片 | owner | 字段 | 基类型 | 约束 | 默认值 | 整个切片的文件键 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -490,6 +490,9 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `costBudget` | `model-access` | `costBudgetSoftRatio` | `number` | `gt=0 max=1` | `DEFAULT_SOFT_RATIO` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
 | `costBudget` | `model-access` | `costBudgetUsd` | `number` | `positive` | `` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
 | `costBudget` | `model-access` | `turnCostEnvelopeUsd` | `number` | `positive` | `` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
+| `extensionSettings` | `extensions-autonomy` | `capability` | `capabilitySchema` | `` | `` | `plugin, evolutionRlvr, capability` |
+| `extensionSettings` | `extensions-autonomy` | `evolutionRlvr` | `evolutionRlvrSchema` | `` | `` | `plugin, evolutionRlvr, capability` |
+| `extensionSettings` | `extensions-autonomy` | `plugin` | `pluginSchema` | `` | `` | `plugin, evolutionRlvr, capability` |
 | `limits` | `tools` | `browser` | `section('browser', entries)` | `prefault` | `` | `limits` |
 | `limits` | `tools` | `http` | `section('http', entries)` | `prefault` | `` | `limits` |
 | `limits` | `tools` | `lsp` | `section('lsp', entries)` | `prefault` | `` | `limits` |
