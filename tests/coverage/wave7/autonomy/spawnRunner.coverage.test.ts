@@ -11,6 +11,7 @@ import { PassThrough } from 'node:stream';
 import { afterEach, test, vi } from 'vitest';
 
 interface FakeChild {
+  readonly emitter: EventEmitter;
   readonly stdout: PassThrough;
   readonly stderr: PassThrough;
   readonly on: (event: string, listener: (...args: unknown[]) => void) => void;
@@ -36,6 +37,7 @@ const fakeChildOf = (failOnKill: boolean): FakeChild => {
   const emitter = new EventEmitter();
   const kills: string[] = [];
   const child: FakeChild = {
+    emitter,
     stdout: new PassThrough(),
     stderr: new PassThrough(),
     on: (event, listener) => {
@@ -47,12 +49,11 @@ const fakeChildOf = (failOnKill: boolean): FakeChild => {
     },
     kills,
   };
-  (child as unknown as { emitter: EventEmitter }).emitter = emitter;
   return child;
 };
 
 const emitOf = (child: FakeChild, event: string, ...args: unknown[]): void => {
-  (child as unknown as { emitter: EventEmitter }).emitter.emit(event, ...args);
+  child.emitter.emit(event, ...args);
 };
 
 afterEach(() => {

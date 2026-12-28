@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 
 import { RunWorkflowTool } from '../../src/kernel/autonomy/tools/workflow/runWorkflowTool.ts';
 import { WorkflowRunLog } from '../../src/kernel/autonomy/workflowRunLog.ts';
@@ -138,16 +138,17 @@ test('m110-resume-cfi-closure: off 档零行为 + shadow 留证放行', async ()
   const runIdShadow = buildArchive(DEF);
   const shadowLedger = new CapabilityLedger();
   shadowLedger.observe('web_fetch');
-  const shadowTool = makeTool(new CapFlowPolicy('shadow', undefined, shadowLedger), storage);
+  const policy = new CapFlowPolicy('shadow', undefined, shadowLedger);
+  const assess = vi.spyOn(policy, 'assessInstructionChannel');
+  const shadowTool = makeTool(policy, storage);
   const shadowResult = await shadowTool.handle(
     { id: 'call-r', name: 'run_workflow', arguments: { resume: runIdShadow } },
     context(),
   );
   assert.ok(shadowResult.ok, 'shadow 留证放行');
-  // P2-2：留证产物可断言——影子档命中经 resumeCfiCheckOf 返回（不拒但留 ruleId 证据）。
-  const shadowCheck = await shadowTool['resumeCfiCheckOf'](runIdShadow, context());
-  assert.deepEqual(shadowCheck.shadowRules, ['cfi-instruction-channel'], 'shadow 留证 ruleId 在位');
-  assert.equal(shadowCheck.denied, undefined, 'shadow 不拒');
+  assert.ok(assess.mock.results.some((result) =>
+    result.type === 'return' && !result.value.blocked && result.value.ruleId === 'cfi-instruction-channel',
+  ), '续跑经 shadow 评估命中指令通道规则并放行');
 });
 
 test('m110-resume-cfi-closure: 无 capflowAssessor（旧装配）零行为', async () => {

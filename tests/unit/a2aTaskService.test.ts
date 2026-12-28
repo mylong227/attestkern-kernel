@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import { test, vi } from 'vitest';
+import { setImmediate } from 'node:timers/promises';
+import { httpProbe } from '../fixtures/httpServerProbe.ts';
+vi.mock('node:http', async () => (await import('../fixtures/httpServerProbe.ts')).httpProbe.module);
 import { A2aCardVerifier } from '../../src/protocols/a2a/a2aCardVerifier.ts';
 import type { A2aAgentCard } from '../../src/contracts/ports/a2aAgentCard.ts';
 import type { AgentPort } from '../../src/contracts/ports/runtime/agent/agentPort.ts';
@@ -204,28 +207,30 @@ test('A2A 自定义卡片通过签名检查后仍须与实际端点和服务能�
   }
 });
 
-test('A2A 未就绪返回 503，读取中途断连不再派发任务或写响应', async () => {
+test('A2A 关闭后返回 503，读取中途断连不再派发任务或写响应', async () => {
   const server = new A2aHttpServer({ hostFacade: testHost, defaults: DEFAULTS, agent: new TaskAgent(), port: 0 });
-  const handler = server as unknown as { handle(request: Readable, response: EventEmitter): Promise<void> };
   const reply = () => Object.assign(new EventEmitter(), { writeHead: vi.fn(), end: vi.fn(), destroyed: false });
-  const early = reply();
-  await handler.handle(Readable.from([]), early);
-  assert.equal(early.writeHead.mock.calls[0]?.[0], 503);
   const call = vi.spyOn(A2aTaskService.prototype, 'call');
   try {
     await server.listen();
     for (const body of ['{', JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ListTasks' })]) {
       const response = reply();
       const request = Object.assign(Readable.from([body]), {
-        method: 'POST', url: '/a2a', headers: { 'a2a-version': '1.0' },
+        method: 'POST', url: '/a2a', headers: { host: '127.0.0.1', 'a2a-version': '1.0' },
       });
-      const handling = handler.handle(request, response);
+      httpProbe.server.emit('request', request, response);
+      assert.ok(response.listenerCount('close') > 0);
       response.destroyed = true;
       response.emit('error', new Error('client left'));
-      await handling;
+      await setImmediate();
       assert.equal(response.end.mock.calls.length, 0);
     }
     assert.equal(call.mock.calls.length, 0);
+    const http = httpProbe.server;
+    await server.close();
+    const late = reply();
+    http.emit('request', Readable.from([]), late);
+    assert.equal(late.writeHead.mock.calls[0]?.[0], 503);
   } finally {
     call.mockRestore();
     await server.close();

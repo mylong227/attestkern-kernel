@@ -46,6 +46,7 @@ interface MemoryLike {
 /** 测试需要的 `WebAssembly` 最小面（主 tsconfig 无 DOM lib，故就地声明）。 */
 interface WasmGlobalFace {
   readonly Memory: new (descriptor: { readonly initial: number }) => MemoryLike;
+  instantiate(module: object, imports: object): Promise<{ exports: Record<string, unknown> }>;
   readonly Module: new (bytes: Uint8Array) => object;
 }
 
@@ -97,13 +98,20 @@ const runMain = async (workerData: BuiltinWasmWorkerData): Promise<readonly unkn
   return port.messages;
 };
 
-type CallWithInput = (
+/** 保留真实编译和导入检查，在实例化边界提供可控的 ABI 导出。 */
+const runAbi = async (
   exports: Record<string, unknown>,
   data: BuiltinWasmWorkerData,
-) => BuiltinWasmWorkerMessage;
-
-const callWithInput = (BuiltinWasmWorker as unknown as { callWithInput: CallWithInput })
-  .callWithInput;
+): Promise<BuiltinWasmWorkerMessage> => {
+  const instantiate = vi.spyOn(wasmGlobal, 'instantiate').mockResolvedValueOnce({ exports });
+  try {
+    const messages = await runMain(data);
+    assert.equal(messages.length, 1);
+    return messages[0] as BuiltinWasmWorkerMessage;
+  } finally {
+    instantiate.mockRestore();
+  }
+};
 
 /** 造一组合法 C-ABI 导出：alloc 返回 0，entry 写 output 到 2048 并回 packed(ptr,len)。 */
 interface AbiFixture {
@@ -205,49 +213,49 @@ test('main：C-ABI 模式返回长度超 cap → trap（读回之前拒绝）', 
   assert.match(trap.reason, /超限（5 > 2 字节）/u);
 });
 
-test('callWithInput：ok 路径 —— 写 input、读回 output、调用 dealloc', () => {
+test('main ABI：ok 路径 —— 写 input、读回 output、调用 dealloc', async () => {
   const fixture = abiFixture({ output: 'pong' });
-  const message = callWithInput(fixture.exports, { bytesBase64: WASM_BASE64.ABI, input: 'ping' });
+  const message = await runAbi(fixture.exports, { bytesBase64: WASM_BASE64.ABI, input: 'ping' });
   assert.deepEqual(message, { kind: 'ok', value: 'pong' });
   assert.deepEqual(fixture.deallocated, [[2_048, 4]]);
 });
 
-test('callWithInput：dealloc 可选 —— 缺失时不报错，仍回 ok', () => {
+test('main ABI：dealloc 可选 —— 缺失时不报错，仍回 ok', async () => {
   const fixture = abiFixture({ output: 'pong', omitDealloc: true });
-  const message = callWithInput(fixture.exports, {
+  const message = await runAbi(fixture.exports, {
     bytesBase64: WASM_BASE64.ABI,
     input: 'ping',
   });
   assert.deepEqual(message, { kind: 'ok', value: 'pong' });
 });
 
-test('callWithInput：entry 返回 number（非 bigint）也按 i64 位域解析', () => {
+test('main ABI：entry 返回 number（非 bigint）也按 i64 位域解析', async () => {
   const fixture = abiFixture({ output: 'word', packed: (4n << 32n) | 2_048n });
   const numericFixture = abiFixture({ output: 'word', packed: 4 * 2 ** 32 + 2_048 });
-  const fromNumber = callWithInput(numericFixture.exports, {
+  const fromNumber = await runAbi(numericFixture.exports, {
     bytesBase64: WASM_BASE64.ABI,
     input: 'x',
   });
   assert.deepEqual(fromNumber, { kind: 'ok', value: 'word' });
-  const fromBigint = callWithInput(fixture.exports, {
+  const fromBigint = await runAbi(fixture.exports, {
     bytesBase64: WASM_BASE64.ABI,
     input: 'x',
   });
   assert.deepEqual(fromBigint, { kind: 'ok', value: 'word' });
 });
 
-test('callWithInput：input 缺省 → 空载荷，返回长度 0 的 ok', () => {
+test('main ABI：input 是空串 → 空载荷，返回长度 0 的 ok', async () => {
   const fixture = abiFixture({ output: '' });
-  const message = callWithInput(fixture.exports, { bytesBase64: WASM_BASE64.ABI });
+  const message = await runAbi(fixture.exports, { bytesBase64: WASM_BASE64.ABI, input: '' });
   assert.deepEqual(message, { kind: 'ok', value: '' });
 });
 
-test('callWithInput：自定义 entry 名生效', () => {
+test('main ABI：自定义 entry 名生效', async () => {
   const memory = new wasmGlobal.Memory({ initial: 1 });
   const fixture = abiFixture({ output: 'custom', memory });
   const custom = fixture.exports['process'];
   fixture.exports['run_it'] = custom;
-  const message = callWithInput(fixture.exports, {
+  const message = await runAbi(fixture.exports, {
     bytesBase64: WASM_BASE64.ABI,
     input: 'x',
     entry: 'run_it',
@@ -255,9 +263,9 @@ test('callWithInput：自定义 entry 名生效', () => {
   assert.deepEqual(message, { kind: 'ok', value: 'custom' });
 });
 
-test('callWithInput：缺 attestkern_alloc / 缺入口 / memory 非 wasm 内存 → trap（fail-closed）', () => {
+test('main ABI：缺 attestkern_alloc / 缺入口 / memory 非 wasm 内存 → trap（fail-closed）', async () => {
   const noAlloc = abiFixture({ omitAlloc: true });
-  const noAllocMessage = callWithInput(noAlloc.exports, {
+  const noAllocMessage = await runAbi(noAlloc.exports, {
     bytesBase64: WASM_BASE64.ABI,
     input: 'x',
   });
@@ -265,7 +273,7 @@ test('callWithInput：缺 attestkern_alloc / 缺入口 / memory 非 wasm 内存 
 
   const noEntryFixture = abiFixture();
   delete noEntryFixture.exports['process'];
-  const noEntryMessage = callWithInput(noEntryFixture.exports, {
+  const noEntryMessage = await runAbi(noEntryFixture.exports, {
     bytesBase64: WASM_BASE64.ABI,
     input: 'x',
   });
@@ -273,7 +281,7 @@ test('callWithInput：缺 attestkern_alloc / 缺入口 / memory 非 wasm 内存 
   assert.match((noEntryMessage as { reason: string }).reason, /实际入口 process=undefined/u);
 
   const plainMemory = abiFixture({ memory: { buffer: new ArrayBuffer(65_536) } });
-  const plainMemoryMessage = callWithInput(plainMemory.exports, {
+  const plainMemoryMessage = await runAbi(plainMemory.exports, {
     bytesBase64: WASM_BASE64.ABI,
     input: 'x',
   });
@@ -281,9 +289,9 @@ test('callWithInput：缺 attestkern_alloc / 缺入口 / memory 非 wasm 内存 
   assert.match((plainMemoryMessage as { reason: string }).reason, /C-ABI 模式要求模块导出/u);
 });
 
-test('callWithInput：返回长度超 maxOutputBytes → trap，且不读回', () => {
+test('main ABI：返回长度超 maxOutputBytes → trap，且不读回', async () => {
   const fixture = abiFixture({ output: 'abcdef' });
-  const message = callWithInput(fixture.exports, {
+  const message = await runAbi(fixture.exports, {
     bytesBase64: WASM_BASE64.ABI,
     input: 'x',
     maxOutputBytes: 5,
@@ -293,9 +301,9 @@ test('callWithInput：返回长度超 maxOutputBytes → trap，且不读回', (
   assert.deepEqual(fixture.deallocated, []);
 });
 
-test('callWithInput：返回 (ptr,len) 越界 → trap；负数 i64 视作超界', () => {
+test('main ABI：返回 (ptr,len) 越界 → trap；负数 i64 视作超界', async () => {
   const beyond = abiFixture({ outPtr: 65_536, packed: (2n << 32n) | 65_536n });
-  const beyondMessage = callWithInput(beyond.exports, {
+  const beyondMessage = await runAbi(beyond.exports, {
     bytesBase64: WASM_BASE64.ABI,
     input: 'x',
   });
@@ -303,7 +311,7 @@ test('callWithInput：返回 (ptr,len) 越界 → trap；负数 i64 视作超界
   assert.match((beyondMessage as { reason: string }).reason, /返回值越界/u);
 
   const negative = abiFixture({ packed: -1n });
-  const negativeMessage = callWithInput(negative.exports, {
+  const negativeMessage = await runAbi(negative.exports, {
     bytesBase64: WASM_BASE64.ABI,
     input: 'x',
   });

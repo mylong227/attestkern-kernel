@@ -13,7 +13,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
 
 import { PathBoundary } from '../../src/kernel/adapters/sandbox/pathBoundary.ts';
 import { ContainerSandbox } from '../../src/kernel/adapters/sandbox/containerSandbox.ts';
@@ -50,18 +51,14 @@ const withEscapeFixture = async (run: (fixture: EscapeFixture) => Promise<void>)
   }
 };
 
-/**
- * 测试缝：把后端探测缓存置为「可用」。
- *
- * OS 级后端在无对应二进制的机器上必然先 fail-closed（`category: 'os'`），那样断言的只是
- * 「不可用即拒」，测不到门禁层的路径语义。这里只替换探测缓存，门禁层逻辑保持生产实现。
- * @param sandbox 待强制的后端实例（其 `probe` 字段为私有探测缓存）。
- * @returns 同一个实例（已置为可用）。
- */
-const withForcedProbe = <T extends SandboxPort>(sandbox: T): T => {
-  (sandbox as unknown as { probe?: boolean }).probe = true;
-  return sandbox;
-};
+// 只模拟系统提供的 which 探测结果，路径裁决仍由后端执行。
+vi.mock('node:child_process', async (load) => {
+  const child = await load<typeof import('node:child_process')>();
+  return {
+    ...child,
+    execFileSync: vi.fn(child.execFileSync),
+  };
+});
 
 test('PathBoundary：工作区内软链指向工作区外 ⇒ 区外（真实路径语义）', async () => {
   await withEscapeFixture(async ({ workspace, escaped }) => {
@@ -94,11 +91,19 @@ test('PathBoundary：Windows 大小写变体判区内（仅 win32 断言）', ()
 
 test('沙箱后端：软链逃逸的目标在 file_write 门禁层即被拒（后端不再弱一层）', async () => {
   await withEscapeFixture(async ({ workspace, escaped }) => {
+    vi.mocked(execFileSync).mockReturnValueOnce(Buffer.from('/usr/bin/unshare')).mockReturnValueOnce(Buffer.from('/usr/bin/bwrap'));
+    const unshare = new LinuxUnshareSandbox(workspace);
+    vi.stubGlobal('process', Object.create(process, { platform: { value: 'linux' } }));
+    try {
+      unshare.decide({ kind: 'file_write', target: join(workspace, 'ok.txt') });
+    } finally {
+      vi.unstubAllGlobals();
+    }
     const sandboxes: readonly SandboxPort[] = [
       // 容器后端可注入可用性 ⇒ 任何平台都能真实跑到门禁层。
       new ContainerSandbox({ workspaceRoot: workspace, available: true }),
-      withForcedProbe(new LinuxBwrapSandbox(workspace)),
-      withForcedProbe(new LinuxUnshareSandbox(workspace)),
+      new LinuxBwrapSandbox(workspace),
+      unshare,
     ];
     assert.ok(sandboxes.length >= 2, '至少两个后端必须被真实驱动');
     for (const sandbox of sandboxes) {

@@ -7,7 +7,8 @@
  * 并钉死无 inputHandler / 错误响应 / 关闭后请求的 fail-closed 语义。
  */
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { getEventListeners } from 'node:events';
+import { test, vi } from 'vitest';
 
 import type { RpcMessage } from '../../src/contracts/server/jsonRpc.ts';
 import type { McpInputHandler } from '../../src/contracts/ports/mcp/mcpInputHandler.ts';
@@ -431,7 +432,8 @@ test('mcp-stateless-client：AbortSignal 取消在途请求并清理 pending；�
   controller.abort('user');
   await assert.rejects(pending, (error: unknown) =>
     error instanceof Error && error.name === 'CancelledError');
-  assert.equal((client as unknown as { pending: { size(): number } }).pending.size(), 0);
+  assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+  transport.respond(transport.lastRequest()!.id, { taskId: 't1', status: 'completed' });
   const sent = transport.sent.length;
   await assert.rejects(client.callTool('echo', {}, undefined, controller.signal), (error: unknown) =>
     error instanceof Error && error.name === 'CancelledError');
@@ -496,14 +498,15 @@ test('mcp-stateless-client：send 非 Error 故障翻译为 NETWORK_ERROR，注�
   transport.failure = undefined;
 
   const controller = new AbortController();
-  const pending = (client as unknown as { pending: { register: (...args: unknown[]) => void; size(): number } }).pending;
-  const original = Reflect.get(pending, 'register') as (...args: unknown[]) => void;
-  Reflect.set(pending, 'register', (...args: unknown[]) => {
-    Reflect.apply(original, pending, args);
+  const sent = transport.sent.length;
+  const attach = controller.signal.addEventListener.bind(controller.signal);
+  vi.spyOn(controller.signal, 'addEventListener').mockImplementationOnce((event, listener, options) => {
     controller.abort('between-register-and-listener');
+    attach(event, listener, options);
   });
   await assert.rejects(client.getTask('task-race', controller.signal), (error: unknown) =>
     error instanceof Error && error.name === 'CancelledError');
-  assert.equal(pending.size(), 0);
+  assert.equal(transport.sent.length, sent);
+  assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
   client.close();
 });

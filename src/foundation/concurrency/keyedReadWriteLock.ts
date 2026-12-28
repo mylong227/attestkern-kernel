@@ -24,7 +24,7 @@ export type { ReadWriteLockStats } from "./keyedReadWriteLock/readWriteLockStats
 import type { LockWaitOptions } from "./keyedReadWriteLock/lockWaitOptions.ts";
 import type { LockMode } from "./keyedReadWriteLock/lockMode.ts";
 import type { Waiter } from "./keyedReadWriteLock/waiter.ts";
-import type { LockEntry } from "./keyedReadWriteLock/lockEntry.ts";
+import { LockEntry } from "./keyedReadWriteLock/lockEntry.ts";
 import type { ReadWriteLockStats } from "./keyedReadWriteLock/readWriteLockStats.ts";
 
 /** 键控读写锁（无模块级可变状态，可多实例并发使用）。 */
@@ -67,7 +67,7 @@ export class KeyedReadWriteLock {
     let waiters = 0;
     for (const entry of this.entries.values()) {
       readers += entry.readers;
-      waiters += entry.queue.length;
+      waiters += entry.waiting;
     }
     return {
       keys: this.entries.size,
@@ -93,7 +93,7 @@ export class KeyedReadWriteLock {
     }
     const entry = this.entryOf(key);
     // 快路径：无人排队时才允许立即授予，保证 FIFO（后来的读不能插到排队的写前面）。
-    if (entry.queue.length === 0 && this.canGrant(entry, mode)) {
+    if (entry.waiting === 0 && this.canGrant(entry, mode)) {
       this.grant(entry, mode);
       return Promise.resolve(this.releaseOf(key, entry, mode));
     }
@@ -115,7 +115,7 @@ export class KeyedReadWriteLock {
       if (options.timeoutMs !== undefined && options.timeoutMs >= 0) {
         waiter.timer = setTimeout(() => {
           if (waiter.settled) return;
-          const removed = this.remove(entry, waiter);
+          const removed = entry.remove(waiter);
           waiter.settled = true;
           this.clearWaiter(waiter);
           if (removed) {
@@ -133,7 +133,7 @@ export class KeyedReadWriteLock {
         waiter.signal = options.signal;
         waiter.onAbort = () => {
           if (waiter.settled) return;
-          const removed = this.remove(entry, waiter);
+          const removed = entry.remove(waiter);
           waiter.settled = true;
           this.clearWaiter(waiter);
           if (removed) {
@@ -143,7 +143,7 @@ export class KeyedReadWriteLock {
         };
         options.signal.addEventListener('abort', waiter.onAbort, { once: true });
       }
-      entry.queue.push(waiter);
+      entry.enqueue(waiter);
     });
   }
 
@@ -155,7 +155,7 @@ export class KeyedReadWriteLock {
   private entryOf(key: string): LockEntry {
     const existing = this.entries.get(key);
     if (existing !== undefined) return existing;
-    const entry: LockEntry = { readers: 0, writer: false, queue: [] };
+    const entry = new LockEntry();
     this.entries.set(key, entry);
     return entry;
   }
@@ -206,50 +206,12 @@ export class KeyedReadWriteLock {
         entry.writer = false;
         this.heldWriters = Math.max(0, this.heldWriters - 1);
       }
-      this.pump(key, entry);
+      entry.drain((next) => {
+        this.grant(entry, next);
+        return this.releaseOf(key, entry, next);
+      });
+      this.cleanup(key, entry);
     };
-  }
-
-  /**
-   * 释放后推进队列：先放行队首连续读者，无读者时再放行一个写者。
-   * @param key 资源键。
-   * @param entry 状态。
-   * @returns 无返回值。
-   */
-  private pump(key: string, entry: LockEntry): void {
-    if (entry.writer) return;
-    while (entry.queue.length > 0) {
-      const head = entry.queue[0];
-      if (head === undefined || head.mode !== 'read') break;
-      entry.queue.shift();
-      if (head.settled) continue;
-      this.grant(entry, 'read');
-      head.resolve(this.releaseOf(key, entry, 'read'));
-    }
-    if (entry.readers === 0) {
-      const head = entry.queue[0];
-      if (head !== undefined && head.mode === 'write') {
-        entry.queue.shift();
-        if (!head.settled) {
-          this.grant(entry, 'write');
-          head.resolve(this.releaseOf(key, entry, 'write'));
-        }
-      }
-    }
-    this.cleanup(key, entry);
-  }
-
-  /**
-   * 从队列里摘掉一个等待者。
-   * @param entry 状态。
-   * @param waiter 等待者。
-   * @returns 摘到返回 true。
-   */
-  private remove(entry: LockEntry, waiter: Waiter): boolean {
-    const index = entry.queue.indexOf(waiter);
-    if (index < 0) return false;
-    entry.queue.splice(index, 1);
-    return true;
   }
 
   /**
@@ -276,7 +238,7 @@ export class KeyedReadWriteLock {
    * @returns 无返回值。
    */
   private cleanup(key: string, entry: LockEntry): void {
-    if (entry.readers === 0 && !entry.writer && entry.queue.length === 0) {
+    if (entry.readers === 0 && !entry.writer && entry.waiting === 0) {
       this.entries.delete(key);
     }
   }

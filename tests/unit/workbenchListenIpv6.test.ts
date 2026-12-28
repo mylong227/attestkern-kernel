@@ -6,8 +6,9 @@
  *  2. IPv6 绑定的 `host`/`url` 必须带方括号（旧实现拼出 `http://::1:<port>/health`，不是合法 URL）。
  */
 import assert from 'node:assert/strict';
-import type { Server } from 'node:http';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
+import { httpProbe } from '../fixtures/httpServerProbe.ts';
+vi.mock('node:http', async () => (await import('../fixtures/httpServerProbe.ts')).httpProbe.module);
 
 import { WorkbenchServer } from '../../src/kernel/workbench/workbenchServer.ts';
 import { WorkbenchHub } from '../../src/kernel/workbench/workbenchHub.ts';
@@ -19,9 +20,6 @@ const serverOf = (host: string): WorkbenchServer =>
     hub: new WorkbenchHub(),
     http: { host, port: 0 },
   });
-
-const httpOf = (server: WorkbenchServer): Server =>
-  (server as unknown as { http: Server }).http;
 
 test('R4/p08-2：IPv6 绑定的 host/url 带方括号且可被 new URL 解析', async () => {
   const server = serverOf('::1');
@@ -42,7 +40,7 @@ test('R4/p08-2：IPv6 绑定的 host/url 带方括号且可被 new URL 解析', 
 test('R4/p08-2：listen 成功后不残留一次性监听器；运行期 error 不再被吞', async () => {
   const server = serverOf('127.0.0.1');
   try {
-    const http = httpOf(server);
+    const http = httpProbe.server;
     const baselineListening = http.listenerCount('listening');
     const baselineError = http.listenerCount('error');
     await server.listen();

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 
 import { AdapterCombinationGuard } from '../../../../src/embed.ts';
 import type { AttestConfig } from '../../../../src/contracts/ports/config/attestConfig.ts';
@@ -22,6 +22,8 @@ import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/pass
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
 import { BudgetModelAssembler } from '../../../../src/kernel/config/budgetModelAssembler.ts';
 import { ConfigFactory } from '../../../../src/kernel/config/configFactory.ts';
+import { ConfigBuilder } from '../../../../src/kernel/config/configBuilder.ts';
+import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
 
 const workspaceOf = (): string => mkdtempSync(join(tmpdir(), 'attestkern-cov-x-config-'));
@@ -162,19 +164,18 @@ test('ToolStackAssembler：toolCache 开启但未给 maxEntries 时用默认上�
 });
 
 test('BudgetModelAssembler：审查模型 adapter 构建失败时告警并回落主模型', () => {
-  const previous = process.env['ATTESTKERN_REVIEW_MODEL'];
-  process.env['ATTESTKERN_REVIEW_MODEL'] = 'cov-x-review-model';
-  try {
-    const partial = {
-      modelRouter: {
-        entries: [{ model: 'cov-x-review-model', adapter: 'cov-x-unknown-adapter' }],
-      },
-    } as unknown as AttestConfig;
-    type ReviewerInternals = { buildReviewerModel(input: AttestConfig): unknown };
-    const internals = BudgetModelAssembler as unknown as ReviewerInternals;
-    assert.equal(internals.buildReviewerModel(partial), undefined);
-  } finally {
-    if (previous === undefined) delete process.env['ATTESTKERN_REVIEW_MODEL'];
-    else process.env['ATTESTKERN_REVIEW_MODEL'] = previous;
-  }
+  const model = new MockModel();
+  const partial = {
+    model,
+    modelRouter: {
+      entries: [{ model: 'cov-x-review-model', adapter: 'cov-x-unknown-adapter' }],
+    },
+  } as unknown as AttestConfig;
+  const builder = new ConfigBuilder();
+  vi.spyOn(builder, 'buildModel').mockReturnValue(model);
+  const result = KernelEnv.withSnapshot({ ATTESTKERN_REVIEW_MODEL: 'cov-x-review-model' }, () =>
+    BudgetModelAssembler.assemble(partial, builder),
+  );
+  assert.equal(result.reviewerModel, undefined);
+  assert.equal(result.model, model);
 });

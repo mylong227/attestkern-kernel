@@ -12,19 +12,20 @@ import { CdpBrowserActions } from '../../../../src/kernel/adapters/browser/cdpBr
 import { chromeLocator } from '../../../../src/kernel/adapters/browser/chromeLocator.ts';
 import { DEFAULT_SSRF_POLICY } from '../../../../src/kernel/security/ssrfPolicy.ts';
 
-test('BrowserAvailability：无注入时用环境与默认定位；hostOf/summarize 边界', async () => {
+test('BrowserAvailability：通过探测报告和版本地址验证候选摘要及端点解析', async () => {
   const report = await BrowserAvailability.probe();
   assert.equal(typeof report.available, 'boolean');
 
-  const internals = BrowserAvailability as unknown as {
-    hostOf(rest: string): string;
-    summarize(searched: readonly string[]): string;
-  };
-  assert.equal(internals.hostOf('127.0.0.1:9222'), '127.0.0.1:9222');
-  assert.equal(internals.hostOf('127.0.0.1:9222/json/version'), '127.0.0.1:9222');
-  assert.equal(internals.summarize([]), '(无候选)');
-  assert.equal(internals.summarize(['a', 'b']), 'a / b');
-  assert.match(internals.summarize(Array.from({ length: 9 }, (_unused, index) => `p${String(index)}`)), /…/u);
+  assert.equal(BrowserAvailability.versionUrl('ws://127.0.0.1:9222'), 'http://127.0.0.1:9222/json/version');
+  assert.equal(BrowserAvailability.versionUrl('wss://127.0.0.1:9222/session'), 'https://127.0.0.1:9222/json/version');
+  const missing = async (searched: string[]) => BrowserAvailability.probe({
+    env: {}, locate: () => ({ executable: null, searched }),
+  });
+  assert.ok((await missing([])).reason.endsWith('(无候选)'));
+  assert.ok((await missing(['a', 'b'])).reason.endsWith('a / b'));
+  const many = await missing(Array.from({ length: 9 }, (_, index) => `p${index}`));
+  assert.ok(many.reason.endsWith('p7 …'));
+  assert.equal(many.reason.includes('p8'), false);
 });
 
 test('BrowserNavigationGuard：注入 SSRF 策略时按注入值判定', async () => {

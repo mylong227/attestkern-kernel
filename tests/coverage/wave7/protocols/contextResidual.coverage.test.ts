@@ -11,7 +11,6 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import type { IndexedCorpus } from '../../../../src/kernel/context/contextEngine.ts';
-import type { CacheEntry } from '../../../../src/kernel/context/corpusIndexFactory.ts';
 import type { HybridRankInput } from '../../../../src/kernel/context/hybridRanker.ts';
 import type { SpillPort } from '../../../../src/contracts/ports/memory/spill/spillPort.ts';
 import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
@@ -107,27 +106,24 @@ test('CorpusIncrementalUpdater：内容变化时仅重解析变化文件，符�
   }
 });
 
-test('CorpusIndexCache：签名过期但产物哈希一致时走 reparsed === 0 的收敛路径', () => {
+test('CorpusIndexCache：过期后复用未变化的语料，只在文件变化后更新', async () => {
   const root = workspaceOf();
   const cache = new CorpusIndexCache({ ttlMs: 0, idleMs: 0, watch: false });
   try {
-    const { corpus, artifacts } = freshCorpusOf(root);
-    const entries = (cache as unknown as { cache: Map<string, CacheEntry> }).cache;
-    entries.set(
-      root,
-      CorpusIndexFactory.makeEntry(corpus, artifacts, Date.now() - 60_000, 'stale-content-sig', 'stale-stat-sig'),
-    );
-    type Revalidate = { revalidate(target: string): IndexedCorpus | null };
-    const internals = cache as unknown as Revalidate;
-    const first = internals.revalidate(root);
-    assert.notEqual(first, null);
-    assert.equal(first, corpus);
+    const corpus = await cache.getAsync(root);
+    assert.ok(corpus);
+    const fresh = freshCorpusOf(root);
+    const hashes = new Map([...fresh.artifacts].map(([rel, artifact]) => [rel, artifact.hash]));
+    const same = new CorpusIncrementalUpdater({ light: true }).update(root, corpus, fresh.artifacts, hashes);
+    assert.equal(same?.reparsed, 0);
+    assert.equal(same?.corpus, corpus);
+    assert.equal(await cache.getAsync(root), corpus);
     // 第二次：内容真的变了 ⇒ 走增量重建（reparsed > 0）并把新签名写回。
     writeFileSync(join(root, 'beta.ts'), 'export const beta = (text: string): string => text.trim() + "!";\n');
-    const second = internals.revalidate(root);
+    const second = await cache.getAsync(root);
     assert.notEqual(second, null);
     assert.notEqual(second, corpus);
-    assert.equal(cache.stats().misses, 1);
+    assert.equal(cache.stats().misses, 2);
     assert.ok(cache.stats().hits >= 1);
   } finally {
     cache.dispose();

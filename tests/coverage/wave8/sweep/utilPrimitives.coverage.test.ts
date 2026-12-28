@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, test } from 'vitest';
+import { afterEach, test, vi } from 'vitest';
 
 import { ArrayAt } from '../../../../src/foundation/arrayAt.ts';
 import { builtinDefaults } from '../../../../src/kernel/util/builtinDefaults.ts';
@@ -29,6 +29,7 @@ import { FileReadLimit } from '../../../../src/kernel/adapters/tool/fs/fileReadL
 import { JsonlBoundedLog } from '../../../../src/kernel/adapters/memory/jsonlBoundedLog.ts';
 import { JsonlLines } from '../../../../src/kernel/util/jsonlLines.ts';
 import { PortablePath } from '../../../../src/kernel/util/portablePath.ts';
+import { RuntimeLimitsSlice } from '../../../../src/kernel/config/schema/api/limits.ts';
 import { RuntimeLimits } from '../../../../src/kernel/util/runtimeLimits.ts';
 import { SessionSummarySidecar } from '../../../../src/kernel/adapters/storage/sessionSummarySidecar.ts';
 import { BootstrapTexts } from '../../../../src/kernel/util/bootstrapTexts.ts';
@@ -158,11 +159,17 @@ test('WorkspaceFileWalker：文件数超上限时显式 truncated 并保持字�
   assert.equal(result.truncated, true);
 });
 
-test('RuntimeLimits：表被外部清空后取默认值走防御性报错（绝不返回 undefined）', () => {
-  const limits = new RuntimeLimits(builtinDefaults.json('limits'));
-  const internals = limits as unknown as { entries: Map<string, unknown> };
-  internals.entries.clear();
-  assert.throws(() => limits.resolve({}, {}), /defaults\/limits\.json 缺少/u);
+test('RuntimeLimits：切片使用的默认表丢失条目时拒绝解析', () => {
+  const create = vi.spyOn(RuntimeLimitsSlice, 'create');
+  try {
+    const limits = new RuntimeLimits(builtinDefaults.json('limits'));
+    const entries = create.mock.calls[0]?.[0];
+    assert.ok(entries);
+    vi.spyOn(entries, 'get').mockReturnValueOnce(undefined);
+    assert.throws(() => limits.resolve({}, {}), /defaults\/limits\.json 缺少/u);
+  } finally {
+    create.mockRestore();
+  }
 });
 
 test('BuiltinDefaults.locatePackageRoot：向上到盘根仍无包根时抛错', () => {

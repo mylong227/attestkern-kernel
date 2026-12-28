@@ -47,6 +47,7 @@ vi.mock('node:vm', async (importOriginal) => {
 });
 
 const { Sandbox } = await import('../../../../src/kernel/plugin/sandbox.ts');
+const { PluginWorkerRecovery } = await import('../../../../src/kernel/plugin/worker/pluginWorkerRecovery.ts');
 const { RemotePlugin } = await import('../../../../src/kernel/plugin/worker/remotePlugin.ts');
 const { PluginLoader } = await import('../../../../src/kernel/plugin/pluginLoader.ts');
 
@@ -121,7 +122,23 @@ test('沙箱：console 引导失败 ⇒ INTERNAL_ERROR 归一（不把 VM 故障
   assert.ok(plugin !== undefined);
 });
 
-test('RemotePlugin：重启时监督器未初始化 ⇒ NOT_READY（隔离拒绝臂）', async () => {
+test('RemotePlugin：监督器缺席时拒绝重启，不调用旧工具', async () => {
+  const recovery = new PluginWorkerRecovery(
+    { baseDelayMs: 1, maxAttempts: 1, maxDelayMs: 2 },
+    () => undefined,
+    () => assert.fail('监督器缺席时不应注册工具'),
+  );
+  const result = await recovery.invoke(
+    { supervisor: { state: 'failed', invoke: async () => assert.fail('不应调用失联的 Worker') }, tool: 'echo' },
+    { id: 'c1', name: 'echo', arguments: {} },
+    { sessionId: 's1', workspaceRoot: WORKSPACE },
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.callId, 'c1');
+  assert.match(result.error ?? '', /WORKER_RESTART_FAILED.*Worker 监督器未初始化/u);
+});
+
+test('RemotePlugin：已注册的真实 Worker 工具在停机后不能被旧引用重新拉起', async () => {
   const pluginDir = tempOf('plugin');
   // 插件 apply(context) 经 legacy 视图调 context.services.get('port.tools').register(...)。
   const pluginSource = [
@@ -147,25 +164,20 @@ test('RemotePlugin：重启时监督器未初始化 ⇒ NOT_READY（隔离拒绝
   });
   const tools = new ToolRegistry();
   await plugin.apply(contextOf(tools));
-  // handler 闭包捕获了 supervisor 引用；restart() 运行时读实例字段 `this.supervisor`。
-  // 要进「监督器未初始化」臂必须：捕获实例 state≠ready（触发 ensureRestarted）+ 实例字段断开。
-  const priv = plugin as unknown as { supervisor: { state: string } | undefined };
-  const supervisor = priv.supervisor;
-  assert.ok(supervisor !== undefined);
-  supervisor.state = 'failed';
-  priv.supervisor = undefined;
   const handler = [...tools.handlers.values()][0];
-  assert.ok(handler !== undefined, '应至少注册一个工具');
-  const call = { id: 'c1', name: 'echo', arguments: {} } as ToolCall;
-  const result = (await handler(call, {
-    sessionId: 's1',
-    workspaceRoot: WORKSPACE,
-  } as never)) as { ok: boolean; error?: string };
+  const call: ToolCall = { id: 'c1', name: 'echo', arguments: {} };
+  const context = { sessionId: 's1', workspaceRoot: WORKSPACE };
+  try {
+    assert.ok(handler !== undefined, '应至少注册一个工具');
+    const ready = await handler(call, context);
+    assert.equal(ready.ok, true);
+    assert.equal(ready.output, 'echoed');
+  } finally {
+    await plugin.effect();
+  }
+  const result = await handler(call, context);
   assert.equal(result.ok, false);
-  assert.match(result.error ?? '', /WORKER_RESTART_FAILED.*Worker 监督器未初始化/u);
-  priv.supervisor = supervisor;
-  supervisor.state = 'ready';
-  await plugin.effect?.();
+  assert.match(result.error ?? '', /WORKER_RESTART_FAILED.*正在停机/u);
 });
 
 test('PluginLoader.loadInstalledPlugins：source=remote 未显式放行 ⇒ 拒绝且 onError 收到', async () => {

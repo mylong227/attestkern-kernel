@@ -12,14 +12,13 @@ import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.t
 import { ENV } from '../../../contracts/ports/config/envName.ts';
 import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 import { ServiceKeys } from '../../../contracts/ports/composition/serviceKeys.ts';
-import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { PluginWorkerRecovery } from './pluginWorkerRecovery.ts';
 import { PluginWorkerCounters } from './pluginWorkerCounters.ts';
 import { PluginWorkerSupervisor } from './pluginWorkerSupervisor.ts';
 import { WorkerSpawnSpecBuilder } from './workerSpawnSpecBuilder.ts';
 import type { RegistrarToolPort } from "./remotePlugin/registrarToolPort.ts";
 import { WorkerCapabilityBroker } from './workerCapabilityBroker.ts';
 
-import type { RemotePluginRestartPolicy } from "./remotePlugin/remotePluginRestartPolicy.ts";
 export type { RemotePluginOptions } from "./remotePlugin/remotePluginOptions.ts";
 export type { RemotePluginRestartPolicy } from "./remotePlugin/remotePluginRestartPolicy.ts";
 
@@ -42,14 +41,7 @@ export class RemotePlugin implements Plugin {
   private toolPort: ToolPort | undefined;
   /** 父进程侧工具名 → Worker 内原始工具名。 */
   private readonly registered = new Map<string, string>();
-  /** 已连续重启次数（成功激活后归零）。 */
-  private restartAttempts = 0;
-  /** 进行中的重启（并发调用共享同一 Promise）。 */
-  private restarting: Promise<void> | undefined;
-  /** 是否已进入停机（effect 后不再重启）。 */
-  private stopping = false;
-  /** 重启策略（0 = 关闭）。 */
-  private readonly restartPolicy: Required<RemotePluginRestartPolicy>;
+  private readonly recovery: PluginWorkerRecovery;
   private readonly requireOsSandbox: boolean;
   private readonly spawnSpec = new WorkerSpawnSpecBuilder();
   /**
@@ -66,11 +58,15 @@ export class RemotePlugin implements Plugin {
       permissions: options.permissions as readonly PluginPermission[] | undefined,
     };
     const policy = options.restart === false ? { maxAttempts: 0 } : (options.restart ?? {});
-    this.restartPolicy = {
-      maxAttempts: policy.maxAttempts ?? 3,
-      baseDelayMs: policy.baseDelayMs ?? 250,
-      maxDelayMs: policy.maxDelayMs ?? 4_000,
-    };
+    this.recovery = new PluginWorkerRecovery(
+      {
+        maxAttempts: policy.maxAttempts ?? 3,
+        baseDelayMs: policy.baseDelayMs ?? 250,
+        maxDelayMs: policy.maxDelayMs ?? 4_000,
+      },
+      () => this.supervisor,
+      (registration) => this.registerTool(registration),
+    );
   }
 
   /**
@@ -92,8 +88,7 @@ export class RemotePlugin implements Plugin {
           `请选择 wsl-bwrap / container 沙箱，或显式设置 ATTESTKERN_PLUGIN_REQUIRE_OS_SANDBOX=0。`,
       );
     }
-    this.stopping = false;
-    this.restartAttempts = 0;
+    this.recovery.begin();
     this.supervisor = new PluginWorkerSupervisor({
       pluginName: this.options.name,
       entryPath: this.options.entryPath,
@@ -130,7 +125,7 @@ export class RemotePlugin implements Plugin {
    * @returns 无返回值。
    */
   public async effect(): Promise<void> {
-    this.stopping = true;
+    this.recovery.beginShutdown();
     await this.supervisor?.stop();
     for (const prefixed of this.registered.keys()) {
       this.toolPort?.unregister?.(prefixed);
@@ -175,10 +170,11 @@ export class RemotePlugin implements Plugin {
       parameters: registration.definition.parameters as ToolParametersSchema,
       ...(registration.definition.deferred === true ? { deferred: true } : {}),
     };
+    const binding = { supervisor, tool: original };
     tools.register(
       definition,
       async (call: ToolCall, context: ToolContext): Promise<ToolResult> => {
-        const result = await this.invokeWithRestart(supervisor, original, call, context);
+        const result = await this.recovery.invoke(binding, call, context);
         return { ...result, callId: call.id };
       },
     );
@@ -199,80 +195,5 @@ export class RemotePlugin implements Plugin {
       return 'plugin';
     }
     return /^[a-z]/u.test(safe) ? safe : `plugin_${safe}`;
-  }
-
-  /**
-   * 调用远程工具；Worker 不可用时按指数退避重启并重试一次。
-   * @param supervisor Worker 监督器。
-   * @param tool 插件内原始工具名。
-   * @param call 工具调用。
-   * @param context 工具上下文。
-   * @returns 工具结果（重启失败也返回 ok:false，不向宿主抛错）。
-   */
-  private async invokeWithRestart(
-    supervisor: PluginWorkerSupervisor,
-    tool: string,
-    call: ToolCall,
-    context: ToolContext,
-  ): Promise<ToolResult> {
-    try {
-      if (supervisor.state !== 'ready') {
-        await this.ensureRestarted();
-      }
-      let result = await supervisor.invoke(tool, call, context);
-      if (!result.ok && supervisor.state !== 'ready') {
-        await this.ensureRestarted();
-        result = await supervisor.invoke(tool, call, context);
-      }
-      return result;
-    } catch (error) {
-      return {
-        callId: call.id,
-        ok: false,
-        error: `WORKER_RESTART_FAILED: ${ErrorMessage.of(error)}`,
-      };
-    }
-  }
-
-  /**
-   * 单飞重启：并发调用共享同一个重启 Promise。
-   * @returns 重启完成。
-   */
-  private async ensureRestarted(): Promise<void> {
-    if (this.stopping) {
-      throw new AttestError(ErrorCode.CONFLICT, `插件正在停机，拒绝重启`);
-    }
-    if (this.restarting !== undefined) {
-      return this.restarting;
-    }
-    this.restarting = this.restart().finally(() => {
-      this.restarting = undefined;
-    });
-    return this.restarting;
-  }
-
-  /**
-   * 指数退避后重建 Worker；成功激活归零连续失败计数。
-   * @returns 重启完成。
-   */
-  private async restart(): Promise<void> {
-    if (this.restartAttempts >= this.restartPolicy.maxAttempts) {
-      throw new AttestError(ErrorCode.LIMIT_EXCEEDED, 
-        `重启次数已达上限 ${String(this.restartPolicy.maxAttempts)}；插件进入隔离态，等待人工处理`,
-      );
-    }
-    this.restartAttempts += 1;
-    const delay = Math.min(
-      this.restartPolicy.baseDelayMs * 2 ** (this.restartAttempts - 1),
-      this.restartPolicy.maxDelayMs,
-    );
-    await new Promise<void>((resolve) => setTimeout(resolve, delay));
-    const supervisor = this.supervisor;
-    if (supervisor === undefined) {
-      throw new AttestError(ErrorCode.NOT_READY, `Worker 监督器未初始化`);
-    }
-    await supervisor.stop();
-    await supervisor.start((registration) => this.registerTool(registration));
-    this.restartAttempts = 0;
   }
 }

@@ -8,7 +8,6 @@
  */
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
-import type { AddressInfo } from 'node:net';
 import { afterAll, test } from 'vitest';
 
 import { McpSecretGuard } from '../../../../src/protocols/mcp/mcpSecretGuard.ts';
@@ -407,7 +406,7 @@ test('WorkbenchServer：hub.answer 竞态返回 false ⇒ 409；回放结束后�
     http: { host: '127.0.0.1', port: 0 },
   });
   const liveAddress = await liveServer.listen();
-  const port = (liveAddress as unknown as AddressInfo).port;
+    const { port } = liveAddress;
   try {
     const stream = await fetch(`http://127.0.0.1:${String(port)}/api/sessions/sess-live/events`, {
       headers: { accept: 'text/event-stream' },

@@ -77,7 +77,7 @@ const { RemotePlugin } = await import(
 );
 
 interface FakeSupervisorLike {
-  readonly state: string;
+  state: string;
   readonly options: Record<string, unknown>;
   readonly invocations: InvokeRecord[];
   readonly stopCalls: number[];
@@ -390,7 +390,7 @@ test('工具 handler：首次调用前 Worker 已失效 ⇒ 重启后再调用�
   await apply(plugin, tools);
   const supervisor = supervisorOf();
   supervisor.onTool?.(registrationOf('echo'));
-  (supervisor as unknown as { state: string }).state = 'failed';
+  supervisor.state = 'failed';
   const handler = tools.handlers.get('demo_plugin__echo');
   assert.ok(handler !== undefined);
   const result = await handler(toolCallOf(), toolContextOf());
@@ -421,7 +421,7 @@ test('工具 handler：重启单飞（并发调用只重启一次）', async () 
   await apply(plugin, tools);
   const supervisor = supervisorOf();
   supervisor.onTool?.(registrationOf('echo'));
-  (supervisor as unknown as { state: string }).state = 'failed';
+  supervisor.state = 'failed';
   const handler = tools.handlers.get('demo_plugin__echo');
   assert.ok(handler !== undefined);
   const [first, second] = await Promise.all([
@@ -448,7 +448,7 @@ test('工具 handler：重启次数达上限 ⇒ WORKER_RESTART_FAILED（进入�
   assert.equal(first.ok, false);
   assert.match(first.error ?? '', /WORKER_RESTART_FAILED: restart failed/u);
   harness.startError = null;
-  (supervisor as unknown as { state: string }).state = 'failed';
+  supervisor.state = 'failed';
   const second = await handler(toolCallOf(), toolContextOf());
   assert.match(second.error ?? '', /重启次数已达上限 1/u);
 });
@@ -462,7 +462,7 @@ test('工具 handler：插件正在停机 ⇒ 拒绝重启（不复活）', asyn
   const handler = tools.handlers.get('demo_plugin__echo');
   assert.ok(handler !== undefined);
   await plugin.effect?.();
-  (supervisor as unknown as { state: string }).state = 'failed';
+  supervisor.state = 'failed';
   const result = await handler(toolCallOf(), toolContextOf());
   assert.equal(result.ok, false);
   assert.match(result.error ?? '', /WORKER_RESTART_FAILED: 插件正在停机，拒绝重启/u);

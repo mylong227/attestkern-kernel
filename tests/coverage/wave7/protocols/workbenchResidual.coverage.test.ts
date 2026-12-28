@@ -7,7 +7,9 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import { EventEmitter } from 'node:events';
+import { httpProbe } from '../../../fixtures/httpServerProbe.ts';
+vi.mock('node:http', async () => (await import('../../../fixtures/httpServerProbe.ts')).httpProbe.module);
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
 import { WorkbenchHub } from '../../../../src/kernel/workbench/workbenchHub.ts';
@@ -23,7 +25,7 @@ const eventOf = (id: string, seq: number, sessionId = 'sess-cov-x'): SessionEven
 });
 
 /** 内存版 SSE 响应：记录写入、可配置背压、可触发 close。 */
-class FakeSseResponse {
+class FakeSseResponse extends EventEmitter {
   public readonly writes: string[] = [];
   public writableEnded = false;
   public destroyed = false;
@@ -32,7 +34,6 @@ class FakeSseResponse {
   public acceptWrites = true;
   /** 伪装的待发字节数（背压判据）。 */
   public backlogBytes = 0;
-  private closeListener: (() => void) | undefined;
 
   public writeHead(): void {
     this.headersSent = true;
@@ -47,9 +48,6 @@ class FakeSseResponse {
     this.writableEnded = true;
   }
 
-  public once(_event: string, listener: () => void): void {
-    this.closeListener = listener;
-  }
 
   public get writableLength(): number {
     return this.backlogBytes;
@@ -57,22 +55,15 @@ class FakeSseResponse {
 
   /** 模拟客户端断开。 */
   public emitClose(): void {
-    this.closeListener?.();
+    this.emit('close');
   }
 }
 
-/** 私有 `handleEvents` 的运行时形态（白盒驱动 SSE 分支）。 */
-type EventsInternals = {
-  handleEvents(
-    request: IncomingMessage,
-    response: ServerResponse,
-    sessionId: string,
-    url: URL,
-  ): void;
+const subscribe = (response: FakeSseResponse): void => {
+  httpProbe.server.emit('request', {
+    method: 'GET', url: '/api/sessions/sess-cov-x/events', headers: { host: '127.0.0.1' },
+  }, response);
 };
-
-const requestOf = (): IncomingMessage => ({ headers: {} }) as unknown as IncomingMessage;
-const eventsUrlOf = (sessionId: string): URL => new URL(`http://127.0.0.1/api/sessions/${sessionId}/events`);
 
 const serverOf = (): WorkbenchServer =>
   WorkbenchServer.create({
@@ -83,7 +74,7 @@ const serverOf = (): WorkbenchServer =>
 
 test('WorkbenchServer.listen：底层地址异常时拒绝而不是返回假端口', async () => {
   const server = serverOf();
-  const http = (server as unknown as { http: { address(): unknown } }).http;
+  const http = httpProbe.server;
   const original = http.address.bind(http);
   http.address = () => null;
   try {
@@ -105,14 +96,11 @@ test('SSE：慢客户端缓冲超限即断开（回收写入回调）', async ()
   const response = new FakeSseResponse();
   response.acceptWrites = false;
   response.backlogBytes = 9 * 1024 * 1024;
-  (server as unknown as EventsInternals).handleEvents(
-    requestOf(),
-    response as unknown as ServerResponse,
-    'sess-cov-x',
-    eventsUrlOf('sess-cov-x'),
-  );
+  subscribe(response);
   for (let index = 0; index < 8; index += 1) await Promise.resolve();
   assert.equal(response.writableEnded, true);
+  response.emitClose();
+  await server.close();
 });
 
 test('SSE：心跳定时器写注释帧；客户端断开后停止', async () => {
@@ -120,12 +108,8 @@ test('SSE：心跳定时器写注释帧；客户端断开后停止', async () =>
   const response = new FakeSseResponse();
   vi.useFakeTimers();
   try {
-    (server as unknown as EventsInternals).handleEvents(
-      requestOf(),
-      response as unknown as ServerResponse,
-      'sess-cov-x',
-      eventsUrlOf('sess-cov-x'),
-    );
+    subscribe(response);
+    await vi.advanceTimersByTimeAsync(0);
     vi.advanceTimersByTime(15_000);
     assert.ok(response.writes.some((chunk) => chunk.includes(': ping')));
     response.emitClose();
@@ -134,30 +118,22 @@ test('SSE：心跳定时器写注释帧；客户端断开后停止', async () =>
     assert.equal(response.writes.length, before);
   } finally {
     vi.useRealTimers();
+    await server.close();
   }
 });
 
 test('SSE：回放读取抛错时收尾，不悬挂连接', async () => {
-  const brokenHub = {
-    eventsOf: () => {
-      throw new Error('hub-boom');
-    },
-    subscribe: () => () => undefined,
-    pendingAsk: () => undefined,
-    sessionInfos: () => [],
-  } as unknown as WorkbenchHub;
+  const brokenHub = new WorkbenchHub();
+  vi.spyOn(brokenHub, 'eventsOf').mockImplementation(() => { throw new Error('hub-boom'); });
   const server = WorkbenchServer.create({
     storage: new MemoryStorage(),
     hub: brokenHub,
     http: { host: '127.0.0.1', port: 0 },
   });
   const response = new FakeSseResponse();
-  (server as unknown as EventsInternals).handleEvents(
-    requestOf(),
-    response as unknown as ServerResponse,
-    'sess-cov-x',
-    eventsUrlOf('sess-cov-x'),
-  );
+  subscribe(response);
   for (let index = 0; index < 8; index += 1) await Promise.resolve();
   assert.equal(response.writableEnded, true);
+  response.emitClose();
+  await server.close();
 });

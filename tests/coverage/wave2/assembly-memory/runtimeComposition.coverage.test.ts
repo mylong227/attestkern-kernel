@@ -25,9 +25,11 @@ import {
 import { AdapterCombinationGuard } from '../../../../src/embed.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import { ENV } from '../../../../src/contracts/ports/config/envName.ts';
-import type { EvolutionController, SkillRestorePlan } from '../../../../src/contracts/ports/runtime/evolution.ts';
+import type { EvolutionController } from '../../../../src/contracts/ports/runtime/evolution.ts';
 import type { SkillRegistryPort } from '../../../../src/contracts/ports/skill/skillRegistryPort.ts';
 import type { Skill } from '../../../../src/contracts/ports/skill/skill.ts';
+import { HashChainPromotionLedger } from '../../../../src/kernel/governance/hashChainPromotionLedger.ts';
+import { EvolutionKernel } from '../../../../src/kernel/evolution/evolutionKernel.ts';
 import type { SupervisorPort } from '../../../../src/contracts/ports/runtime/supervisor/supervisorPort.ts';
 const stubModel: ModelPort = {
   name: 'stub',
@@ -40,11 +42,11 @@ const emptyTools: ToolPort = {
   execute: async (call) => ({ callId: call.id, ok: true, output: '' }),
 };
 
-const withTempWorkspace = <T>(run: (workspaceRoot: string) => T): T => {
+const withTempWorkspace = async (run: (workspaceRoot: string) => Promise<void>): Promise<void> => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-cov-h-'));
   try {
     const attestHome = join(workspaceRoot, 'attestkern-home');
-    return KernelEnv.withSnapshot({ [ENV.home]: attestHome }, () => run(workspaceRoot));
+    await KernelEnv.withSnapshot({ [ENV.home]: attestHome }, () => run(workspaceRoot));
   } finally {
     rmSync(workspaceRoot, { recursive: true, force: true });
   }
@@ -121,7 +123,7 @@ test('createRuntime：显式 supervisor / selfVerify / attachmentSpiller / nativ
 });
 
 test('createRuntime：ATTESTKERN_REVIEW=off / 0 时关闭独立审查器', async () => {
-  withTempWorkspace(async (workspaceRoot) => {
+  await withTempWorkspace(async (workspaceRoot) => {
     const config = configOf(workspaceRoot);
     for (const value of ['off', '0']) {
       const runtime = await KernelEnv.withSnapshot({ [ENV.review]: value }, async () =>
@@ -133,7 +135,7 @@ test('createRuntime：ATTESTKERN_REVIEW=off / 0 时关闭独立审查器', async
 });
 
 test('createRuntime：RBAC 启用（含/不含自定义 roles）时构造角色门禁', async () => {
-  withTempWorkspace(async (workspaceRoot) => {
+  await withTempWorkspace(async (workspaceRoot) => {
     const withBuiltinRoles = await Runtime.createRuntime(
       configOf(workspaceRoot, { rbac: { enabled: true, role: 'admin' } }),
     );
@@ -149,19 +151,20 @@ test('createRuntime：RBAC 启用（含/不含自定义 roles）时构造角色�
       }),
     );
     assert.ok(withCustomRoles.gate !== undefined);
-    // 触发角色门禁裁决：toolCatalog 提供器闭包在每次裁决时重新求值（晚注册工具可见）。
-    const gate = withCustomRoles.gate as unknown as {
-      roleDenialReason: (call: never) => string | undefined;
-    };
-    assert.equal(
-      gate.roleDenialReason({ id: 'call-h', name: 'read_file', arguments: {} } as never),
-      undefined,
-    );
+    try {
+      const gate = withCustomRoles.gate;
+      assert.equal(await gate.gate({ id: 'call-h', name: 'read_file', arguments: {} }, 's'), undefined);
+      const denial = await gate.gate({ id: 'write-h', name: 'write_file', arguments: {} }, 's');
+      assert.equal(denial?.ok, false);
+    } finally {
+      await withCustomRoles.dispose?.();
+      await withBuiltinRoles.dispose?.();
+    }
   });
 });
 
 test('createRuntime：evolution 注入优先于未启用的 RLVR；启用后走控制器/Kernel 两条路', async () => {
-  withTempWorkspace(async (workspaceRoot) => {
+  await withTempWorkspace(async (workspaceRoot) => {
     const injected = { name: 'injected-evolution' } as unknown as EvolutionController;
     const fallback = await Runtime.createRuntime(configOf(workspaceRoot, { evolution: injected }));
     assert.equal(fallback.evolution, injected, '未启用 RLVR 时必须回退注入的控制器');
@@ -211,7 +214,7 @@ test('createRuntime：lsp 注入时 dispose 只关闭一次（幂等）', async 
   });
 });
 
-test('applySkillRestore：快照内技能逐个 replace，快照外的新增者 remove', () => {
+test('回滚技能快照时恢复已有和缺失的技能，移除新增技能', async () => {
   const replaced: string[] = [];
   const removed: string[] = [];
   const current = [skillOf('alpha'), skillOf('stale')];
@@ -232,13 +235,21 @@ test('applySkillRestore：快照内技能逐个 replace，快照外的新增者 
     render: () => '',
     composeByTwist: (a, b) => ({ ...a, ...b, moire: { parentA: a.name, parentB: b.name } } as never),
   };
-  const plan = { skills: [skillOf('alpha'), skillOf('beta')] } as unknown as SkillRestorePlan;
-  const restore = (
-    Runtime as unknown as {
-      applySkillRestore: (target: SkillRegistryPort, restorePlan: SkillRestorePlan) => void;
+  await withTempWorkspace(async (workspaceRoot) => {
+    const ledgerDir = 'ledger-restore';
+    const ledger = new HashChainPromotionLedger({ dir: join(workspaceRoot, ledgerDir) });
+    const seq = ledger.snapshotBefore([skillOf('alpha'), skillOf('beta')]);
+    const runtime = await Runtime.createRuntime(configOf(workspaceRoot, {
+      skillRegistry: registry,
+      evolutionRlvr: { enabled: true, kernel: true, ledgerDir },
+    }));
+    try {
+      assert.ok(runtime.evolution instanceof EvolutionKernel);
+      runtime.evolution.rollback(seq);
+    } finally {
+      await runtime.dispose?.();
     }
-  ).applySkillRestore;
-  restore(registry, plan);
+  });
   assert.deepEqual(replaced, ['alpha', 'beta']);
   assert.deepEqual(removed, ['stale']);
 });

@@ -10,8 +10,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 
+import { TurnCompletionGateFactory } from '../../src/kernel/adapters/tool/verify/turnCompletionGateFactory.ts';
 import { ReceiptObservingEventPort } from '../../src/kernel/bootstrap/attestKernelEventPorts/receiptObservingEventPort.ts';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { Agent, AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort, type ModelPort, type ToolPort } from '../../src/index.ts';
@@ -43,10 +44,9 @@ test('completionGateFactory 抛错后：在跑登记释放，同一会话可再�
       tools,
     });
     const runtime = await Runtime.createRuntime(config);
-    const mutable = runtime as unknown as { completionGateFactory?: unknown };
-    mutable.completionGateFactory = (): never => {
+    const factory = vi.spyOn(TurnCompletionGateFactory, 'of').mockImplementationOnce(() => {
       throw new Error('gate boom');
-    };
+    });
     const agent = new Agent(runtime);
     await assert.rejects(
       () => agent.runTask('第一次会失败', undefined, undefined, 'sess-cleanup'),
@@ -55,7 +55,7 @@ test('completionGateFactory 抛错后：在跑登记释放，同一会话可再�
     assert.deepEqual(agent.runningSessionIds(), [], '失败出口必须释放在跑登记');
 
     // 登记若泄漏，resume 会因「该会话已有回合在跑」直接抛错。
-    mutable.completionGateFactory = undefined;
+    factory.mockRestore();
     const resumed = await agent.resume('sess-cleanup', '第二次应当成功');
     assert.equal(resumed.finalText, 'done');
   } finally {

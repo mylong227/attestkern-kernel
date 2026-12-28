@@ -21,7 +21,6 @@ import { KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
 import { ENV } from '../../src/contracts/ports/config/envName.ts';
 import { EgressProxyLauncher } from '../../src/kernel/adapters/sandbox/egressProxyLauncher.ts';
 import { NativeBackend } from '../../src/kernel/native/nativeBackend.ts';
-import type { RbacPolicy } from '../../src/kernel/security/rbacPolicy.ts';
 import { RepoMapEnginePool, sharedRepoMapEnginePool } from '../../src/kernel/context/repoMap/repoMapEnginePool.ts';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 
@@ -134,21 +133,26 @@ test('运行时区分外部代理与自管代理，环境端口只保留有效�
   }
 });
 
-test('角色策略区分已登记的宿主工具与未知工具', () => {
+test('角色策略区分已登记的宿主工具与未知工具', async () => {
   const root = mkdtempSync(join(tmpdir(), 'runtime-tools-'));
   try {
     const config = buildConfig(root);
-    const factory = Runtime as unknown as { rolePolicyOf(input: typeof config): RbacPolicy };
-    const policy = factory.rolePolicyOf({
+    const runtime = await Runtime.createRuntime({
       ...config, rbac: { enabled: true, role: 'admin' },
       tools: {
         name: 'fixture', list: () => [{ name: 'host_tool', description: 'host', parameters: { type: 'object', properties: {} } }],
         execute: async (call) => ({ callId: call.id, ok: true }),
       },
     });
-    const call = { name: 'host_tool', id: '1', arguments: {} };
-    assert.equal(policy.decide('admin', call).allow, true);
-    assert.equal(policy.decide('admin', { ...call, name: 'unknown_tool' }).allow, false);
+    try {
+      const call = { name: 'host_tool', id: '1', arguments: {} };
+      assert.equal(await runtime.gate.gate(call, 's'), undefined);
+      const denial = await runtime.gate.gate({ ...call, name: 'unknown_tool' }, 's');
+      assert.equal(denial?.ok, false);
+      assert.match(denial?.error ?? '', /unknown_tool/u);
+    } finally {
+      await runtime.dispose?.();
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

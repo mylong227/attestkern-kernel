@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, test, expectTypeOf } from 'vitest';
+import { afterEach, test, expectTypeOf, vi } from 'vitest';
 
 import { BuiltinWasmRunner } from '../../../../src/kernel/adapters/isolation/builtinWasmRunner.ts';
 import { IsolationLadder } from '../../../../src/kernel/adapters/isolation/isolationLadder.ts';
@@ -20,7 +20,6 @@ import { LspProcessAdapter } from '../../../../src/kernel/adapters/lsp/lspProces
 import { LspUri } from '../../../../src/kernel/adapters/lsp/lspUri.ts';
 import type { CapabilityRecord, IsolationLevel } from '../../../../src/contracts/ports/capability.ts';
 import type { IsolationRequest } from '../../../../src/contracts/ports/runtime/isolation/isolationRequest.ts';
-import type { IsolationResult } from '../../../../src/contracts/ports/runtime/isolation/isolationResult.ts';
 
 const tempDirs: string[] = [];
 
@@ -224,11 +223,17 @@ test('LspProcessAdapter：服务器反向请求四种方法都被应答（不悬
   await adapter.shutdown();
 });
 
-test('LspProcessAdapter：连接未建立时 requireConn 抛可读错误', () => {
-  const script = writeFixture();
-  const adapter = adapterOf(script, 'basic');
-  const priv = adapter as unknown as { requireConn: () => unknown };
-  assert.throws(() => priv.requireConn(), /连接尚未建立/u);
+test('LspProcessAdapter：查询期间关闭连接时拒绝请求', async () => {
+  const adapter = adapterOf(writeFixture(), 'basic');
+  try {
+    await adapter.workspaceSymbols('first');
+    const pending = adapter.workspaceSymbols('second');
+    const closing = adapter.shutdown();
+    await assert.rejects(pending, /连接尚未建立/u);
+    await closing;
+  } finally {
+    await adapter.shutdown();
+  }
 });
 
 test('LspDiagnosticsCollector：不同文件的等待者互不唤醒（settle 跳过分支）', async () => {
@@ -358,27 +363,37 @@ test('BuiltinWasmRunner：声明 import ⇒ imports-denied；入口 unreachable 
   if (!trapped.ok) assert.equal(trapped.denied.code, 'trap');
 });
 
-test('IsolationLadder：私有防御分支（未知档 / 缺执行器 / vm 载荷类型）', async () => {
-  const ladder = new IsolationLadder();
-  const priv = ladder as unknown as {
-    execute(level: IsolationLevel, request: IsolationRequest<unknown>): Promise<IsolationResult<unknown>>;
-    runInWasm(level: IsolationLevel, request: IsolationRequest<unknown>): Promise<IsolationResult<unknown>>;
-    runInOsSandbox(level: IsolationLevel, request: IsolationRequest<unknown>): Promise<IsolationResult<unknown>>;
-    runInVm(request: IsolationRequest<unknown>): Promise<IsolationResult<unknown>>;
-  };
-  const closureRequest: IsolationRequest<unknown> = {
-    asset: WASM_ASSET,
-    payload: { kind: 'closure', run: () => 1 },
-  };
-  const unknownLevel = await priv.execute('bogus' as IsolationLevel, closureRequest);
-  assert.equal(unknownLevel.ok, false);
-  if (!unknownLevel.ok) assert.equal(unknownLevel.denied.code, 'level-unavailable');
+test('IsolationLadder：未知隔离档、执行器缺失与不兼容载荷均不得运行闭包', async () => {
+  const ladder = new IsolationLadder({ allowDowngrade: true });
+  const asset = { ...WASM_ASSET, governance: { ...WASM_ASSET.governance, isolation: 'wasm' as const } };
+  let calls = 0;
+  for (const level of ['bogus' as IsolationLevel, 'wasm', 'os-sandbox', 'vm'] as const) {
+    const result = await ladder.run({
+      asset, level, payload: { kind: 'closure', run: () => { calls += 1; } },
+    });
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.denied.code, level === 'vm' ? 'payload-unsupported' : 'level-unavailable');
+  }
+  assert.equal(calls, 0);
+});
 
-  const wasm = await priv.runInWasm('wasm', closureRequest);
-  assert.equal(wasm.ok, false);
-  const os = await priv.runInOsSandbox('os-sandbox', closureRequest);
-  assert.equal(os.ok, false);
-  const vm = await priv.runInVm(closureRequest);
+test('IsolationLadder：探测结果过期时，执行阶段仍须拒绝失效的档位和载荷', async () => {
+  const ladder = new IsolationLadder();
+  const asset = { ...WASM_ASSET, governance: { ...WASM_ASSET.governance, isolation: 'in-process' as const } };
+  // 模拟外部探测报告可用，但交付时未安装对应执行器。
+  vi.spyOn(ladder, 'available').mockReturnValue(true);
+  const payload = { kind: 'js-source' as const, code: '1' };
+  for (const level of ['wasm', 'os-sandbox', 'bogus' as IsolationLevel] as const) {
+    const declared = { ...asset, governance: { ...asset.governance, isolation: level } };
+    const result = await ladder.run({ asset: declared, level, payload });
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.denied.code, 'level-unavailable');
+      assert.equal(result.denied.level, level);
+    }
+  }
+  const malformed = { kind: 'unknown' } as unknown as IsolationRequest<number>['payload'];
+  const vm = await ladder.run({ asset, level: 'vm', payload: malformed });
   assert.equal(vm.ok, false);
   if (!vm.ok) assert.equal(vm.denied.code, 'payload-unsupported');
 });

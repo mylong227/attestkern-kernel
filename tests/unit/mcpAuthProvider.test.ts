@@ -16,15 +16,12 @@ import type { McpServerConfig } from '../../src/contracts/ports/mcp/mcpServerCon
 const base: McpServerConfig = { name: 'demo', url: 'https://example.test/mcp' };
 
 test('无认证配置不读取令牌，普通 bearer 不能复用 OAuth 凭据', async () => {
-  const provider = new McpAuthProvider() as unknown as {
-    tokenOf(server: McpServerConfig, env: object, now: number, request: typeof fetch): Promise<string | undefined>;
-    storedOauthToken(server: McpServerConfig, auth: NonNullable<McpServerConfig['auth']>, env: object,
-      now: number, request: typeof fetch): Promise<string | undefined>;
-  };
+  const provider = new McpAuthProvider();
   const offline = async (): Promise<Response> => assert.fail('不得发起网络请求');
-  assert.equal(await provider.tokenOf(base, {}, 0, offline), undefined);
-  assert.equal(await provider.tokenOf({ ...base, auth: { type: 'none' } }, {}, 0, offline), undefined);
-  assert.equal(await provider.storedOauthToken(base, { type: 'bearer' }, {}, 0, offline), undefined);
+  assert.deepEqual(await provider.headersOf(base, {}, 0, offline), {});
+  assert.deepEqual(await provider.headersOf({ ...base, auth: { type: 'none' } }, {}, 0, offline), {});
+  await assert.rejects(provider.headersOf({ ...base, auth: { type: 'bearer' } }, {}, 0, offline),
+    new RegExp(MCP_AUTH_UNAVAILABLE, 'u'));
 });
 
 test('m10-mcp-auth-bearer：auth.token 变成 Authorization，且覆盖静态旧头', async () => {

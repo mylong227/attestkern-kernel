@@ -38,11 +38,8 @@ test('同一工具槽从对象切换到参数片段时，只返回合并后的�
   });
   respondWith([frame({}, false), frame('{"id":3}', true), ''].join('\n'));
   const model = new LlamaCppModel({ baseUrl: 'http://127.0.0.1:1', model: 'probe' });
-  const stream = model as unknown as {
-    streamRequest(...args: [...Parameters<LlamaCppModel['stream']>, undefined]): ReturnType<LlamaCppModel['stream']>;
-  };
-  const output = await stream.streamRequest(
-    { messages: [{ role: 'user', content: 'hi' }], tools: [] }, { onText: () => undefined }, undefined,
+  const output = await model.stream(
+    { messages: [{ role: 'user', content: 'hi' }], tools: [] }, { onText: () => undefined },
   );
   assert.equal(output.toolCalls?.length, 1);
   assert.deepEqual(output.toolCalls?.[0]?.arguments, { id: 3 });

@@ -50,6 +50,7 @@ vi.mock('../../../../src/kernel/subagent/worktreeOps.ts', () => ({
 
 import { SubagentOrchestrator } from '../../../../src/kernel/subagent/subagentOrchestrator.ts';
 import { SubagentRuntimeFactory } from '../../../../src/kernel/composition/subagentRuntimeFactory.ts';
+import { FileScratchpad } from '../../../../src/kernel/adapters/memory/fileScratchpad.ts';
 import { JsonlStorage } from '../../../../src/kernel/adapters/storage/jsonlStorage.ts';
 import { SqliteStorage } from '../../../../src/kernel/adapters/storage/sqliteStorage.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
@@ -130,9 +131,7 @@ test('SubagentOrchestrator：cleanup 抛错只告警，结果照常返回；无�
   state.cleanupError = new Error('EPERM: 文件被占用');
   const saves: string[] = [];
   const ports = portsOf(rootOf());
-  (ports.storage as unknown as { save: (id: string) => Promise<void> }).save = async (id) => {
-    saves.push(id);
-  };
+  vi.spyOn(ports.storage, 'save').mockImplementation(async (id) => { saves.push(id); });
   try {
     const orchestrator = new SubagentOrchestrator(ports, {});
     const result = await orchestrator.run(requestOf());
@@ -150,9 +149,7 @@ test('SubagentOrchestrator：git 隔离但无改动 → 不采集；事件非空
   state.persisted = [];
   const saves: string[] = [];
   const ports = portsOf(rootOf());
-  (ports.storage as unknown as { save: (id: string) => Promise<void> }).save = async (id) => {
-    saves.push(id);
-  };
+  vi.spyOn(ports.storage, 'save').mockImplementation(async (id) => { saves.push(id); });
   const orchestrator = new SubagentOrchestrator(ports, {});
   const result = await orchestrator.run(requestOf());
   assert.equal(result.changedFiles, undefined);
@@ -194,6 +191,12 @@ test('SubagentOrchestrator：copy 模式禁止写类工具并标记 writesForbid
   assert.equal(result.writesForbidden, true);
 });
 
+const factoryTools: ToolPort = {
+  name: 't',
+  list: () => [],
+  execute: async (call) => ({ callId: call.id, ok: true }),
+};
+
 /** 工厂端口桩。 */
 const factoryPortsOf = (workspaceRoot: string, storage: unknown): SubagentExecutionPorts =>
   ({
@@ -205,7 +208,7 @@ const factoryPortsOf = (workspaceRoot: string, storage: unknown): SubagentExecut
     escalation: { name: 'auto', escalate: async () => ({ allowed: true }) },
     elevatedSandbox: { check: async () => ({ allowed: true }) },
     events: new SilentEventPort(),
-    tools: { name: 't', list: () => [], execute: async () => ({ ok: true }) } as unknown as ToolPort,
+    tools: factoryTools,
     spill: new MemorySpill(),
     spiller: { apply: async (_tool: string, result: unknown) => result },
     longTermMemory: undefined,
@@ -216,15 +219,14 @@ test('SubagentRuntimeFactory：JSONL 存储重定位到子根 .attestkern-storag
   const root = rootOf();
   mkdirSync(root, { recursive: true });
   const factory = new SubagentRuntimeFactory();
-  const runtime = factory.build(factoryPortsOf(root, new JsonlStorage(join(root, 'parent-store'))), {
-    name: 't',
-    list: () => [],
-    execute: async () => ({ ok: true }),
-  } as unknown as ToolPort, new SilentEventPort(), 4);
+  const runtime = factory.build(
+    factoryPortsOf(root, new JsonlStorage(join(root, 'parent-store'))), factoryTools, new SilentEventPort(), 4,
+  );
   assert.equal(runtime.config.storage.location, join(root, '.attestkern-storage'));
   assert.notEqual(runtime.config.attachmentSpiller, undefined);
   assert.notEqual(runtime.attachmentSpiller, undefined);
-  const scratchpad = runtime.config.scratchpad as unknown as { filePath(): string };
+  const scratchpad = runtime.config.scratchpad;
+  assert.ok(scratchpad instanceof FileScratchpad);
   assert.ok(scratchpad.filePath().startsWith(root), 'scratchpad 根必须绑定子工作区');
   assert.equal(runtime.config.workspaceRoot, root);
 });
@@ -235,7 +237,7 @@ test('SubagentRuntimeFactory：SQLite 存储重定位到子根 events.db，句�
   const parent = new SqliteStorage(join(root, 'parent.db'));
   const runtime = factory.build(
     factoryPortsOf(root, parent),
-    { name: 't', list: () => [], execute: async () => ({ ok: true }) } as unknown as ToolPort,
+    factoryTools,
     new SilentEventPort(),
     2,
   );
@@ -256,15 +258,18 @@ test('SubagentRuntimeFactory：SQLite 存储重定位到子根 events.db，句�
 
 test('SubagentRuntimeFactory：sandbox 支持 rescope 时按子根重建', () => {
   const root = rootOf();
-  const rescoped = { check: async () => ({ allowed: true }) };
-  const ports = factoryPortsOf(root, new MemoryStorage());
-  (ports as unknown as { sandbox: unknown }).sandbox = {
-    check: async () => ({ allowed: false }),
-    rescope: () => rescoped,
+  const rescoped = { name: 'child', check: async () => ({ allowed: true } as const) };
+  const ports = {
+    ...factoryPortsOf(root, new MemoryStorage()),
+    sandbox: {
+      name: 'parent',
+      check: async () => ({ allowed: false, reason: 'parent', category: 'path' } as const),
+      rescope: () => rescoped,
+    },
   };
   const runtime = new SubagentRuntimeFactory().build(
     ports,
-    { name: 't', list: () => [], execute: async () => ({ ok: true }) } as unknown as ToolPort,
+    factoryTools,
     new SilentEventPort(),
     2,
   );
@@ -277,7 +282,7 @@ test('SubagentRuntimeFactory：内存存储无 location ⇒ 原样复用且不�
   const factory = new SubagentRuntimeFactory();
   const runtime = factory.build(
     factoryPortsOf(root, memory),
-    { name: 't', list: () => [], execute: async () => ({ ok: true }) } as unknown as ToolPort,
+    factoryTools,
     new SilentEventPort(),
     2,
   );
@@ -299,7 +304,7 @@ test('SubagentRuntimeFactory：审计 / CTA / 效果日志 / 回合预算随父�
   };
   const runtime = factory.build(
     ports,
-    { name: 't', list: () => [], execute: async () => ({ ok: true }) } as unknown as ToolPort,
+    factoryTools,
     new SilentEventPort(),
     2,
   );

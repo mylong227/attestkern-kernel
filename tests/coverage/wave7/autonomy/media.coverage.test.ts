@@ -2,7 +2,7 @@
  * wave7 补测 · 媒体适配器（GIF 帧提取 / sharp 缩放）。
  *
  * - `GifFrameExtractor`：源内损坏帧的说明、缩放过的帧计数说明（`shrunk`）；
- * - `SharpImageResizer`：sharp 不可用（工厂缓存为 null）时的零成本降级。
+ * - `SharpImageResizer`：依赖不可用时降级，失败缓存仅属于当前实例。
  *
  * 图像全部用内存构造器生成，不 spawn ffmpeg / 不依赖网络。
  */
@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, test } from 'vitest';
+import { afterAll, test, vi } from 'vitest';
 
 import { FrameEncoder } from '../../../../src/kernel/media/frameEncoder.ts';
 import { GifFrameExtractor } from '../../../../src/kernel/adapters/media/gifFrameExtractor.ts';
@@ -107,17 +107,21 @@ test('SharpImageResizer：每次重编码都超预算 ⇒ 触达尝试次数上�
   assert.equal(outcome, undefined, '缩到尝试上限仍超预算 ⇒ 不交付');
 });
 
-test('SharpImageResizer：sharp 工厂不可用（缓存 null）时 available/resize 一律降级', async () => {
+test('SharpImageResizer：加载失败只影响本实例，缩放不再尝试加载', async () => {
   const resizer = new SharpImageResizer();
-  (resizer as unknown as { factory: null }).factory = null;
-  assert.equal(await resizer.available(), false);
-  assert.equal(
-    await resizer.resize({
-      bytes: Buffer.from('x'),
-      mediaType: 'image/png',
-      maxBytes: 10,
-      maxDimension: 10,
-    }),
-    undefined,
-  );
+  vi.doMock('sharp', () => ({ default: undefined }));
+  try {
+    assert.equal(await resizer.available(), false);
+    const load = vi.fn(() => ({ default: vi.fn() }));
+    vi.doMock('sharp', load);
+    assert.equal(await resizer.resize({
+      bytes: Buffer.from('x'), mediaType: 'image/png', maxBytes: 10, maxDimension: 10,
+    }), undefined);
+    assert.equal(await resizer.available(), false);
+    assert.equal(load.mock.calls.length, 0);
+    assert.equal(await new SharpImageResizer().available(), true);
+    assert.equal(load.mock.calls.length, 1);
+  } finally {
+    vi.doUnmock('sharp');
+  }
 });

@@ -12,7 +12,7 @@ import { test, vi } from 'vitest';
 import { KeyedReadWriteLock } from '../../src/foundation/concurrency/keyedReadWriteLock.ts';
 import { LockError } from '../../src/foundation/concurrency/lockError.ts';
 import type { LockRelease } from '../../src/foundation/concurrency/keyedReadWriteLock.ts';
-import type { LockEntry } from '../../src/foundation/concurrency/keyedReadWriteLock/lockEntry.ts';
+import { LockEntry } from '../../src/foundation/concurrency/keyedReadWriteLock/lockEntry.ts';
 import type { Waiter } from '../../src/foundation/concurrency/keyedReadWriteLock/waiter.ts';
 
 /** 排空微任务：让已兑现的等待者跑完它的 then 回调。 */
@@ -142,25 +142,19 @@ test('⑥ 超时：排队等待超时即拒绝 timeout，等待者摘出队列�
   assert.equal(lock.stats().keys, 0);
 });
 
-test('写锁未释放时暂停调度，释放后跳过已结束的读写等待者', async () => {
-  const lock = new KeyedReadWriteLock();
-  const release = await lock.acquireWrite('drain');
-  const scheduler = lock as unknown as {
-    entries: Map<string, LockEntry>;
-    pump(key: string, entry: LockEntry): void;
-    remove(entry: LockEntry, waiter: Waiter): boolean;
-  };
-  const entry = scheduler.entries.get('drain');
-  assert.ok(entry);
+test('写锁未释放时暂停调度，释放后跳过已结束的读写等待者', () => {
+  const entry = new LockEntry();
+  entry.writer = true;
   const unexpected = (): never => assert.fail('不应二次结算等待者');
   const read: Waiter = { mode: 'read', settled: true, resolve: unexpected, reject: unexpected };
-  entry.queue.push(read, { ...read, mode: 'write' });
-  scheduler.pump('drain', entry);
-  assert.equal(entry.queue.length, 2);
-  release();
-  assert.equal(scheduler.remove(entry, read), false);
-  assert.equal(entry.queue.length, 0);
-  assert.equal(lock.stats().keys, 0);
+  entry.enqueue(read);
+  entry.enqueue({ ...read, mode: 'write' });
+  entry.drain(unexpected);
+  assert.equal(entry.waiting, 2);
+  entry.writer = false;
+  entry.drain(unexpected);
+  assert.equal(entry.remove(read), false);
+  assert.equal(entry.waiting, 0);
 });
 
 test('读锁授予后，已排队的超时和取消回调即使晚到也不能释放持有权', async () => {

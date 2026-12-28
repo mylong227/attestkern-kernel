@@ -7,13 +7,18 @@
  *  - 词法在内、真实指向区外的 junction/symlink 重定向被拒绝（不写区外）。
  */
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, test, vi } from 'vitest';
 
 import { MemoryDirectoryTool } from '../../src/kernel/adapters/tool/memory/memoryDirectoryTool.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+
+vi.mock('node:fs', async (load) => {
+  const fs = await load<typeof import('node:fs')>();
+  return { ...fs, openSync: vi.fn(fs.openSync) };
+});
 
 const roots: string[] = [];
 const makeRoot = (): string => {
@@ -45,17 +50,14 @@ test('目录改名只迁移本目录的记忆，同前缀的相邻目录保持�
 test('等待写锁期间另一写者已创建文件时，保留其内容并释放锁', async () => {
   const tool = new MemoryDirectoryTool(makeRoot());
   const path = '/memories/race.md';
-  const locks = tool as unknown as { withWriteLock(target: string): (() => void) | string };
-  const acquire = locks.withWriteLock.bind(tool);
+  const fs = await vi.importActual<typeof import('node:fs')>('node:fs');
   let file = '';
-  const lock = vi.spyOn(locks, 'withWriteLock').mockImplementation((target) => {
-    const release = acquire(target);
-    if (target.endsWith('race.md')) {
-      assert.equal(typeof release, 'function');
-      file = target;
-      writeFileSync(target, 'first', 'utf8');
+  const lock = vi.mocked(openSync).mockImplementation((target, flags, mode) => {
+    if (String(target).endsWith('race.md.lock') && flags === 'wx') {
+      file = String(target).slice(0, -'.lock'.length);
+      writeFileSync(file, 'first', 'utf8');
     }
-    return release;
+    return fs.openSync(target, flags, mode);
   });
   try {
     const result = await tool.handle(call({ command: 'create', path, file_text: 'second' }));
@@ -65,7 +67,7 @@ test('等待写锁期间另一写者已创建文件时，保留其内容并释�
     assert.equal(readFileSync(file, 'utf8'), 'first');
     assert.equal(existsSync(`${file}.lock`), false);
   } finally {
-    lock.mockRestore();
+    lock.mockReset();
   }
 });
 

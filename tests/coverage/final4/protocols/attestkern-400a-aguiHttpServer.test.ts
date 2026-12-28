@@ -10,7 +10,10 @@ import { testHost } from '../../../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import { EventEmitter } from 'node:events';
-import { describe, test } from 'vitest';
+import { describe, test, vi } from 'vitest';
+import { setImmediate } from 'node:timers/promises';
+import { httpProbe } from '../../../fixtures/httpServerProbe.ts';
+vi.mock('node:http', async () => (await import('../../../fixtures/httpServerProbe.ts')).httpProbe.module);
 
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { AgUiAgentRunner } from '../../../../src/protocols/agui/aguiProtocol/agUiAgentRunner.ts';
@@ -90,17 +93,28 @@ const rawTwoChunkPost = (port: number, headers: string, first: string, second: s
 
 describe('AgUiHttpServer：监听守卫与输入归一化', () => {
   test('请求中断或报错后不接收半截输入，迟到数据不改变结果', async () => {
-    const server = new AgUiHttpServer({ run: runnerOf([]) }, testHost);
-    const reader = server as unknown as { readBody(request: EventEmitter, response: object): Promise<string | undefined> };
-    for (const reason of ['aborted', 'error']) {
-      const request = new EventEmitter();
-      const reading = reader.readBody(request, {});
-      request.emit('data', Buffer.from('{"threadId":'));
-      request.emit(reason, new Error('client gone'));
-      request.emit('data', Buffer.from('"late"}'));
-      request.emit('end');
-      request.emit('close');
-      assert.equal(await reading, undefined);
+    const run = vi.fn(runnerOf([]));
+    const server = new AgUiHttpServer({ run }, testHost);
+    await server.listen(0);
+    try {
+      for (const reason of ['aborted', 'error']) {
+        const request = Object.assign(new EventEmitter(), {
+          method: 'POST', url: '/agui/run', headers: { host: '127.0.0.1' },
+        });
+        const response = Object.assign(new EventEmitter(), { writeHead: vi.fn(), end: vi.fn() });
+        httpProbe.server.emit('request', request, response);
+        assert.ok(request.listenerCount('data') > 0);
+        request.emit('data', Buffer.from('{"threadId":'));
+        request.emit(reason, new Error('client gone'));
+        request.emit('data', Buffer.from('"late"}'));
+        request.emit('end');
+        request.emit('close');
+        await setImmediate();
+        assert.equal(run.mock.calls.length, 0);
+        assert.equal(response.writeHead.mock.calls.length, 0);
+      }
+    } finally {
+      server.close();
     }
   });
 

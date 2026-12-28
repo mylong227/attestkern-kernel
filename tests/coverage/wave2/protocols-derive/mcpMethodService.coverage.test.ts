@@ -19,7 +19,8 @@ import type { McpInputRequiredDecision } from '../../../../src/contracts/ports/m
 import type { SkillRegistryPort } from '../../../../src/contracts/ports/skill/skillRegistryPort.ts';
 import type { ToolGatePort } from '../../../../src/contracts/ports/runtime/toolGatePort.ts';
 import { McpServer } from '../../../../src/protocols/mcp/mcpServer.ts';
-import type { McpMethodService } from '../../../../src/protocols/mcp/mcpMethodService.ts';
+import { McpMethodService } from '../../../../src/protocols/mcp/mcpMethodService.ts';
+import { McpCachePolicy } from '../../../../src/protocols/mcp/mcpCachePolicy.ts';
 import { McpProtocol } from '../../../../src/protocols/mcp/mcpProtocol.ts';
 
 /** 内存传输替身。 */
@@ -48,7 +49,7 @@ const modernMeta = (): Record<string, unknown> => ({
 class ServerFixture {
   public readonly transport = new CaptureTransport();
   public readonly server: McpServer;
-
+  public readonly methods: McpMethodService;
   public constructor(options: Partial<ConstructorParameters<typeof McpServer>[0]> = {}) {
     const tools: ToolPort = options.tools ?? {
       name: 'methods-tools',
@@ -58,13 +59,15 @@ class ServerFixture {
       ],
       execute: async (call) => ({ callId: call.id, ok: true, output: `out:${call.name}` }),
     };
-    this.server = new McpServer({
+    const serverOptions = {
       host: testHost,
       ...options,
       transport: this.transport,
       tools,
       context: options.context ?? context,
-    });
+    };
+    this.server = new McpServer(serverOptions);
+    this.methods = new McpMethodService(serverOptions, { name: 'tests', version: '1' }, new McpCachePolicy(options.cache));
   }
 
   public async call(
@@ -203,7 +206,7 @@ describe('McpMethodService：握手与工具', () => {
         },
       },
     });
-    const { methods } = fixture.server as unknown as { methods: McpMethodService };
+    const { methods } = fixture;
     const ctx = { modern: true, clientCapabilities: {} };
     await methods.dispatch(McpProtocol.METHOD_TOOLS_CALL, { name: 'echo' }, ctx);
     await methods.dispatch(McpProtocol.METHOD_TOOLS_CALL, { name: 'echo' }, { ...ctx, signal: request.signal });
@@ -325,7 +328,7 @@ describe('McpMethodService：异步任务与 MRTR', () => {
       execute: async (call) => ({ callId: call.id, ok: true, output: 'async' }),
     };
     const fixture = new ServerFixture({ tasks, tools: asyncTools });
-    const { methods } = fixture.server as unknown as { methods: McpMethodService };
+    const { methods } = fixture;
     await assert.rejects(methods.dispatch(McpProtocol.METHOD_TASKS_GET, { taskId: 'x' },
       { modern: true, clientCapabilities: {} }), /Tasks 扩展能力/u);
     const created = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'async-tool', arguments: {} });

@@ -4,13 +4,13 @@
  * 全部注入假探测/假启动器/假工具端口；不 spawn、不联网、不碰真实 stdio。
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
 import { GatedToolPort } from '../../../../src/protocols/mcpBridge/gatedToolPort.ts';
-import { mcpSdkProbe } from '../../../../src/protocols/mcpBridge/mcpSdkProbe.ts';
+import { McpSdkProbe, mcpSdkProbe } from '../../../../src/protocols/mcpBridge/mcpSdkProbe.ts';
 import { McpServeRunner } from '../../../../src/protocols/mcpBridge/mcpServeRunner.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import { ENV } from '../../../../src/contracts/ports/config/envName.ts';
@@ -210,60 +210,40 @@ test('McpServeRunner：ATTESTKERN_MCP_SERVE_PROTOCOL=v2 环境覆盖（选项缺
   assert.equal(harness.selected[0]?.mode, 'custom-v2');
 });
 
-test('McpSdkProbe：真实探测可用；私有辅助对缺包/坏 JSON 的 fail-soft', () => {
+test('McpSdkProbe：真实探测可用，缺包、坏清单与模块加载失败分别报告', async () => {
+  const result = await mcpSdkProbe.check();
+  assert.equal(result.available, true);
+  assert.ok(result.version);
   const temp = makeTempDir();
-  const brokenJson = join(temp, 'package.json');
-  writeFileSync(brokenJson, '{not-json', 'utf8');
-  const noVersion = join(temp, 'no-version.json');
-  writeFileSync(noVersion, JSON.stringify({ name: 'x' }), 'utf8');
-
-  const priv = mcpSdkProbe as unknown as {
-    load(specifier: string): Promise<{ readonly ok: boolean }>;
-    versionOfPackage(name: string): string | undefined;
-    manifest(path: string): { readonly name?: unknown; readonly version?: unknown } | undefined;
-    assemble(
-      modules: readonly { readonly specifier: string; readonly ok: boolean; readonly reason?: string }[],
-      version: string | undefined,
-      protocol: { readonly current?: string; readonly supported?: readonly string[] },
-    ): McpSdkProbeResult;
-  };
-  return mcpSdkProbe.check().then(async (result) => {
-    assert.equal(result.available, true);
-    assert.ok(typeof result.version === 'string');
-    const missingModule = await priv.load('attestkern-cov-v-package-that-does-not-exist');
-    assert.equal(missingModule.ok, false);
-    assert.equal(priv.versionOfPackage('attestkern-cov-v-package-that-does-not-exist'), undefined);
-    assert.equal(priv.manifest(brokenJson)?.name, undefined);
-    assert.equal(priv.manifest(brokenJson)?.version, undefined);
-    assert.equal(priv.manifest(noVersion)?.version, undefined);
-
-    const notInstalled = priv.assemble(
-      [{ specifier: 'a', ok: false }],
-      undefined,
-      {},
-    );
-    assert.equal(notInstalled.available, false);
-    assert.match(notInstalled.reason ?? '', /未安装.*未知原因/u);
-    const installed = priv.assemble([{ specifier: 'b', ok: false, reason: 'boom' }], '1.0.0', {
-      supported: ['2025-11-25'],
-    });
-    assert.match(installed.reason ?? '', /已安装.*boom/u);
-    assert.equal(installed.supports20260728, false);
-
-    const modern = priv.assemble([], '2.4.0', {
-      current: '2026-07-28',
-      supported: ['2026-07-28'],
-    });
-    assert.equal(modern.available, true);
-    assert.equal(modern.protocolVersion, '2026-07-28');
-    assert.deepEqual(modern.supportedProtocolVersions, ['2026-07-28']);
-    assert.equal(modern.supports20260728, true);
-
-    const withoutSupported = priv.assemble([], '2.4.0', { current: '2025-11-25' });
-    assert.equal(withoutSupported.available, true);
-    assert.equal('supportedProtocolVersions' in withoutSupported, false);
-    assert.equal(withoutSupported.supports20260728, false);
-  });
+  const manifest = join(temp, 'package.json');
+  const files = { existsSync, readFileSync };
+  const resolve = () => join(temp, 'entry.js');
+  const fail = async () => { throw new Error('module unavailable'); };
+  const missing = await new McpSdkProbe(files, () => { throw new Error('absent'); }, fail).check();
+  assert.equal(missing.available, false);
+  assert.match(missing.reason ?? '', /未安装.*module unavailable/u);
+  const name = '@modelcontextprotocol/server';
+  const probe = new McpSdkProbe(files, resolve, async () => ({}));
+  for (const content of ['{not-json', JSON.stringify({ name })]) {
+    writeFileSync(manifest, content);
+    assert.equal((await probe.check()).version, undefined);
+  }
+  writeFileSync(manifest, JSON.stringify({ name, version: '2.4.0' }));
+  const installed = await new McpSdkProbe(files, resolve, fail).check();
+  assert.match(installed.reason ?? '', /已安装.*module unavailable/u);
+  assert.equal(installed.supports20260728, false);
+  const modern = await new McpSdkProbe(files, resolve, async () => ({
+    LATEST_PROTOCOL_VERSION: '2026-07-28', SUPPORTED_PROTOCOL_VERSIONS: ['2026-07-28'],
+  })).check();
+  assert.equal(modern.version, '2.4.0');
+  assert.equal(modern.available, true);
+  assert.equal(modern.protocolVersion, '2026-07-28');
+  assert.deepEqual(modern.supportedProtocolVersions, ['2026-07-28']);
+  assert.equal(modern.supports20260728, true);
+  const legacy = await new McpSdkProbe(files, resolve, async () => ({ LATEST_PROTOCOL_VERSION: '2025-11-25' })).check();
+  assert.equal(legacy.available, true);
+  assert.equal('supportedProtocolVersions' in legacy, false);
+  assert.equal(legacy.supports20260728, false);
 });
 
 test('GatedToolPort：透传可选成员与门禁拒绝/放行', async () => {

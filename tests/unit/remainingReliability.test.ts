@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, vi } from 'vitest';
+import { DurableJsonlAppender } from '../../src/kernel/util/api/jsonl.ts';
 import { FileLock } from '../../src/kernel/util/concurrency/fileLock.ts';
 import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
@@ -69,14 +70,35 @@ test('JSONL 重试已保存的批次不重复追加，修复前重新确认文�
     const original = await readFile(file, 'utf8');
     await storage.append('session', events, 0);
     assert.equal(await readFile(file, 'utf8'), original);
-    const repair = storage as unknown as {
-      repairTornTail(id: string, path: string): Promise<string>;
-      resolveAppendFrom(id: string, info: unknown, read: () => Promise<string>, count: number, rows: SessionEvent[]): Promise<number>;
-    };
-    assert.equal(await repair.repairTornTail('session', file), original);
-    await assert.rejects(repair.resolveAppendFrom('new', {}, async () => '{"id":', 0, []), /尾行被撕裂/);
-    await rm(file);
-    await assert.rejects(repair.repairTornTail('session', file), /自愈后不可读取/);
+    const acquire = vi.spyOn(AsyncFileLock.prototype, 'acquire');
+    try {
+      await writeFile(file, original.trimEnd());
+      acquire.mockImplementationOnce(async () => {
+        await writeFile(file, original);
+        return true;
+      });
+      assert.equal((await storage.load('session'))[0]?.id, 'saved');
+      assert.equal(await readFile(file, 'utf8'), original);
+
+      await writeFile(file, '{"id":');
+      acquire.mockImplementationOnce(async () => {
+        await rm(file);
+        return true;
+      });
+      await assert.rejects(storage.load('session'), /自愈后不可读取/);
+    } finally {
+      acquire.mockRestore();
+    }
+
+    const report = new DurableJsonlAppender(file).repairSync();
+    await writeFile(file, '{"id":');
+    const repair = vi.spyOn(DurableJsonlAppender.prototype, 'repairSync').mockReturnValueOnce(report);
+    try {
+      await assert.rejects(storage.append('session', events, 0), /尾行被撕裂/);
+      assert.equal(await readFile(file, 'utf8'), '{"id":');
+    } finally {
+      repair.mockRestore();
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

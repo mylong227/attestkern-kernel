@@ -40,17 +40,16 @@ vi.mock('node:module', () => ({
 
 const { mcpSdkProbe } = await import('../../../../src/protocols/mcpBridge/mcpSdkProbe.ts');
 
-type ProbeInternals = {
-  protocolOf(): Promise<{ readonly current?: string; readonly supported?: readonly string[] }>;
-  versionOfPackage(packageName: string): string | undefined;
+const protocol = async () => {
+  const report = await mcpSdkProbe.check();
+  assert.equal(report.available, true);
+  return [report.protocolVersion, report.supportedProtocolVersions];
 };
-
-const internals = mcpSdkProbe as unknown as ProbeInternals;
 
 test('McpSdkProbe：保留当前版本，支持列表剔除非字符串条目', async () => {
   state.versions = true;
   try {
-    assert.deepEqual(await internals.protocolOf(), { current: 'b', supported: ['a', 'b'] });
+    assert.deepEqual(await protocol(), ['b', ['a', 'b']]);
   } finally {
     state.versions = false;
   }
@@ -58,19 +57,19 @@ test('McpSdkProbe：保留当前版本，支持列表剔除非字符串条目', 
 
 test('McpSdkProbe：版本声明不是字符串/数组时降级为空协议信息', async () => {
   state.boom = false;
-  assert.deepEqual(await internals.protocolOf(), {});
+  assert.deepEqual(await protocol(), [undefined, undefined]);
 });
 
 test('McpSdkProbe：读取客户端包声明抛错时 fail-soft 返回空', async () => {
   state.boom = true;
   try {
-    assert.deepEqual(await internals.protocolOf(), {});
+    assert.deepEqual(await protocol(), [undefined, undefined]);
   } finally {
     state.boom = false;
   }
 });
 
-test('McpSdkProbe：向上 8 级仍找不到同名 package.json 时返回 undefined', () => {
+test('McpSdkProbe：向上 8 级仍找不到同名 package.json 时返回 undefined', async () => {
   state.resolved = join(
     tmpdir(),
     'attestkern-cov-x-probe',
@@ -85,5 +84,5 @@ test('McpSdkProbe：向上 8 级仍找不到同名 package.json 时返回 undefi
     'i',
     'entry.js',
   );
-  assert.equal(internals.versionOfPackage('@modelcontextprotocol/server'), undefined);
+  assert.equal((await mcpSdkProbe.check()).version, undefined);
 });

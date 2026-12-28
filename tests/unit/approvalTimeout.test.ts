@@ -87,9 +87,13 @@ test('无调用 ID 的审批超时后可挂起并生成请求 ID', async () => {
     sandbox: { name: 'allow', check: async () => ({ allowed: true }) } as SandboxPort,
     approvalTimeoutMs: 5, onApprovalTimeout: 'suspend',
   });
-  const internal = gate as unknown as { decideApproval(request: Parameters<ApprovalPort['decide']>[0]): Promise<unknown> };
-  await assert.rejects(internal.decideApproval({ sessionId: 's', toolName: 'read_file', target: 'a', args: {} }),
-    (error: unknown) => ApprovalSuspendedError.is(error));
+  // 模拟缺失 id 的旧调用，正常类型化请求始终携带 id。
+  const call = { name: 'read_file', arguments: { path: 'a' } } as unknown as ToolCall;
+  await assert.rejects(gate.gate(call, 's'), (error: unknown) => {
+    assert.ok(error instanceof ApprovalSuspendedError);
+    assert.match(error.pendingRequest.requestId, /^s:read_file:\d+$/u);
+    return true;
+  });
 });
 
 test('ToolGate 升级询问：端口不返回 ⇒ 超时按拒绝，不挂起整回合', async () => {

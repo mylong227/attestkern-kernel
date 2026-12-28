@@ -12,7 +12,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
-import { mcpAuthorization } from '../../../../src/protocols/mcp/mcpAuthorization.ts';
 import { McpAuthFlow } from '../../../../src/protocols/mcp/mcpAuthFlow.ts';
 import { McpAuthTokenStore } from '../../../../src/protocols/mcp/mcpAuthTokenStore.ts';
 
@@ -340,26 +339,28 @@ test('state 不匹配的回调被忽略：不中止登录、不写攻击者错�
   const store = new McpAuthTokenStore(tokenFile);
   try {
     const statuses: number[] = [];
-    const stored = await McpAuthFlow.run({
+    const callback = Promise.withResolvers<string>();
+    const authorization = McpAuthFlow.run({
       authorizeUrl: endpoint.authorizeUrl,
       tokenUrl: endpoint.tokenUrl,
       clientId: 'plain-client',
       resource: 'https://mcp.test/state-first',
       tokenStore: store,
-      onAuthorizeUrl: (url) => {
-        const { redirectUri, state } = callbackPartsOf(url);
-        setTimeout(() => {
-          void fetch(`${redirectUri}?error=attacker-controlled-text&state=forged`).then((response) => {
-            statuses.push(response.status);
-          }).catch(() => undefined);
-        }, 10);
-        setTimeout(() => {
-          void fetch(`${redirectUri}?code=good-code&state=${state}`).catch(() => undefined);
-        }, 60);
-      },
+      onAuthorizeUrl: callback.resolve,
     }, testHost);
+    const respond = callback.promise.then(async (url) => {
+      const { redirectUri, state } = callbackPartsOf(url);
+      for (const query of ['code=no-state', 'error=attacker-controlled-text&state=forged']) {
+        const response = await fetch(`${redirectUri}?${query}`);
+        statuses.push(response.status);
+        await response.text();
+      }
+      const success = await fetch(`${redirectUri}?code=good-code&state=${state}`);
+      await success.text();
+    });
+    const [stored] = await Promise.all([authorization, respond]);
     assert.equal(stored.accessToken, 'flow-token', '伪造 state 的 error 不得中止登录');
-    assert.deepEqual(statuses, [400], '伪造 state 的回调只得到 400，不进流程');
+    assert.deepEqual(statuses, [400, 400], '缺失或伪造 state 的回调都不得结束登录');
   } finally {
     await endpoint.close();
   }
@@ -394,18 +395,7 @@ test('非本流程请求一律拒：其它路径 404 且不影响登录', async 
   }
 });
 
-test('缺少 state 或 code 的授权回调不能用于换取令牌', () => {
-  const flow = mcpAuthorization as unknown as {
-    stateMatches(state: string | undefined, expected: string): boolean;
-    codeOf(callback: { code?: string }, issuer: string, strict: boolean): string;
-  };
-  assert.equal(flow.stateMatches(undefined, 'expected'), false);
-  for (const callback of [{}, { code: '' }]) {
-    assert.throws(() => flow.codeOf(callback, 'https://issuer.invalid', false), /缺少 code/u);
-  }
-});
-
-test('回调缺 code → 拒绝', async () => {
+test.each(['', '&code='])('回调缺少授权码或为空时拒绝兑换 %s', async suffix => {
   const endpoint = await TokenEndpoint.start();
   try {
     await assert.rejects(
@@ -417,7 +407,7 @@ test('回调缺 code → 拒绝', async () => {
           resource: 'https://mcp.test/no-code',
           tokenStore: new McpAuthTokenStore(tokenFile),
           onAuthorizeUrl: (url) => {
-            answerCallback(url, (state) => `state=${state}`);
+            answerCallback(url, state => `state=${state}${suffix}`);
           },
         }, testHost),
       /MCP auth 回调缺少 code/u,

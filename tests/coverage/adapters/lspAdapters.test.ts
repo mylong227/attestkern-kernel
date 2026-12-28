@@ -8,7 +8,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, test } from 'vitest';
+import { afterEach, test, vi } from 'vitest';
+import { spawn } from 'node:child_process';
 
 import { LspCodeActionNormalizer } from '../../../src/kernel/adapters/lsp/lspCodeActionNormalizer.ts';
 import { LspDiagnosticsCollector } from '../../../src/kernel/adapters/lsp/lspDiagnosticsCollector.ts';
@@ -524,6 +525,11 @@ process.stdin.on('data', (chunk) => {
 });
 `;
 
+vi.mock('node:child_process', async importOriginal => {
+  const real = await importOriginal<typeof import('node:child_process')>();
+  return { ...real, spawn: vi.fn(real.spawn) };
+});
+
 const connectionOf = (scriptPath: string): LspJsonRpcConnection =>
   new LspJsonRpcConnection({
     command: process.execPath,
@@ -544,7 +550,8 @@ test('LspJsonRpcConnection：请求-响应 / 通知 / close / forceClose / 死�
   assert.equal(connection.isDead, false);
   connection.start();
   connection.start();
-  const { proc } = connection as unknown as { proc: import('node:child_process').ChildProcess };
+  const proc = vi.mocked(spawn).mock.results.at(-1)?.value;
+  assert.ok(proc?.pid);
   assert.doesNotThrow(() => proc.stdin?.emit('error', new Error('EPIPE')));
   assert.doesNotThrow(() => proc.stdout?.emit('error', new Error('ENOPIPE')));
   assert.deepEqual(await connection.request('echo', { a: 1 }), { a: 1 });

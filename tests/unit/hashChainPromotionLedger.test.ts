@@ -10,13 +10,14 @@
  * - 附加：spec 声明的 `evolution.ledger.*` 观测行接线（且观测 fail-open 不连累治理写入）。
  */
 
-import { afterAll, test } from 'vitest';
+import { afterAll, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { HashChainPromotionLedger } from '../../src/kernel/governance/hashChainPromotionLedger.ts';
+import { HashChain } from '../../src/kernel/receipts/hashChain.ts';
 import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
 
 /** 固定时钟（确定性）。 */
@@ -67,10 +68,20 @@ test('非法行长上限回落后仍检查内存账本的每条记录', () => {
   const ledger = new HashChainPromotionLedger({ now: FIXED_NOW, maxLineBytes: -1 });
   ledger.append({ name: 'record', source: 'archive' });
   assert.equal(ledger.verify().ok, true);
-  const entries = ledger.list();
-  const corrupted = [{ ...entries[0]!, hash: '0'.repeat(64) }];
-  const verifier = ledger as unknown as { verifyEntries(rows: typeof entries): { ok: boolean } };
-  assert.equal(verifier.verifyEntries(corrupted).ok, false);
+  const original = ledger.list();
+  assert.equal(original.length, 1);
+  const hash = vi.spyOn(HashChain, 'hash');
+  try {
+    hash.mockReturnValueOnce('0'.repeat(64));
+    ledger.append({ name: 'corrupt', source: 'archive' });
+  } finally {
+    hash.mockRestore();
+  }
+  assert.equal(original.length, 1, '先前的列表不随追加而增长');
+  assert.deepEqual(ledger.list().map((entry) => entry.seq), [1, 2]);
+  const report = ledger.verify();
+  assert.equal(report.ok, false);
+  assert.equal(report.brokenAt, 2);
 });
 
 test('S3 还原判据：rollback(seq) 的还原计划与快照逐条深相等（含晋升后新增者的移除线索）', () => {

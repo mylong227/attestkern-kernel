@@ -21,7 +21,7 @@ vi.mock('node:worker_threads', () => ({
   Worker: class extends EventEmitter {
     public constructor() {
       super();
-      workerState.last = this as unknown as EventEmitter & { terminate: () => Promise<number> };
+      workerState.last = this;
     }
 
     public terminate(): Promise<number> {

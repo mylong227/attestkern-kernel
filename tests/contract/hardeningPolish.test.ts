@@ -22,7 +22,7 @@ import { createServer as createNetServer, connect as netConnect } from 'node:net
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 
 import {
   AutoApproval,
@@ -36,7 +36,6 @@ import {
   SilentEventPort,
   AuditPacks,
   type StoragePort,
-  type ToolCall,
   type ToolPort,
   type ToolResult,
 } from '../../src/index.ts';
@@ -528,15 +527,7 @@ test('m9-polish-mcp-assembly-uses-runtime-gate：装配器使用 runtime.gate（
       tools,
     });
     const runtime = await Runtime.createRuntime(config);
-    const gate = runtime.gate as unknown as {
-      gate: (call: ToolCall, sessionId: string) => Promise<ToolResult | undefined>;
-    };
-    const original = gate.gate.bind(runtime.gate);
-    let calls = 0;
-    gate.gate = async (call, sessionId) => {
-      calls += 1;
-      return original(call, sessionId);
-    };
+    const gate = vi.spyOn(runtime.gate, 'gate');
     const server = McpHttpAssembly.create(runtime, {
       workspaceRoot,
       http: { host: '127.0.0.1', port: 0 },
@@ -555,8 +546,9 @@ test('m9-polish-mcp-assembly-uses-runtime-gate：装配器使用 runtime.gate（
         }),
       });
       assert.equal(response.status, 200);
-      assert.equal(calls, 1, '外部 MCP 调用必须经过 runtime.gate（不得另建无计划态的门禁）');
+      assert.equal(gate.mock.calls.length, 1, '外部 MCP 调用必须经过 runtime.gate（不得另建无计划态的门禁）');
     } finally {
+      gate.mockRestore();
       await server.close();
     }
   } finally {

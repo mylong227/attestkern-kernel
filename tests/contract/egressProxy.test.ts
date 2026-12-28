@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connect } from 'node:net';
 import { createServer } from 'node:http';
+import { setImmediate } from 'node:timers/promises';
+import { httpProbe } from '../fixtures/httpServerProbe.ts';
+vi.mock('node:http', async () => (await import('../fixtures/httpServerProbe.ts')).httpProbe.module);
 import { EgressProxy, EgressProxyLauncher } from '../../src/sandbox.ts';
 
 /** R2：本地出口代理契约（fail-closed 白名单 + CONNECT 隧道）。 */
@@ -62,19 +65,16 @@ describe('EgressProxy', () => {
 
   it('转发与隧道处理器异常时均返回 502 并记录错误', async () => {
     const decisions: string[] = [];
-    const port = await startWith([], undefined, { onEgress: (event) => decisions.push(event.decision) });
-    const handlers = proxy as unknown as Record<'forward' | 'tunnel', () => Promise<void>>;
-    for (const [method, request] of [
-      ['forward', 'GET http://local.test/'], ['tunnel', 'CONNECT local.test:443'],
-    ] as const) {
-      const failed = vi.spyOn(handlers, method).mockRejectedValueOnce(new Error('handler failed'));
-      try {
-        const reply = await connectSend(port, `${request} HTTP/1.1\r\nHost: local.test\r\nConnection: close\r\n\r\n`);
-        expect(reply.status).toBe(502);
-      } finally {
-        failed.mockRestore();
-      }
-    }
+    await startWith([], undefined, { onEgress: event => decisions.push(event.decision) });
+    const broken = { get headers(): never { throw new Error('headers unavailable'); } };
+    const response = { writeHead: vi.fn(), end: vi.fn() };
+    const client = { end: vi.fn() };
+    httpProbe.server.emit('request', broken, response);
+    httpProbe.server.emit('connect', broken, client, Buffer.alloc(0));
+    await setImmediate();
+    expect(response.writeHead).toHaveBeenCalledWith(502);
+    expect(response.end).toHaveBeenCalledOnce();
+    expect(client.end).toHaveBeenCalledWith(expect.stringContaining('502 Bad Gateway'));
     expect(decisions).toEqual(['error', 'error']);
   });
 
@@ -82,22 +82,21 @@ describe('EgressProxy', () => {
     await startWith(['local.test'], [80, 443], localFixture);
     expect(proxy).toBeDefined();
     const active = proxy!;
-    const handlers = active as unknown as {
-      forward(req: unknown, res: unknown): Promise<void>;
-      tunnel(req: unknown, client: unknown, head: Buffer): Promise<void>;
-    };
+    const http = httpProbe.server;
     const headers = { 'proxy-authorization': `Basic ${Buffer.from(`attestkern:${active.token}`).toString('base64')}` };
     const response = { writeHead: vi.fn().mockReturnThis(), end: vi.fn() };
-    await handlers.forward({ headers }, response);
+    http.emit('request', { headers }, response);
     expect(response.writeHead).toHaveBeenCalledWith(403);
     const client = { end: vi.fn(), destroyed: false };
-    await handlers.tunnel({ headers }, client, Buffer.alloc(0));
+    http.emit('connect', { headers }, client, Buffer.alloc(0));
     expect(client.end).toHaveBeenCalledWith(expect.stringContaining('403 Forbidden'));
-    await handlers.forward({ headers, url: 'http://local.test/', destroyed: true }, response);
-    await handlers.tunnel({ headers, url: 'local.test' }, { ...client, destroyed: true }, Buffer.alloc(0));
-    const pendingForward = handlers.forward({ headers, url: 'http://local.test/' }, response);
-    const pendingTunnel = handlers.tunnel({ headers, url: 'local.test' }, client, Buffer.alloc(0));
-    await Promise.all([active.stop(), pendingForward, pendingTunnel]);
+    http.emit('request', { headers, url: 'http://local.test/', destroyed: true }, response);
+    http.emit('connect', { headers, url: 'local.test' }, { ...client, destroyed: true }, Buffer.alloc(0));
+    await setImmediate();
+    http.emit('request', { headers, url: 'http://local.test/' }, response);
+    http.emit('connect', { headers, url: 'local.test' }, client, Buffer.alloc(0));
+    await active.stop();
+    await setImmediate();
     expect(response.end).toHaveBeenCalledTimes(1);
     expect(client.end).toHaveBeenCalledTimes(1);
   });

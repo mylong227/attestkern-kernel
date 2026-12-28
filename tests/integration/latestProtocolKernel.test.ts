@@ -215,7 +215,7 @@ describe('官方协议到真实内核的接线', () => {
         { toolCalls: [{ id: 'pending', name: 'memory', arguments: { command: 'create', path: '/memories/x.md', file_text: 'x' } }] },
         { text: 'done' },
       ]), { approvals: { name: 'ask', decide }, config: { approvalSuspend: true } });
-      (kernel.agent as unknown as { resumeSuspended: (sessionId: string, commands: readonly unknown[]) => Promise<never> }).resumeSuspended = async () => { throw new Error('resume exploded'); };
+      vi.spyOn(kernel.agent, 'resumeSuspended').mockRejectedValueOnce(new Error('resume exploded'));
       const server = await kernel.serveA2a();
       const sent = await rpc(server, 'SendMessage', { message: messageOf('approval'), configuration: { returnImmediately: true } });
       const id = (sent['result'] as { task: { id: string } }).task.id;

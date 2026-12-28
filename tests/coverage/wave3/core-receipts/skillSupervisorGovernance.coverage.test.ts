@@ -177,7 +177,10 @@ test('skill-registry：注册/重名/替换/移除/惰性加载（成功与失�
 test('supervisor：降级/安全/锁定/自动回落/恢复/拦截/审计/订阅去重', () => {
   const records: unknown[] = [];
   const audit = { record: (record: unknown) => records.push(record) };
+  let now = 1;
   const kernel = new SupervisorKernel({
+    now: () => now,
+    recoveryCooldownMs: 10,
     windowSize: 8,
     minSamples: 4,
     lockAfterConsecutiveFailures: 3,
@@ -203,15 +206,12 @@ test('supervisor：降级/安全/锁定/自动回落/恢复/拦截/审计/订阅
   const listener = (from: string, to: string) => transitions.push(`${from}->${to}`);
   kernel.onTransition(listener);
   kernel.onTransition(listener);
-  // attemptRecovery 的逐级回升：直接构造处于各模式的实例（避免 report 的自动全量重算干扰）。
-  const recoverable = new SupervisorKernel({});
-  (recoverable as unknown as { currentMode: string }).currentMode = 'locked';
-  assert.equal(recoverable.attemptRecovery(), 'safe');
-  (recoverable as unknown as { currentMode: string }).currentMode = 'safe';
-  assert.equal(recoverable.attemptRecovery(), 'degraded');
-  (recoverable as unknown as { currentMode: string }).currentMode = 'degraded';
-  assert.equal(recoverable.attemptRecovery(), 'nominal');
-  assert.ok(transitions.length >= 0);
+  assert.equal(kernel.attemptRecovery(), 'locked');
+  now += 11;
+  assert.equal(kernel.attemptRecovery(), 'safe');
+  assert.equal(kernel.attemptRecovery(), 'degraded');
+  assert.equal(kernel.attemptRecovery(), 'nominal');
+  assert.deepEqual(transitions, ['locked->safe', 'safe->degraded', 'degraded->nominal']);
 
   const listenerCount = new SupervisorKernel({ windowSize: 2 });
   for (let index = 0; index < 70; index += 1) {

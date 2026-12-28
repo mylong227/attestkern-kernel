@@ -4,6 +4,9 @@
  * 搜索 provider 缺 url、预算快照未计量模型、工具检索缺省路径与测试摘要/进程树注入缝。
  */
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { ToolIndex } from '../../../../src/kernel/search/toolIndex.ts';
+import { ToolDiscovery } from '../../../../src/kernel/search/toolDiscovery.ts';
 import { afterEach, test, vi } from 'vitest';
 
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
@@ -19,7 +22,7 @@ import { BudgetStatusTool } from '../../../../src/kernel/adapters/tool/meta/budg
 import { ToolSearchTool } from '../../../../src/kernel/adapters/tool/meta/toolSearchTool.ts';
 import { MemorySearchTool } from '../../../../src/kernel/adapters/tool/memory/memorySearchTool.ts';
 import { ProcessTreeKiller } from '../../../../src/kernel/adapters/tool/shell/processTreeKiller.ts';
-import { ptyCapability } from '../../../../src/kernel/adapters/tool/shell/ptyCapability.ts';
+import { PtyCapability } from '../../../../src/kernel/adapters/tool/shell/ptyCapability.ts';
 import { ShellChildEnv } from '../../../../src/kernel/adapters/tool/shell/shellChildEnv.ts';
 import { ShellCommandPolicy } from '../../../../src/kernel/adapters/tool/shell/shellCommandPolicy.ts';
 import { ShellInteractiveTool } from '../../../../src/kernel/adapters/tool/shell/shellInteractiveTool.ts';
@@ -148,25 +151,6 @@ test('MemorySearchTool：索引命中与存档同 id 去重、不可索引事件
 });
 
 // ------------------------------ SelfVerifyingToolPort ------------------------------
-
-interface SelfVerifyPrivate {
-  wiring: unknown;
-  recallReflections(targets: readonly string[]): Promise<readonly string[]>;
-  rememberReflection(
-    call: ToolCall,
-    targets: readonly string[],
-    result: { readonly note: string | undefined; readonly ran: boolean; readonly passed: boolean | undefined; readonly exitCode: number | undefined; readonly timedOut: boolean },
-  ): Promise<void>;
-  recordProcessReward(
-    call: ToolCall,
-    sessionId: string,
-    targets: readonly string[],
-    noul: number | undefined,
-    result: { readonly note: string | undefined; readonly ran: boolean; readonly passed: boolean | undefined; readonly exitCode: number | undefined; readonly timedOut: boolean },
-  ): Promise<void>;
-  now(): number;
-}
-
 test('SelfVerifyingToolPort：缺省时钟、反思摘要空/退出码缺省与过程奖励时间戳', async () => {
   const policy = SelfVerifyPolicy.from({ command: ' npm test ' });
   assert.equal(policy.command, 'npm test');
@@ -180,7 +164,7 @@ test('SelfVerifyingToolPort：缺省时钟、反思摘要空/退出码缺省与�
   const wiring = {
     policy,
     workspaceRoot: '/ws/demo',
-    runner: { run: async () => ({ exitCode: 0, output: '', timedOut: false }) },
+    runner: { run: async () => ({ exitCode: null, output: '', timedOut: true }) },
     shouldVerify: () => true,
     reflections: {
       recall: async () => [
@@ -195,33 +179,23 @@ test('SelfVerifyingToolPort：缺省时钟、反思摘要空/退出码缺省与�
       record: async (sample: unknown) => {
         recorded.push(sample);
       },
-      stats: async () => ({ samples: 0 }),
+      stats: async () => assert.fail('执行后只应上报本次奖励'),
       predict: async () => 0.5,
     },
   };
   // 构造期不注入 now：覆盖 `wiring.now ?? () => Date.now()` 的缺省分支。
-  const port = new SelfVerifyingToolPort(inner, wiring as never);
-  const priv = port as unknown as SelfVerifyPrivate;
-  assert.equal(typeof priv.now(), 'number');
-
-  const recalled = await priv.recallReflections(['a']);
-  assert.match(recalled[0] ?? '', /exit=1\] $/u);
-  assert.match(recalled[1] ?? '', /line1/u);
-
-  const result = {
-    note: 'note',
-    ran: true,
-    passed: false,
-    exitCode: undefined,
-    timedOut: false,
-  };
-  await priv.rememberReflection(callOf({}), ['a'], result);
-  assert.equal((remembered[0] as { exitCode: number | null }).exitCode, null);
-
-  await priv.recordProcessReward(callOf({}), 's1', ['a'], undefined, { ...result, passed: true });
-  const sample = recorded[0] as { at: string; exitCode: number | null };
-  assert.equal(sample.exitCode, null);
-  assert.equal(typeof sample.at, 'string');
+  const port = new SelfVerifyingToolPort(inner, wiring);
+  const result = await port.execute({ ...callOf({ path: 'a' }), name: 'write_file' }, contextOf());
+  assert.match(result.output ?? '', /exit=1\] ；.*line1/u);
+  assert.doesNotMatch(result.output ?? '', /line2/u);
+  assert.match(result.output ?? '', /超时/u);
+  assert.equal(remembered.length, 1);
+  assert.partialDeepStrictEqual(remembered[0], { exitCode: null });
+  assert.equal(recorded.length, 1);
+  assert.partialDeepStrictEqual(recorded[0], { exitCode: null, passed: false });
+  const [sample] = recorded;
+  assert.ok(typeof sample === 'object' && sample !== null && 'at' in sample);
+  assert.ok(typeof sample.at === 'string' && Number.isFinite(Date.parse(sample.at)));
 });
 
 // ------------------------------ Shell 子域 ------------------------------
@@ -229,12 +203,10 @@ test('SelfVerifyingToolPort：缺省时钟、反思摘要空/退出码缺省与�
 test('ShellCommandPolicy：未显式给 mode 时按环境变量判定 enforce/audit', async () => {
   const key = 'ATTESTKERN_SHELL_POLICY';
   await KernelEnv.withSnapshot({ [key]: 'enforce' }, () => {
-    const policy = new ShellCommandPolicy() as unknown as { mode: string };
-    assert.equal(policy.mode, 'enforce');
+    assert.match(new ShellCommandPolicy({ denyPrograms: ['blocked'] }).decide('blocked') ?? '', /拒绝/u);
   });
   await KernelEnv.withSnapshot({ [key]: 'audit' }, () => {
-    const policy = new ShellCommandPolicy() as unknown as { mode: string };
-    assert.equal(policy.mode, 'audit');
+    assert.equal(new ShellCommandPolicy({ denyPrograms: ['blocked'] }).decide('blocked'), undefined);
   });
 });
 
@@ -249,12 +221,12 @@ test('ShellChildEnv：紧随 --require 的代理 shim 被整对剔除', async ()
 });
 
 test('PtyCapability：PATH 缺省为空串时候选目录仅剩兜底目录', () => {
-  const dirs = (
-    ptyCapability as unknown as {
-      defaultSearchDirs(env: Readonly<Record<string, string | undefined>>): readonly string[];
-    }
-  ).defaultSearchDirs({});
-  assert.deepEqual(dirs, [...ptyCapability.FALLBACK_DIRS]);
+  const paths: string[] = [];
+  const probe = new PtyCapability(path => { paths.push(path); return false; }, () => ({}), {
+    platform: 'linux', isTty: () => false,
+  });
+  assert.equal(probe.scriptAvailable(), false);
+  assert.deepEqual(paths, probe.FALLBACK_DIRS.map(dir => join(dir, probe.SCRIPT_BINARY)));
 });
 
 test('ShellInteractiveTool：缺省 executor/policy 可构造，PTY 不可用即 fail-closed 且命令包装取原命令', async () => {
@@ -418,25 +390,24 @@ test('BudgetStatusTool：未计量模型非空时提示花费可能被低估', a
 });
 
 test('ToolSearchTool：缺 query 拒绝且无 toolsProvider 时刷新为空操作', async () => {
-  const tool = new ToolSearchTool({} as never, { register: () => undefined } as never);
-  const result = await tool.handle(callOf({}), contextOf());
-  assert.equal(result.ok, false);
-  (tool as unknown as { refreshIndex(): void }).refreshIndex();
-
-  let reindexed = 0;
-  const withProvider = new ToolSearchTool(
-    {
-      reindex: () => {
-        reindexed += 1;
-      },
-      search: () => [],
-    } as never,
-    { register: () => undefined } as never,
-    () => [{ name: 'read' } as ToolDefinition],
-  );
-  (withProvider as unknown as { refreshIndex(): void }).refreshIndex();
-  (withProvider as unknown as { refreshIndex(): void }).refreshIndex();
-  assert.equal(reindexed, 1, '同名签名第二次刷新早退');
+  const index = new ToolIndex([]);
+  const discovery = new ToolDiscovery();
+  const tool = new ToolSearchTool(index, discovery);
+  assert.equal((await tool.handle(callOf({}), contextOf())).ok, false);
+  const query = callOf({ query: 'read' });
+  assert.equal((await tool.handle(query, contextOf())).ok, true);
+  assert.equal(index.size, 0);
+  const tools: ToolDefinition[] = [{ name: 'read', description: 'read', parameters: { type: 'object', properties: {} } }];
+  const withProvider = new ToolSearchTool(index, discovery, () => tools);
+  const reindex = vi.spyOn(index, 'reindex');
+  await withProvider.handle(query, contextOf());
+  assert.ok(discovery.has('read'));
+  await withProvider.handle(query, contextOf());
+  assert.equal(reindex.mock.calls.length, 1);
+  tools.push({ name: 'write', description: 'write', parameters: { type: 'object', properties: {} } });
+  await withProvider.handle(callOf({ query: 'write' }), contextOf());
+  assert.ok(discovery.has('write'));
+  assert.equal(reindex.mock.calls.length, 2);
 });
 
 test('WebSearchProviders：按环境变量优先 Brave、其次 Tavily、都没有即 undefined', () => {

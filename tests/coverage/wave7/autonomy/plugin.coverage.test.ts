@@ -9,7 +9,17 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, test, expectTypeOf } from 'vitest';
+import { afterAll, test, expectTypeOf, vi } from 'vitest';
+
+vi.mock('node:fs', async (importActual) => {
+  const fs = await importActual<typeof import('node:fs')>();
+  return {
+    ...fs,
+    statSync: (path: import('node:fs').PathLike, options?: import('node:fs').StatOptions) => {
+      return fs.statSync(String(path).endsWith('vanished.ohb') ? `${String(path)}.missing` : path, options);
+    },
+  };
+});
 
 import { PluginRegistry } from '../../../../src/kernel/plugin/pluginRegistry.ts';
 import { PluginBundler } from '../../../../src/kernel/plugin/pluginBundler.ts';
@@ -222,10 +232,9 @@ test('PrivateSkillSource：读包时 stat 失败降级为 read-failed（不抛�
     strict: false,
     install: async () => undefined,
   });
-  const internals = source as unknown as {
-    loadOrRefuse(file: string): { readonly accepted: boolean; readonly code?: string };
-  };
-  const refused = internals.loadOrRefuse('vanished.ohb');
+  writeFileSync(join(sourceDir, 'vanished.ohb'), '');
+  const [refused] = source.list();
+  assert.ok(refused !== undefined);
   assert.equal(refused.accepted, false);
   assert.equal(refused.code, 'read-failed');
 });

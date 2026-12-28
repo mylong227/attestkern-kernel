@@ -136,7 +136,8 @@ test('CancellationToken：缺省原因 user、已取消后的 listen/toAbortSign
   const parent = new CancellationToken();
   const child = parent.child();
   parent.cancel();
-  assert.equal((child as unknown as { readonly aborted: boolean }).aborted, true);
+  assert.equal(child.isCancelled, true);
+  assert.equal(child.cancelReason, 'parent');
 });
 
 test('SteeringQueue：达到上限后拒绝入队，未知会话 size 为 0', () => {
@@ -507,23 +508,16 @@ test('EffectExecutor：无沙箱拒绝，审计记录缺省 reason/category 走 
   assert.equal((decisions[0] as { allowed: boolean }).allowed, false);
 });
 
-test('ToolResultPipeline.redactResult：output/error 命中密钥即打码并重建结果', () => {
-  const redact = (
-    ToolResultPipeline as unknown as {
-      redactResult(result: {
-        readonly callId: string;
-        readonly ok: boolean;
-        readonly output?: string;
-        readonly error?: string;
-      }): { readonly output?: string; readonly error?: string };
-    }
-  ).redactResult;
+const prepare = async (result: Parameters<ToolResultPipeline['prepare']>[1]) =>
+  (await new ToolResultPipeline({}).prepare('read_file', result, 's1')).result;
+
+test('ToolResultPipeline：交付结果前同时打码 output 和 error', async () => {
   const secret = `sk-${'a'.repeat(20)}`;
-  const both = redact({ callId: 'c1', ok: true, output: `key=${secret}`, error: `bad ${secret}` });
+  const both = await prepare({ callId: 'c1', ok: true, output: `key=${secret}`, error: `bad ${secret}` });
   assert.notEqual(both.output, `key=${secret}`);
   assert.notEqual(both.error, `bad ${secret}`);
   const plain = { callId: 'c2', ok: true, output: 'plain' };
-  assert.equal(redact(plain), plain);
+  assert.equal(await prepare(plain), plain);
 });
 
 test('EffectExecutor：沙箱拒绝时记录 reason/category 并抛 EffectDeniedError', async () => {
@@ -539,19 +533,9 @@ test('EffectExecutor：沙箱拒绝时记录 reason/category 并抛 EffectDenied
   );
 });
 
-test('ToolResultPipeline.redactResult：仅 error 命中时只重建 error 字段', () => {
-  const redact = (
-    ToolResultPipeline as unknown as {
-      redactResult(result: {
-        readonly callId: string;
-        readonly ok: boolean;
-        readonly output?: string;
-        readonly error?: string;
-      }): { readonly output?: string; readonly error?: string };
-    }
-  ).redactResult;
+test('ToolResultPipeline：仅 error 命中时只重建 error 字段', async () => {
   const secret = `sk-${'b'.repeat(20)}`;
-  const errorOnly = redact({ callId: 'c3', ok: false, error: `bad ${secret}` });
+  const errorOnly = await prepare({ callId: 'c3', ok: false, error: `bad ${secret}` });
   assert.equal(errorOnly.output, undefined);
   assert.notEqual(errorOnly.error, `bad ${secret}`);
 });

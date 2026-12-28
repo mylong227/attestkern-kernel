@@ -96,16 +96,16 @@ test('校准放行：未校准/超阈逐字节透传内层；校准充分且低�
 
 test('校准观测：审批拒绝与执行失败入集（adverse=1），完成入集（adverse=0）', async () => {
   const inner = new StubApproval('deny');
+  const calibrator = new AutonomyCalibrator(
+    { READ_ONLY: { alpha: 0.05 }, STATE_MUTATING: { alpha: 0.02 }, PRIVILEGED_ACTUATE: { alpha: 0.01 } },
+    1,
+  );
   const port = new CalibratedApprovalPort(inner, {
-    riskScorer: new ToolRiskScorerPort(), taint: new ContextTaintEvaluator(),
-    calibrator: new AutonomyCalibrator(
-      { READ_ONLY: { alpha: 0.05 }, STATE_MUTATING: { alpha: 0.02 }, PRIVILEGED_ACTUATE: { alpha: 0.01 } },
-      1,
-    ),
+    riskScorer: new ToolRiskScorerPort(), taint: new ContextTaintEvaluator(), calibrator,
   });
   port.observeCall(callOf('shell'), 1);
   port.observeCall(callOf('shell'), 0);
-  const snapshot = port['calibrator'].snapshot();
+  const snapshot = calibrator.snapshot();
   assert.equal(snapshot.counts['PRIVILEGED_ACTUATE'], 2, 'shell 属提权执行类');
 });
 

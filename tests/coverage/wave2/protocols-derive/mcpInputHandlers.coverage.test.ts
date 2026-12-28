@@ -85,10 +85,12 @@ describe('McpApprovalInputHandler', () => {
     const defaultMessage = await custom.evaluate(
       contextOf(callOf('write_file'), { modern: true, clientCapabilities: { elicitation: {} } }),
     );
-    assert.match(
-      ((defaultMessage as unknown as { inputRequests: Record<string, { params: { message: string } }> }).inputRequests['approval']?.params.message) ?? '',
-      /需要人工审批/u,
-    );
+  assert.equal(defaultMessage.kind, 'input_required');
+  if (defaultMessage.kind !== 'input_required') return;
+  assert.partialDeepStrictEqual(defaultMessage.inputRequests['approval'], { method: 'elicitation/create' });
+  const params = defaultMessage.inputRequests['approval']?.params;
+  assert.ok(params && typeof params === 'object' && 'message' in params);
+  assert.match(String(params.message), /需要人工审批/u);
   });
 
   test('decide：未批准 / 策略拒绝 / 策略放行；审批目标提取', async () => {

@@ -27,7 +27,7 @@ import { RlvrController } from '../../../../src/kernel/evolution/rlvrController.
 import type { ResolvedConfig } from '../../../../src/contracts/ports/config/resolvedConfig.ts';
 import type { SkillRegistryPort } from '../../../../src/contracts/ports/skill/skillRegistryPort.ts';
 import type { RlvrEvolutionOptions } from '../../../../src/kernel/evolution/rlvrController/rlvrEvolutionOptions.ts';
-import type { Candidate, SkillRestorePlan } from '../../../../src/contracts/ports/runtime/evolution.ts';
+import type { Candidate } from '../../../../src/contracts/ports/runtime/evolution.ts';
 import type { Skill } from '../../../../src/contracts/ports/skill/skill.ts';
 
 process.env.ATTESTKERN_REPO_MAP = '0';
@@ -137,15 +137,22 @@ test('Runtime：RLVR 路径捕获的 compose/onPromote 回调可执行（晋升�
 
 test('Runtime：Kernel 路径捕获的 compose/skillsProvider/applyRestore/onPromote 全部可执行', async () => {
   const stub = registryOf();
+  const ledgerDir = '.attestkern/evo-aa';
+  new HashChainPromotionLedger({ dir: join(root, ledgerDir) }).snapshotBefore([]);
   const config = configOf(root, {
     skillRegistry: stub.registry,
-    evolutionRlvr: { enabled: true, kernel: true, ledgerDir: '.attestkern/evo-aa' },
+    evolutionRlvr: { enabled: true, kernel: true, ledgerDir },
   });
   let captured: RlvrEvolutionOptions | undefined;
   const original = RlvrController.createRlvrEvolutionController.bind(RlvrController);
   vi.spyOn(RlvrController, 'createRlvrEvolutionController').mockImplementation((options) => {
     captured = options;
-    return original(options);
+    const bundle = original(options);
+    vi.spyOn(bundle.controller, 'cycle').mockResolvedValue([{
+      candidate: { skill: skillOf('promoted'), source: 'kernel' },
+      promoted: true, score: 1, baselineScore: 0, safety: 'pass', reason: 'ok',
+    }]);
+    return bundle;
   });
   vi.spyOn(MoireComposer, 'composeByTwist').mockReturnValue(skillOf('moire'));
   const runtime = await Runtime.createRuntime(config);
@@ -158,18 +165,15 @@ test('Runtime：Kernel 路径捕获的 compose/skillsProvider/applyRestore/onPro
     assert.ok(captured.discovery !== undefined, 'Kernel 路径必须注入复合发现引擎');
     const found = captured.discovery.nextCandidates();
     assert.ok(Array.isArray(found), '发现引擎的 skillsProvider 闭包必须可执行');
-    const kernel = runtime.evolution as unknown as {
-      readonly skillsProvider?: () => readonly Skill[];
-      readonly applyRestore?: (plan: SkillRestorePlan) => void;
-      readonly onPromote?: (candidate: Candidate) => void;
-    };
-    assert.equal(kernel.skillsProvider?.().length, 2);
-    kernel.onPromote?.({ skill: skillOf('promoted'), source: 'kernel' } as Candidate);
+    const verdicts = await runtime.evolution.cycle();
+    assert.equal(verdicts[0]?.promoted, true);
     assert.deepEqual(stub.replaced, ['promoted']);
-    kernel.applyRestore?.({
-      skills: [skillOf('alpha')],
-    } as unknown as SkillRestorePlan);
-    assert.deepEqual(stub.removed, ['beta', 'promoted'], '快照之外的技能必须移除');
+    const seq = runtime.evolution.report()?.snapshotSeq;
+    assert.ok(seq !== undefined);
+    const plan = runtime.evolution.rollback(seq);
+    assert.deepEqual(plan.skills.map((skill) => skill.name), ['alpha', 'beta']);
+    assert.deepEqual(stub.removed, ['promoted'], '快照之外的技能必须移除');
+    assert.deepEqual(stub.skills, [skillOf('alpha'), skillOf('beta')]);
   } finally {
     await runtime.dispose?.();
   }

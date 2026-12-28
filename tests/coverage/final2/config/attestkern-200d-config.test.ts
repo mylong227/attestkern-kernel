@@ -154,10 +154,9 @@ test('ConfigBuilder.assembleAgents：RBAC 角色表装配后裁决会真正取�
     planMode: false,
   }, undefined);
   assert.equal(seed.maxSteps, 0, 'maxSteps 缺席 ⇒ 0（不 undefined）');
-  const rolePolicy = seed.rolePolicy as unknown as {
-    decide: (role: string, call: { readonly name: string }) => { readonly allow: boolean };
-  };
-  assert.equal(rolePolicy.decide('admin', { name: 'read_file' }).allow, true);
+  assert.ok(seed.rolePolicy);
+  const call = { id: 'read', name: 'read_file', arguments: {} };
+  assert.equal(seed.rolePolicy.decide('admin', call).allow, true);
 });
 
 test('BudgetModelAssembler：审查模型指向不存在的路由条目时告警并回落（entries 缺省空）', () => {

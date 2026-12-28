@@ -371,13 +371,16 @@ test('BrowserSession：关闭时用户数据目录删除失败只吞掉（best-e
     },
     close: () => undefined,
   } as unknown as CdpClientType;
+  let owned: string | undefined;
   const session = new BrowserSession({
     locate: () => ({ executable: '/fake/chrome', searched: [] }),
-    createProcess: chromeOf(),
+    createProcess: options => {
+      owned = options.userDataDir;
+      return chromeOf()();
+    },
     connectCdp: async () => client,
   });
   await session.screenshot({ url: 'data:text/html,x', width: 5, height: 5, fullPage: false, waitMs: 0 });
-  const owned = (session as unknown as { ownedUserDataDir?: string }).ownedUserDataDir;
   assert.ok(owned !== undefined);
   // Windows 上占用目录内文件可使 rm 失败（打开句柄未共享删除）⇒ 走上限兜底 catch。
   const fd = openSync(join(owned, 'locked.txt'), 'w');
@@ -390,12 +393,64 @@ test('BrowserSession：关闭时用户数据目录删除失败只吞掉（best-e
   }
 });
 
-test('BrowserSession：requireClient / requireSession 在缺状态时 fail-closed', () => {
-  const session = new BrowserSession();
-  const internals = session as unknown as {
-    requireClient(): CdpClientType;
-    requireSession(): string;
-  };
-  assert.throws(() => internals.requireClient(), /尚未建立/u);
-  assert.throws(() => internals.requireSession(), /尚未建立/u);
+test('BrowserSession：创建目标失败时释放进程，不继续连接页面', async () => {
+  const kill = vi.fn();
+  const client = new CdpClient();
+  const send = vi.spyOn(client, 'send').mockResolvedValue({});
+  const session = new BrowserSession({
+    locate: () => ({ executable: '/fake/chrome', searched: [] }),
+    createProcess: chromeOf(kill),
+    connectCdp: async () => client,
+  });
+  await assert.rejects(
+    session.screenshot({ url: 'data:text/html,x', width: 5, height: 5, fullPage: false, waitMs: 0 }),
+    /未返回 targetId/u,
+  );
+  assert.deepEqual(send.mock.calls.map(([method]) => method), ['Target.createTarget']);
+  assert.equal(kill.mock.calls.length, 1);
+});
+
+test('BrowserSession：页面初始化中关闭，晚到的截图不得访问已释放的客户端', async () => {
+  const kill = vi.fn();
+  const client = new CdpClient();
+  const ready = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const send = vi.spyOn(client, 'send').mockImplementation(async (method) => {
+    if (method === 'Target.createTarget') return { targetId: 't' };
+    if (method === 'Target.attachToTarget') return { sessionId: 's' };
+    if (method === 'Runtime.enable') {
+      ready.resolve();
+      await resume.promise;
+    }
+    return {};
+  });
+  const session = new BrowserSession({
+    locate: () => ({ executable: '/fake/chrome', searched: [] }),
+    createProcess: chromeOf(kill),
+    connectCdp: async () => client,
+  });
+  const pending = session.screenshot({ url: 'data:text/html,x', width: 5, height: 5, fullPage: false, waitMs: 0 });
+  await ready.promise;
+  await session.close();
+  resume.resolve();
+  await assert.rejects(pending, /浏览器会话尚未建立/u);
+  assert.equal(send.mock.calls.some(([method]) => method === 'Page.captureScreenshot'), false);
+  assert.equal(kill.mock.calls.length, 1);
+});
+
+test('BrowserSession：未取得页面会话时终止启动，拒绝截图并释放进程', async () => {
+  const kill = vi.fn();
+  const client = new CdpClient();
+  const send = vi.spyOn(client, 'send').mockResolvedValueOnce({ targetId: 't' }).mockResolvedValueOnce({});
+  const session = new BrowserSession({
+    locate: () => ({ executable: '/fake/chrome', searched: [] }),
+    createProcess: chromeOf(kill),
+    connectCdp: async () => client,
+  });
+  await assert.rejects(
+    session.screenshot({ url: 'data:text/html,x', width: 5, height: 5, fullPage: false, waitMs: 0 }),
+    /未返回 sessionId/u,
+  );
+  assert.deepEqual(send.mock.calls.map(([method]) => method), ['Target.createTarget', 'Target.attachToTarget']);
+  assert.equal(kill.mock.calls.length, 1);
 });

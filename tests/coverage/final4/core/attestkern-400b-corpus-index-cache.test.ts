@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 
 import { ContextEngine } from '../../../../src/kernel/context/contextEngine.ts';
 import { CorpusIndexCache } from '../../../../src/kernel/context/corpusIndexCache.ts';
@@ -32,7 +32,7 @@ test('stat 复用：签名失配与签名缺失都回落全量哈希（空串哨
   const cache = new CorpusIndexCache({ ttlMs: 0, idleMs: 0, maxEntries: 8 });
   try {
     assert.ok((await cache.getAsync(root)) !== null);
-    const watch = cache.watch as unknown as { statSignature: () => string | null };
+    const watch = cache.watch;
     assert.equal(cache.watch.isActive(root), true, '真实 watcher 应已建立');
     cache.watch.clearDirty(root);
 
@@ -53,14 +53,37 @@ test('stat 复用：签名失配与签名缺失都回落全量哈希（空串哨
   }
 });
 
+test('签名硬核验之间复用同一份语料，到期后重新读取签名', async () => {
+  const root = await rootWith(filesOf());
+  const cache = new CorpusIndexCache({ ttlMs: 100, idleMs: 0, watch: false });
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+  try {
+    const signature = vi.spyOn(cache.watch, 'statSignature').mockReturnValueOnce(null).mockReturnValue('stable');
+    const corpus = await cache.getAsync(root);
+    assert.ok(corpus);
+    vi.spyOn(cache.watch, 'isActive').mockReturnValue(true);
+    cache.watch.clearDirty(root);
+    clock.mockReturnValue(10_100);
+    assert.equal(await cache.getAsync(root), corpus);
+    assert.equal(signature.mock.calls.length, 2);
+    clock.mockReturnValue(10_200);
+    assert.equal(await cache.getAsync(root), corpus);
+    assert.equal(signature.mock.calls.length, 2, '普通过期不重复核验');
+    clock.mockReturnValue(11_100);
+    assert.equal(await cache.getAsync(root), corpus);
+    assert.equal(signature.mock.calls.length, 3, '达到十倍 TTL 时必须核验');
+  } finally {
+    clock.mockRestore();
+    cache.dispose();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('10×TTL 硬核验：watcher 关闭时签名缺失 ⇒ 回落；基准缺失/失配分别处理', async () => {
   const root = await rootWith(filesOf());
   const cache = new CorpusIndexCache({ ttlMs: 0, idleMs: 0, maxEntries: 8, watch: false });
   try {
-    const watch = cache.watch as unknown as {
-      statSignature: () => string | null;
-      isActive: () => boolean;
-    };
+    const watch = cache.watch;
     // 冷建（异步）时就拿不到 stat 签名 ⇒ 条目写空串哨兵，同时覆盖异步构建的 `?? ''`。
     watch.statSignature = (): string | null => null;
     assert.ok((await cache.getAsync(root)) !== null);

@@ -7,11 +7,15 @@
 import { testHost } from '../../../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { connect } from 'node:net';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
+import { EventEmitter } from 'node:events';
+import { Readable } from 'node:stream';
+import { setImmediate } from 'node:timers/promises';
+import { httpProbe } from '../../../fixtures/httpServerProbe.ts';
+vi.mock('node:http', async () => (await import('../../../fixtures/httpServerProbe.ts')).httpProbe.module);
 
 import type { McpHttpServerConfig } from '../../../../src/protocols/mcp/mcpHttpSupport/mcpHttpServerConfig.ts';
 import type { McpHttpServerOptions } from '../../../../src/protocols/mcp/mcpHttpServer.ts';
-import type { RpcMessage } from '../../../../src/contracts/server/jsonRpc.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import { McpClientCapabilitiesGuard } from '../../../../src/protocols/mcp/mcpClientCapabilitiesGuard.ts';
 import { McpHttpServer } from '../../../../src/protocols/mcp/mcpHttpServer.ts';
@@ -59,11 +63,14 @@ const modernBody = (id: number, method: string, params: Record<string, unknown> 
   });
 
 test('McpHttpServer：无归属的传输帧落 unrouted 告警（不写坏任何连接）', async () => {
-  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, testHost);
+  const warn = vi.fn();
+  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, {
+    ...testHost, log: { ...testHost.log, warn },
+  });
   await server.listen();
   try {
-    const transport = (server as unknown as { transport: { send(message: RpcMessage): void } }).transport;
-    transport.send({ jsonrpc: '2.0', method: 'notifications/cov-x' } as RpcMessage);
+    await server.mcp.handle({ jsonrpc: '2.0', id: 'unrouted', method: McpProtocol.METHOD_TOOLS_LIST, params: {} });
+    assert.ok(warn.mock.calls.some(([event]) => event === 'mcp.http.unrouted'));
   } finally {
     await server.close();
   }
@@ -71,15 +78,13 @@ test('McpHttpServer：无归属的传输帧落 unrouted 告警（不写坏任何
 
 test('McpHttpServer.listen：底层 listen 同步抛错时转成可行动监听错误', async () => {
   const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, testHost);
-  const http = (server as unknown as { http: { listen(port: number, host: string): void } }).http;
-  const original = http.listen;
-  http.listen = () => {
+  const listen = vi.spyOn(httpProbe.server, 'listen').mockImplementationOnce(() => {
     throw new Error('sync listen boom');
-  };
+  });
   try {
     await assert.rejects(server.listen(), /MCP Streamable HTTP 监听失败/u);
   } finally {
-    http.listen = original;
+    listen.mockRestore();
     await server.close();
   }
 });
@@ -171,73 +176,56 @@ test('McpHttpServer / mcpMethodService：超过 8 MiB 的工具结果被有界�
   }
 });
 
-/** 内存版 SSE 响应（白盒驱动 handleListen 的背压/收尾分支）。 */
-class FakeListenResponse {
-  public readonly writes: string[] = [];
-  public writableEnded = false;
-  private closeListener: (() => void) | undefined;
-
-  public writeHead(): void {}
-
-  public flushHeaders(): void {}
-
-  public write(chunk: string): boolean {
-    this.writes.push(chunk);
-    return false;
-  }
-
-  public end(): void {
-    this.writableEnded = true;
-  }
-
-  public on(_event: string, listener: () => void): void {
-    this.closeListener = listener;
-  }
-
-  public get writableLength(): number {
-    return 9 * 1024 * 1024;
-  }
-
-  public emitClose(): void {
-    this.closeListener?.();
-  }
-}
-
-type ListenInternals = {
-  handleListen(response: unknown, message: unknown): Promise<void>;
-  sse: Map<string, { writableEnded: boolean; end(): void }>;
-  transport: { send(message: RpcMessage): void };
+/** 实际请求路由读取内存流，响应端模拟积压字节数。 */
+const subscribe = async (backlog: number) => {
+  const method = McpProtocol.METHOD_SUBSCRIPTIONS_LISTEN;
+  const request = Object.assign(Readable.from([Buffer.from(modernBody(905, method, {
+    notifications: { toolsListChanged: true },
+  }))]), { method: 'POST', url: '/mcp', headers: { ...modernHeaders(method, 'text/event-stream'), host: '127.0.0.1' } });
+  const response = Object.assign(new EventEmitter(), {
+    writableEnded: false, writableLength: backlog,
+    writeHead: vi.fn(), setHeader: vi.fn(), flushHeaders: vi.fn(), write: vi.fn(() => backlog === 0),
+    end: vi.fn(() => { response.writableEnded = true; }),
+  });
+  httpProbe.server.emit('request', request, response);
+  await setImmediate();
+  assert.equal(response.writeHead.mock.calls[0]?.[0], 200);
+  return response;
 };
 
-test('McpHttpServer.handleListen：SSE 慢客户端积压超限即断开该订阅流', async () => {
+test('McpHttpServer：SSE 慢客户端积压超限即断开该订阅流', async () => {
   const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, testHost);
-  server.mcp.handle = async () => undefined;
-  const internals = server as unknown as ListenInternals;
-  const response = new FakeListenResponse();
-  await internals.handleListen(response, {
-    jsonrpc: '2.0',
-    id: 'cov-x-sub',
-    method: McpProtocol.METHOD_SUBSCRIPTIONS_LISTEN,
-    params: {},
-  });
-  internals.transport.send({
-    jsonrpc: '2.0',
-    method: 'notifications/progress',
-    params: { _meta: { [McpProtocol.META_SUBSCRIPTION_ID]: 'cov-x-sub' }, progress: 1 },
-  } as RpcMessage);
-  assert.equal(response.writableEnded, true, '超限即断开，避免 ServerResponse 缓冲无限增长');
-  await server.close();
+  try {
+    const response = await subscribe(9 * 1024 * 1024);
+    server.mcp.notifyToolsChanged();
+    assert.ok(response.write.mock.calls.length > 0);
+    assert.equal(response.writableEnded, true);
+  } finally {
+    await server.close();
+  }
 });
 
 test('McpHttpServer.close：未监听的实例仍结束残留订阅响应（幂等收尾）', async () => {
   const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, testHost);
-  const internals = server as unknown as ListenInternals;
-  const response = { writableEnded: false, ended: 0, end(): void { this.ended += 1; } };
-  internals.sse.set('cov-x-residual', response as unknown as { writableEnded: boolean; end(): void });
+  const response = await subscribe(0);
+  assert.equal(response.writableEnded, false);
   await server.close();
-  assert.equal(response.ended, 1);
-  assert.equal(internals.sse.size, 0);
+  await server.close();
+  assert.equal(response.end.mock.calls.length, 1);
 });
+
+test('McpHttpServer：响应已结束但 close 事件迟到时，不重复写入或结束订阅', async () => {
+  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, testHost);
+  const response = await subscribe(0);
+  const writes = response.write.mock.calls.length;
+  response.end();
+  server.mcp.notifyToolsChanged();
+  await server.close();
+  response.emit('close');
+  assert.equal(response.write.mock.calls.length, writes);
+  assert.equal(response.end.mock.calls.length, 1);
+});
+
 
 test('McpClientCapabilitiesGuard：未知 MRTR 输入方法按参数错误拒绝', () => {
   assert.throws(

@@ -9,10 +9,10 @@
  * （目标已存在即失败）放回，任何失败同样保留 claim 路径。
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, basename, join } from 'node:path';
-import { afterAll, test } from 'vitest';
+import { basename, join } from 'node:path';
+import { afterAll, test, vi } from 'vitest';
 
 import { PathLock } from '../../src/kernel/governance/pathLock.ts';
 import { log } from '../../src/kernel/util/logger.ts';
@@ -31,9 +31,27 @@ afterAll(() => {
   }
 });
 
-/** 直接调私有静态放回入口（真文件系统，无 mock）。 */
-const restoreClaimOf = (): ((claimed: string, lockPath: string) => void) =>
-  (new PathLock('unused') as unknown as { restoreClaim(claimed: string, lockPath: string): void }).restoreClaim;
+vi.mock('node:fs', async (load) => {
+  const fs = await load<typeof import('node:fs')>();
+  return { ...fs, renameSync: vi.fn(fs.renameSync) };
+});
+
+/** 锁判旧后、原子改名前，另一持有者替换了原文件。 */
+const raceForLock = async (target: string, holder: string, replacement?: string): Promise<string> => {
+  const fs = await vi.importActual<typeof import('node:fs')>('node:fs');
+  const lock = new PathLock(target);
+  writeFileSync(lock.lockPath, '');
+  let claimed = '';
+  vi.mocked(renameSync).mockImplementationOnce((from, to) => {
+    writeFileSync(from, holder);
+    fs.renameSync(from, to);
+    claimed = String(to);
+    if (replacement !== undefined) writeFileSync(from, replacement);
+  });
+  assert.throws(() => lock.acquire(), { name: 'PathLockHeldError' });
+  assert.ok(claimed.startsWith(`${lock.lockPath}.stale-`));
+  return claimed;
+};
 
 /** 接管 `log.warn` 收集事件名。 */
 const captureWarnings = (): { readonly events: string[]; readonly restore: () => void } => {
@@ -50,18 +68,17 @@ const captureWarnings = (): { readonly events: string[]; readonly restore: () =>
   };
 };
 
-test('CR4/p16-4：放回时原位已有活锁 ⇒ 保留 claim 路径并告警，绝不覆盖活锁', () => {
+test('CR4/p16-4：放回时原位已有活锁 ⇒ 保留 claim 路径并告警，绝不覆盖活锁', async () => {
   const root = tempRoot();
   const target = join(root, 'ledger.jsonl');
   const lockPath = `${target}.lock`;
-  mkdirSync(dirname(lockPath), { recursive: true });
-  const claimed = `${lockPath}.stale-${String(process.pid)}-test`;
-  writeFileSync(claimed, `${JSON.stringify({ pid: 1, host: 'moved', at: 'old' })}\n`, 'utf8');
-  writeFileSync(lockPath, `${JSON.stringify({ pid: 2, host: 'live', at: 'live-at' })}\n`, 'utf8');
+  const holder = JSON.stringify({ pid: 1, host: 'moved', at: 'old' });
+  const liveHolder = JSON.stringify({ pid: 2, host: 'live', at: 'live-at' });
+  let claimed: string;
 
   const warnings = captureWarnings();
   try {
-    restoreClaimOf()(claimed, lockPath);
+    claimed = await raceForLock(target, holder, liveHolder);
   } finally {
     warnings.restore();
   }
@@ -74,18 +91,16 @@ test('CR4/p16-4：放回时原位已有活锁 ⇒ 保留 claim 路径并告警�
   assert.ok(warnings.events.includes('pathlock.claim.restore_conflict'), warnings.events.join(','));
 });
 
-test('CR4/p16-4：原位为空 ⇒ 放回成功（内容一致）且 claim 路径被清理', () => {
+test('CR4/p16-4：原位为空 ⇒ 放回成功（内容一致）且 claim 路径被清理', async () => {
   const root = tempRoot();
   const target = join(root, 'ledger.jsonl');
   const lockPath = `${target}.lock`;
-  mkdirSync(dirname(lockPath), { recursive: true });
-  const claimed = `${lockPath}.stale-${String(process.pid)}-test2`;
+  let claimed: string;
   const holder = `${JSON.stringify({ pid: 3, host: 'moved', at: 'moved-at' })}\n`;
-  writeFileSync(claimed, holder, 'utf8');
 
   const warnings = captureWarnings();
   try {
-    restoreClaimOf()(claimed, lockPath);
+    claimed = await raceForLock(target, holder);
   } finally {
     warnings.restore();
   }

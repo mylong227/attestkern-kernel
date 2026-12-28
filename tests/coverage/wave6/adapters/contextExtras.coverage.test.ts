@@ -4,7 +4,8 @@
  * 纯内存 + `attestkern-cov-v-` 临时目录；不触网。
  */
 import assert from 'node:assert/strict';
-import { lstatSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { lstatSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { setImmediate } from 'node:timers/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
@@ -29,18 +30,29 @@ afterEach(() => {
   }
 });
 
-test('CorpusIndexCache：后台预热抛错被捕获并清空 warming（不连累主流程）', async () => {
-  const cache = new CorpusIndexCache({ idleMs: 0, watch: false, ttlMs: 0 });
-  const priv = cache as unknown as { revalidate: (root: string) => unknown };
-  priv.revalidate = () => {
-    throw new Error('warm-boom');
-  };
-  const first = cache.get('/nonexistent');
-  assert.equal(first, null);
-  await new Promise((resolve) => setTimeout(resolve, 30));
-  // 再次 get 仍会重新调度（warming 已清空），不抛错。
-  assert.equal(cache.get('/nonexistent'), null);
-  cache.dispose();
+test('CorpusIndexCache：首次预热失败后，下次读取可以重新预热', async () => {
+  const root = makeTempDir();
+  writeFileSync(join(root, 'entry.ts'), 'export const value = 42;');
+  let samples = 0;
+  const cache = new CorpusIndexCache({
+    idleMs: 0,
+    watch: false,
+    onSample: () => {
+      samples += 1;
+      if (samples === 1) throw new Error('warm-boom');
+    },
+  });
+  try {
+    assert.equal(cache.get(root), null);
+    await setImmediate();
+    assert.equal(samples, 1);
+    assert.equal(cache.get(root), null);
+    await setImmediate();
+    assert.equal(samples, 2);
+    assert.equal(cache.get(root)?.files[0]?.rel, 'entry.ts');
+  } finally {
+    cache.dispose();
+  }
 });
 
 test('CorpusWalkGate：不可读目录返回空表；stat 失败的目录项跳过', () => {

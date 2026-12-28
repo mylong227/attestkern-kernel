@@ -14,10 +14,9 @@
  * 不复制其实现。
  */
 import assert from 'node:assert/strict';
-import { describe, test } from 'vitest';
+import { describe, test, vi } from 'vitest';
 
 import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';
-import type { ModelOutput, ModelPort } from '../../src/contracts/ports/model/model.ts';
 import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { EventPort } from '../../src/contracts/ports/runtime/eventPort.ts';
 import type { RepoMapContextEnginePort } from '../../src/contracts/ports/context/repoMapContextEnginePort.ts';
@@ -55,18 +54,6 @@ class SilentPort implements EventPort {
    */
   public emit(): void {
     // 丢弃
-  }
-}
-
-/** 恒答文本的模型端口（`StepRunner` 构造期只读 `name`，不会触发请求）。 */
-class IdleModel implements ModelPort {
-  public readonly name = 'idle';
-
-  /**
-   * @returns 固定文本输出。
-   */
-  public async generate(): Promise<ModelOutput> {
-    return { text: 'idle' };
   }
 }
 
@@ -137,11 +124,6 @@ class EmptyRepoMap implements RepoMapContextEnginePort {
   }
 }
 
-/** `StepRunner` 私有方法探针（只为在单测里读配对结果，不复制实现）。 */
-interface StepRunnerProbe {
-  collectToolResults(calls: readonly ToolCall[]): LoopResultObservation[];
-}
-
 /** 调用工厂：拼一条本步工具调用。 */
 const callOf = (id: string, name: string): ToolCall => ({ id, name, arguments: {} });
 
@@ -159,20 +141,19 @@ const legacyResultOf = (callId: string): SessionEvent => ({
 });
 
 /**
- * 用真实 `StepRunner` 调私有配对方法（真实记录器 + 最小端口桩）。
- * @param events 事件切片（先 hydrate 进记录器）。
+ * 固定记录器返回的历史事件，执行真实一步并读取对外的配对结果。
+ * @param events 待回放的事件切片。
  * @param calls 本步工具调用。
  * @returns 与旧实现逐位相同的观测序列。
  */
-const collectedOf = (
+const collectedOf = async (
   events: readonly SessionEvent[],
   calls: readonly ToolCall[],
-): readonly LoopResultObservation[] => {
-  const log = new AppendOnlyEventLog();
-  log.hydrate(events);
-  const recorder = new SessionRecorder(log, new SilentPort(), SESSION_ID);
+): Promise<readonly LoopResultObservation[]> => {
+  const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentPort(), SESSION_ID);
+  vi.spyOn(recorder, 'allEvents').mockReturnValue(events);
   const runner = new StepRunner({
-    model: new IdleModel(),
+    model: { name: 'scenario', generate: async () => ({ toolCalls: calls }) },
     tools: new EmptyTools(),
     approvals: new AllowApprovals(),
     sandbox: new AllowSandbox(),
@@ -180,7 +161,8 @@ const collectedOf = (
     sessionId: SESSION_ID,
     repoMapContext: new EmptyRepoMap(),
   });
-  return (runner as unknown as StepRunnerProbe).collectToolResults(calls);
+  await runner.run({ sessionId: SESSION_ID, workspaceRoot: process.cwd() });
+  return runner.toolResultsOfLastStep;
 };
 
 /** 一个场景：事件 + 本步调用 + 四处调用点各自的既有输出。 */
@@ -567,7 +549,7 @@ const SCENARIOS: readonly Scenario[] = [
 
 describe('ToolCallPairs：四处配对调用点输出不变（2026-11-08 审计 P2）', () => {
   for (const scenario of SCENARIOS) {
-    test(scenario.name, () => {
+    test(scenario.name, async () => {
       const pairs = ToolCallPairs.of(scenario.events);
       assert.deepEqual(
         pairs.calls().map((call) => call.callId),
@@ -617,7 +599,7 @@ describe('ToolCallPairs：四处配对调用点输出不变（2026-11-08 审计 
         'InterruptedToolCalls 输出必须逐位不变',
       );
       assert.deepEqual(
-        collectedOf(scenario.events, scenario.stepCalls),
+        await collectedOf(scenario.events, scenario.stepCalls),
         scenario.expected.collected,
         'StepRunner.collectToolResults 输出必须逐位不变',
       );

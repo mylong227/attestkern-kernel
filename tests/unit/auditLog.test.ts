@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
+import * as fs from 'node:fs';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,6 +8,8 @@ import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.t
 import { AuditLog } from '../../src/kernel/receipts/auditLog.ts';
 import { AuditSegmentManifestStore } from '../../src/kernel/receipts/auditLog/auditSegmentManifestStore.ts';
 import { HashChain } from '../../src/kernel/receipts/hashChain.ts';
+import { DurableJsonlAppender } from '../../src/kernel/util/api/jsonl.ts';
+import { AuditWindowReader } from '../../src/kernel/receipts/auditLog/auditWindowReader.ts';
 import { FileLock } from '../../src/kernel/util/concurrency/fileLock.ts';
 
 test('AuditLog：追加、重启续链、sidecar 与完整性校验', () => {
@@ -109,30 +112,32 @@ test('AuditLog：未配置目标、目标消失与运行期同步状态均显式
     const path = join(root, 'audit.log');
     const log = new AuditLog({ path });
     log.record({ type: 'one' });
-    const internal = log as unknown as {
-      writeHead: () => void;
-      syncState: () => void;
-    };
-    internal.writeHead();
     assert.equal(log.verify().ok, true);
-    rmSync(path);
+    const head = readFileSync(`${path}.head.json`, 'utf8');
+    const intact = new DurableJsonlAppender(path).repairSync();
+    const append = vi.spyOn(DurableJsonlAppender.prototype, 'appendSync').mockImplementationOnce(() => {
+      rmSync(path);
+      return intact;
+    });
+    try {
+      assert.equal(log.record({ type: 'lost-target' }), undefined);
+      assert.equal(readFileSync(`${path}.head.json`, 'utf8'), head);
+    } finally {
+      append.mockRestore();
+    }
     rmSync(`${path}.head.json`);
-    assert.throws(
-      () => internal.writeHead(),
-      (error: unknown) => error instanceof AttestError && error.code === ErrorCode.STORAGE_CORRUPT,
-    );
-    internal.syncState();
     assert.deepEqual(log.verify(), { ok: true, count: 0 });
+    assert.equal(log.record({ type: 'restart' }), 1);
     log.close();
 
     const partialPath = join(root, 'partial.log');
     writeFileSync(partialPath, `${JSON.stringify({ type: 'partial', seq: 1 })}\n`);
     const partial = new AuditLog({ path: partialPath });
-    assert.throws(
-      () => (partial as unknown as { syncState: () => void }).syncState(),
-      (error: unknown) => error instanceof AttestError && error.code === ErrorCode.STORAGE_CORRUPT,
-    );
+    const before = readFileSync(partialPath, 'utf8');
     assert.equal(partial.record({ type: 'append-partial' }), undefined);
+    assert.equal(readFileSync(partialPath, 'utf8'), before);
+    assert.equal(existsSync(`${partialPath}.head.json`), false);
+    partial.close();
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -506,18 +511,26 @@ test('审计轮转前再次校验活动段，损坏或缺行时保留原件', ()
   const root = mkdtempSync(join(tmpdir(), 'audit-rotate-corrupt-'));
   try {
     const path = join(root, 'activity.log');
-    const log = new AuditLog({ path, rotation: true });
+    const log = new AuditLog({ path, rotation: true, maxReadBytes: 1 });
     log.record({ type: 'original' });
     const valid = readFileSync(path, 'utf8');
-    const internal = log as unknown as { rotateLocked(guard: () => void): void };
+    const reader = new AuditWindowReader(path, Buffer.byteLength(valid), fs);
     for (const bytes of ['\n', '{\n', valid.trimEnd(), '{"type":"partial"}\n', valid.replace('original', 'modified')]) {
-      writeFileSync(path, bytes);
-      assert.throws(() => internal.rotateLocked(() => undefined),
-        (error: unknown) => error instanceof AttestError && error.code === ErrorCode.STORAGE_CORRUPT);
-      assert.equal(readFileSync(path, 'utf8'), bytes);
+      writeFileSync(path, valid);
+      // 第一次同步命中链头，轮转复读时活动段已被另一写者改动。
+      const read = vi.spyOn(AuditWindowReader.prototype, 'readWindow').mockImplementationOnce(() => {
+        writeFileSync(path, bytes);
+        return reader.readWindow(Buffer.byteLength(valid));
+      });
+      try {
+        assert.equal(log.record({ type: 'rotate' }), undefined);
+        assert.equal(readFileSync(path, 'utf8'), bytes);
+      } finally {
+        read.mockRestore();
+      }
     }
     writeFileSync(path, valid);
-    assert.equal(log.verify().ok, true);
+    assert.equal(new AuditLog({ path, rotation: true }).verify().ok, true);
     log.close();
   } finally {
     rmSync(root, { recursive: true, force: true });

@@ -18,15 +18,29 @@ const planner = new ToolExposurePlanner(toolExposureLexicon);
 test('只有名称的工具也参与预算，重复检索不会因缓存淘汰而改变结果', () => {
   const names = [{ name: 'first' }, { name: 'second' }];
   assert.deepEqual(ToolExposurePlanner.boundBySchemaBudget(names, 1).deferred, [names[1]]);
-  const tokenize = ToolExposurePlanner as unknown as { retrievalTokens(text: string): ReadonlySet<string> };
-  const first = tokenize.retrievalTokens('initial unique');
-  assert.equal(tokenize.retrievalTokens('initial unique'), first);
-  for (let i = 0; i < 513; i++) tokenize.retrievalTokens(`query ${i}`);
-  const after = tokenize.retrievalTokens('initial unique');
-  assert.notEqual(after, first);
-  assert.deepEqual(after, first);
-  const large = 'x'.repeat(16_385);
-  assert.notEqual(tokenize.retrievalTokens(large), tokenize.retrievalTokens(large));
+  const tools = [TOOL_NAMES.shell, TOOL_NAMES.readFile, TOOL_NAMES.webFetch];
+  const categories = [
+    { id: 'read', hint: '读取', keywords: ['读取', ' ', '！'], tools: [TOOL_NAMES.readFile] },
+    { id: 'other', hint: '其他', keywords: ['external'], tools: [TOOL_NAMES.shell, TOOL_NAMES.webFetch] },
+  ];
+  const toolTexts = new Map<string, string>([[TOOL_NAMES.shell, 'initial unique'], [TOOL_NAMES.webFetch, 'other']]);
+  const plan = (query: string) => planner.plan({
+    taskText: '读取 ' + query, tools, categories, alwaysVisible: [], toolTexts,
+  });
+  const first = plan('initial unique');
+  assert.deepEqual(first.visible, [TOOL_NAMES.shell, TOOL_NAMES.readFile].sort());
+  assert.deepEqual(first.deferred, [TOOL_NAMES.webFetch]);
+  assert.deepEqual(plan('initial unique'), first);
+  for (let i = 0; i < 513; i++) plan(`query ${i}`);
+  assert.deepEqual(plan('initial unique'), first);
+  const large = 'x'.repeat(16_385) + ' other';
+  assert.deepEqual(plan(large).deferred, [TOOL_NAMES.shell]);
+  assert.deepEqual(plan(large), plan(large));
+
+  // 只有标点的查询和缺少描述的工具均不能获得额外匹配。
+  const empty = { tools, categories, alwaysVisible: [] };
+  assert.deepEqual(planner.plan({ ...empty, taskText: '！', toolTexts }).visible, [TOOL_NAMES.readFile]);
+  assert.deepEqual(planner.plan({ ...empty, taskText: '读取', toolTexts: new Map() }).visible, [TOOL_NAMES.readFile]);
 });
 
 test('同分工具的补入顺序不受工具表注册顺序影响', () => {
