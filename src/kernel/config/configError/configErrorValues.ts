@@ -11,7 +11,6 @@ export const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   ...SLICE_OWNED_FILE_KEYS,
   'mcpServers',
   'longTermMemoryKeyFile',
-  'modelRouter',
   'providerKeys',
   'providerKeysDpapi',
   'workspaces',

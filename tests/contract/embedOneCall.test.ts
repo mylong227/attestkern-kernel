@@ -405,14 +405,28 @@ test('m11-embed-telemetry：telemetry:true 自动落盘哈希链，record/verify
     read: () => [],
     verify: () => ({ state: 'verified' as const, ok: true, legacy: false, chainFieldsMissing: false, count: 0 }),
   };
-  const off = await AttestKernel.create({
-    workspaceRoot: await workspace(),
-    model: new MockModel(),
-    storage: new MemoryStorage(),
-    workbench: false,
-    receipts: false,
-    telemetry: false,
+  const injected = { ...fakeTelemetry, name: 'host' };
+  const inputs = {
+    workspaceRoot: await workspace(), model: new MockModel(), workbench: false, receipts: false,
     config: { runtimeTelemetry: fakeTelemetry },
+  } as const;
+  const configured = await AttestKernel.create({ ...inputs, storage: new MemoryStorage() });
+  try {
+    const overridden = await AttestKernel.create({ ...inputs, storage: new MemoryStorage(), telemetry: injected });
+    try {
+      assert.equal(overridden.telemetry, injected);
+      assert.equal(overridden.config.runtimeTelemetry, injected);
+      assert.equal(configured.telemetry, fakeTelemetry);
+      assert.equal(configured.config.runtimeTelemetry, fakeTelemetry);
+      assert.equal(Object.isFrozen(fakeTelemetry), false);
+    } finally {
+      await overridden.close();
+    }
+  } finally {
+    await configured.close();
+  }
+  const off = await AttestKernel.create({
+    ...inputs, storage: new MemoryStorage(), telemetry: false,
   });
   try {
     assert.equal(off.capabilities().telemetry, false);

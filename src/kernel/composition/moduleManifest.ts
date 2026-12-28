@@ -20,6 +20,7 @@ import { runtimePolicySlice } from '../config/slices/runtimePolicySlice.ts';
 import { repoMapCacheSlice } from '../config/slices/repoMapCacheSlice.ts';
 import { toolExecutionSlice } from '../config/slices/toolExecutionSlice.ts';
 import { modelAccessSlice } from '../config/slices/modelAccessSlice.ts';
+import { modelRoutingSlice } from '../config/slices/modelRoutingSlice.ts';
 
 import { ToolContribution } from '../adapters/tool/toolContribution.ts';
 import { StorageContribution } from '../adapters/storage/storageContribution.ts';
@@ -50,7 +51,7 @@ const moduleOf = (input: ModuleContribution): ModuleContribution => Object.freez
 /** 主运行时和子代理使用同一清单。依赖声明决定安装顺序，清单不持有服务实例。 */
 export const MODULE_MANIFEST = Object.freeze([
   moduleOf({
-    id: 'model-access', requires: [], configSlices: [modelAccessSlice],
+    id: 'model-access', requires: [], configSlices: [modelAccessSlice, modelRoutingSlice],
     requiredPorts: [ServiceKeys.model], optionalPorts: [],
     installer: ctx => ({ model: ctx.port(ServiceKeys.model) }),
   }),

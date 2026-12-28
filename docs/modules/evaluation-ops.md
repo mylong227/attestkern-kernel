@@ -18,7 +18,9 @@
 
 ## 配置
 
-宿主用 `telemetry` 选择运行观测。仓库的覆盖门槛由 `vitest.config.ts` 管理，变异测试使用独立临时副本。
+宿主省略 `telemetry` 时沿用 `config.runtimeTelemetry`。传入 `false` 可关闭遥测，传入服务可覆盖原端口，传入 `true` 或路径选项则使用文件遥测。[装配器](../../src/kernel/bootstrap/telemetryInstaller.ts)在初始化回执前区分端口与路径选项。端口须提供 `record`、`read`、`verify`，实例由宿主管理。
+
+仓库的覆盖门槛由 `vitest.config.ts` 管理，变异测试使用独立临时副本。
 
 ## 测试
 

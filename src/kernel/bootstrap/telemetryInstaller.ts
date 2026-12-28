@@ -1,4 +1,6 @@
 import { join } from 'node:path';
+import { ConfigError } from '../../contracts/errors/configError.ts';
+import { runtimeTelemetryGuard } from '../config/runtimeTelemetryGuard.ts';
 import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
 import type { AttestKernelInput } from './attestKernelTypes/attestKernelInput.ts';
 import type { JsonlRuntimeTelemetry } from '../governance/telemetry/jsonlRuntimeTelemetry.ts';
@@ -10,34 +12,31 @@ export class TelemetryInstaller {
     private readonly warn: (kind: string) => void,
   ) {}
 
-  public resolve(
+  /** 首次 await 前确定端口和路径，实际文件创建仍在回执初始化后。 */
+  public prepare(
     input: AttestKernelInput['telemetry'],
     workspaceRoot: string,
     configured: RuntimeTelemetryPort | undefined,
-  ): RuntimeTelemetryPort | undefined {
-    if (input === false) return undefined;
-    if (input === undefined) return configured;
-    if (this.isTelemetryPort(input)) return input;
-    const defaults = { dir: join(workspaceRoot, '.attestkern', 'telemetry') };
-    if (input === true) return this.create(defaults);
-    if (typeof input !== 'object' || input === null) {
+  ): () => RuntimeTelemetryPort | undefined {
+    if (input === false) return () => undefined;
+    if (input === undefined) return () => configured;
+    if (runtimeTelemetryGuard.isPort(input)) return () => input;
+    if (input !== true && (typeof input !== 'object' || input === null)) {
       this.warn(typeof input);
-      return configured;
+      return () => configured;
     }
-    return this.create({
-      ...(input.dir === undefined && input.path === undefined ? defaults : {}),
-      ...(input.dir === undefined ? {} : { dir: input.dir }),
-      ...(input.path === undefined ? {} : { path: input.path }),
-    });
-  }
-
-  private isTelemetryPort(value: unknown): value is RuntimeTelemetryPort {
-    if (typeof value !== 'object' || value === null) return false;
-    const candidate = value as Partial<RuntimeTelemetryPort>;
-    return (
-      typeof candidate.record === 'function' &&
-      typeof candidate.read === 'function' &&
-      typeof candidate.verify === 'function'
-    );
+    const options = input === true ? {} : input;
+    const { dir, path } = options;
+    if (
+      ![Object.prototype, null].includes(Object.getPrototypeOf(options)) ||
+      Reflect.ownKeys(options).some(key => key !== 'dir' && key !== 'path') ||
+      [dir, path].some(value => value !== undefined && (typeof value !== 'string' || !value.trim()))
+    ) {
+      throw new ConfigError('telemetry 必须是完整遥测端口或有效的 dir、path 选项');
+    }
+    const target = dir === undefined && path === undefined
+      ? { dir: join(workspaceRoot, '.attestkern', 'telemetry') }
+      : { ...(dir === undefined ? {} : { dir }), ...(path === undefined ? {} : { path }) };
+    return () => this.create(target);
   }
 }

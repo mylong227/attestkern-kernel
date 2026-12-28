@@ -20,10 +20,14 @@ export class ConfigSectionGuard {
     if (!issue) return `${name} 配置非法`;
     // 整个字符串列表的类型错误指向字段，规则对象的错误保留具体下标。
     const listItem = issue.code === 'invalid_type' && issue.expected === 'string' && typeof issue.path.at(-1) === 'number';
+    if (name === 'modelRouter' && issue.path[0] === 'roles' && issue.path.length === 2) {
+      return `modelRouter.roles["${String(issue.path[1])}"] ${issue.message}`;
+    }
     const path = name + (listItem ? issue.path.slice(0, -1) : issue.path).map(key =>
       typeof key === 'number' ? `[${key}]` : `.${String(key)}`,
     ).join('');
     if (issue.code === 'unrecognized_keys') {
+      if (name === 'modelRouter') return `${path} 含未知键 "${issue.keys[0]}"`;
       if (showValue) return `${path} 含未知 key '${issue.keys[0]}'`;
       const label = name === 'ssrfPolicy' || name === 'plugin' ? '未知 key' : '未知配置项';
       return `${path} 含${label} "${issue.keys[0]}"`;

@@ -7,7 +7,7 @@ import type { FileConfig } from '../../../contracts/ports/config/fileConfig.ts';
 import { ContextPolicyConfigValidator } from "../contextPolicyConfigValidator.ts";
 import { decisionEngineConfigValidator } from "../decisionEngineConfigValidator.ts";
 import { interjectionConfigValidator } from "../interjectionConfigValidator.ts";
-import { ModelRouterValidation } from "./modelRouterValidation.ts";
+import { modelRouterValidation, routerShapeValidation } from "./modelRouterValidation.ts";
 import { limitsConfigValidator } from "../limitsConfigValidator.ts";
 import { McpServerConfigValidator } from '../mcpServerConfigValidator.ts';
 import { mediaConfigValidator } from "../mediaConfigValidator.ts";
@@ -62,12 +62,12 @@ export class ConfigValidation {
   }
 
   /**
-   * validateModelRouter — 委托给 `ModelRouterValidation`（2026-12-12 CR4 拆类：原类到上帝类阈值）。
+   * 单独检查路由结构。完整文件通过 validateSections 检查策略与候选数量。
    * @param cfg 配置文件视图。
    * @returns 无返回值。
    */
   public static validateModelRouter(cfg: FileConfig): void {
-    ModelRouterValidation.validate(cfg);
+    routerShapeValidation.validate(cfg);
   }
 
   /**
@@ -314,7 +314,7 @@ export class ConfigValidation {
   /** 仅处理文件和 SDK 同形的声明段，限额由各自的切片入口校验。 */
   public static validateSections(cfg: FileConfig): void {
     McpServerConfigValidator.validate(cfg);
-    ConfigValidation.validateModelRouter(cfg);
+    modelRouterValidation.validate(cfg);
     ConfigFieldGuard.validateEvolutionRlvr(cfg);
     for (const validator of sectionValidators) {
       const message = validator.validate(cfg);

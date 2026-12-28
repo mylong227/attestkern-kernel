@@ -101,7 +101,7 @@ export interface AttestConfig {
   /**
    * 推理强度（#B6，可选）：none / minimal / low / medium / high / xhigh / max，透传为模型 reasoning_effort。
    *
-   * 7 档与配置文件校验器 `ENUM_VALUES.reasoning`、厂商预设清单一致（原 5 档类型与之不符，见 `configFile.ts` 同名字段）。
+   * 7 档与配置文件校验器 `REASONING_EFFORTS`、厂商预设清单一致（原 5 档类型与之不符，见 `configFile.ts` 同名字段）。
    */
   readonly reasoning?: ReasoningEffort | undefined;
   readonly sandbox?: SandboxPort | undefined;

@@ -16,12 +16,13 @@ import { costBudgetSlice } from '../../../src/kernel/config/slices/costBudgetSli
 import { CONFIG_FILE_GROUPS } from '../../../src/kernel/config/configFileCodec.ts';
 import { runtimeLimits } from '../../../src/kernel/util/runtimeLimits.ts';
 import { modelAccessSlice } from '../../../src/kernel/config/slices/modelAccessSlice.ts';
+import { modelRoutingSlice } from '../../../src/kernel/config/slices/modelRoutingSlice.ts';
 
 const asConfig = (raw: Record<string, unknown>): FileConfig => raw as unknown as FileConfig;
 
 test('已迁字段集合由 slice 的 fileKeys 派生，未硬编码第二份清单', () => {
   for (const key of [
-    ...modelAccessSlice.fileKeys, ...costBudgetSlice.fileKeys, ...turnLimitsSlice.fileKeys,
+    ...modelAccessSlice.fileKeys, ...modelRoutingSlice.fileKeys, ...costBudgetSlice.fileKeys, ...turnLimitsSlice.fileKeys,
     ...runtimeLimits.slice.fileKeys, ...accessPolicySlice.fileKeys, ...contextSettingsSlice.fileKeys,
     ...extensionSettingsSlice.fileKeys, ...toolSettingsSlice.fileKeys,
   ]) {
@@ -32,6 +33,8 @@ test('已迁字段集合由 slice 的 fileKeys 派生，未硬编码第二份清
   assert.ok(SLICE_OWNED_FILE_KEYS.has('costBudgetSoftRatio'));
   assert.ok(SLICE_OWNED_FILE_KEYS.has('modelCircuitBreakerThreshold'));
   assert.ok(SLICE_OWNED_FILE_KEYS.has('maxSteps'));
+  assert.ok(!SLICE_OWNED_FILE_KEYS.has('routePricing'));
+  assert.ok(!SLICE_OWNED_FILE_KEYS.has('runtimeTelemetry'));
   assert.ok(!SLICE_OWNED_FILE_KEYS.has('deferredTools'), '延迟工具清单只能由宿主提供');
   assert.ok(!SLICE_OWNED_FILE_KEYS.has('longTermMemoryScope'), '记忆作用域只能由宿主提供');
   assert.ok(!SLICE_OWNED_FILE_KEYS.has('approval'), '未迁字段不得被误纳入');
@@ -120,7 +123,7 @@ test('切片声明的 fileKeys 进入文件面白名单，声明与校验不再�
   assert.equal(normalized.modelRetryBaseDelayMs, 250);
   assert.equal(normalized.costBudgetOnExceed, 'warn');
   assert.throws(() => ConfigValidation.normalizeConfig({ longTermMemoryScope: 'team' }), /longTermMemoryScope/);
-  for (const key of [...modelAccessSlice.fileKeys, ...contextSettingsSlice.fileKeys, ...extensionSettingsSlice.fileKeys]) {
+  for (const key of [...modelAccessSlice.fileKeys, ...modelRoutingSlice.fileKeys, ...contextSettingsSlice.fileKeys, ...extensionSettingsSlice.fileKeys]) {
     assert.ok(ConfigValidation.knownConfigKeys().includes(key), `白名单应含 ${key}`);
   }
 });

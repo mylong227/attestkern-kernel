@@ -27,11 +27,18 @@ test('非法切片在装配回执前拒绝，宿主不触发回执初始化', as
       { spillPreviewBytes: 24_001 }, { subagentConcurrency: 0 }, { memoryConsolidateMaxFacts: -1 },
       { maxSteps: 0.5 }, { turnTokenBudget: Number.MAX_SAFE_INTEGER + 1 },
       { compactionKeepRecent: 1.5 }, { approvalCache: false, approvalCacheMaxEntries: 0 },
+      { modelRouter: { strategy: 'round-robin', entries: [] } as const },
     ]) {
       await assert.rejects(AttestKernel.create({
         workspaceRoot, config, telemetry: false,
         receipts: { sign: false, get issuerId() { reads += 1; return 'probe'; } },
       }), { code: ErrorCode.CONFIG_ERROR });
+    }
+    for (const telemetryInput of [{ record: () => 1 }, { dir: 5 }, { path: ' ' }, { dr: 'typo' }, []]) {
+      await assert.rejects(AttestKernel.create({
+        workspaceRoot, telemetry: telemetryInput as never,
+        receipts: { sign: false, get issuerId() { reads += 1; return 'probe'; } },
+      }), { code: ErrorCode.CONFIG_ERROR, message: /telemetry/ });
     }
     assert.equal(reads, 0);
   } finally {
@@ -128,6 +135,8 @@ test('SDK 在启动时指出不合法的防护阈值、计数和单价，拒绝�
       ['permission', { rules: [{ decision: ['allow'], toolName: 'read' }] }],
       ['calibratedAutonomy', { enabled: false, alpha: { privilegedActuate: 0 } }],
       ['rbac', { enabled: true }], ['capflow', { mode: 'off', policyPath: ' ' }],
+      ['reasoning', 'typo'], ['modelRouter', { strategy: 'by-role' }],
+      ['runtimeTelemetry', { record: () => 1 }], ['runtimeTelemetry', false],
       ['routePricing', { bad: { inputPer1M: -1, outputPer1M: 1 } }],
       ['routePricing', { bad: { inputPer1M: 0, outputPer1M: '1' } }],
       ['routePricing', { bad: { inputPer1M: 0, outputPer1M: 1, cachedInputPer1M: -1 } }],

@@ -2,6 +2,25 @@
 
 运行 `npm run drift:check` 查看当前实测值、上限和超限项。风险指标由 `defaults/convergence-budget.json` 管理，只降不升。源码、脚本与文档体量仅供观察，不参与失败判定或预算写回。旧版迁移台账与额度说明见 [ADR-005](adr/ADR-005-gates-tests-and-budget-migration.md)。
 
+## 2026-12-28 第十四批结构优化
+
+以已推送到 `origin/develop` 的第十三批 `0d9c98c6` 为基线，本批完成 CR-2 最后 4 项。验证环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.1.2、Vitest 5.1.2。
+
+### 第十四批改动与复核
+
+- [模型路由切片](../src/kernel/config/slices/modelRoutingSlice.ts)接管推理档位、模型路由和路由价格。文件分组及环境键不变，宿主价目表仍只走 SDK。单独的路由结构检查保留原有错误路径，完整文件和启动快照还要求有效策略与非空候选。非法路由在初始化回执前失败。
+- 路由条目仍可使用每千 token 的旧价格，沿用 RouterEntryPricing 的换算。检查拒绝混用单位、溢出、负数及无效缓存读写价格。[预算测试](../tests/unit/config/modelRoutingSlice.test.ts)核对同一条路由中显式价格优先和旧单位换算。
+- [遥测端口](../src/kernel/config/runtimeTelemetryGuard.ts)按宿主注入的服务归入 A 类，保留实例身份。启动时先检查三个方法或路径选项，再按原有次序创建文件遥测。宿主显式关闭仍优先于配置端口。[宿主测试](../tests/contract/embedOneCall.test.ts)检查两个实例互不覆盖。
+- [原清单](CONFIG_OWNERSHIP.md#sdk-可调字段的复核范围)完成 65/65 项。64 项可调值均有切片，另 1 项为端口。生成表从 79 行增至 82 行，消费检查从 84 个不同字段名增至 87 个。
+
+### 第十四批验证
+
+- 原工程改动前 `npm test --` 传入 22 个相关文件，308 项通过，退出 0。先加回归用例后运行 2 个文件，5 项通过、4 项失败，退出 1。原快照未登记和校验这组模型配置，SDK 也能接收不完整的遥测端口。
+- 首次 `npm run verify` 有 8,081 项通过、3 项跳过，函数覆盖率 98.99% 未达 99%，退出 1。定位到新增的私有构造器没有运行路径。遥测改用无状态校验器实例，路由的结构与完整规则分别注入校验器。新增同一份路由草稿经两个入口检查的回归用例，覆盖率门槛和豁免未调整。
+- 调整后 `npm test --` 传入 26 个文件，327 项通过。`npm run verify:types`、`npm run arch:update`、`npm run arch:check`、`npm run boundary:check` 均退出 0。
+- 第二次整链在 CPU 满载期间有 5 个文件出现超时或子进程失败，中止该轮，退出 -1。原环境单独运行 `npm test --` 传入这 5 个文件，53 项通过，退出 0。
+- 在原工程仅为本次运行设置 `VITEST_MAX_WORKERS=2`，完整 `npm run verify` 退出 0。1,115 个测试文件全部通过，8,082 项通过、3 项跳过，另有 24 项压力测试通过。语句、分支、函数、行覆盖率分别为 99.39%、98.03%、99.01%、99.63%。75 项一致性检查和 16 个变异测试通过，公开面仍为 13 个入口、594 个符号、2,450 个声明。
+
 ## 2026-12-28 第十三批结构优化
 
 以已推送到 `origin/develop` 的第十二批 `3012e009` 为基线，本批处理 CR-2 的 4 个工具设置。验证环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.1.2、Vitest 5.1.2。

@@ -23,6 +23,8 @@
 
 `model` 接收端口或已配置的模型标识。`config.modelRetryMaxAttempts` 和 `config.modelRetryBaseDelayMs` 控制重试。凭据留在启动层。
 
+[模型路由切片](../../src/kernel/config/slices/modelRoutingSlice.ts)接收 `reasoning`、`modelRouter` 和 `routePricing`。前两项沿用文件的 `model` 分组。完整路由必须有受支持的策略和至少一个候选模型。宿主价目表按每百万 token 计价，优先于条目价格。条目也兼容每千 token 价格，同一条目不得混用两套单位。
+
 ## 测试
 
 检查模型创建、错误返回和重名冲突后的重新注册。

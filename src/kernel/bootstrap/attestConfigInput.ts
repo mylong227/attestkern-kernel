@@ -2,7 +2,6 @@ import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts'
 import type { AttestKernelInput } from './attestKernelTypes/attestKernelInput.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
 import { ConfigSnapshotComposer } from '../composition/configSnapshotComposer.ts';
-import { REASONING_EFFORTS } from '../../contracts/ports/model/reasoningEffort.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import { ConfigError } from '../../contracts/errors/configError.ts';
 import { ConfigSliceFieldGuard } from '../config/configError/configSliceFieldGuard.ts';
@@ -20,11 +19,6 @@ const lspServer = Shape.objectOf({
 const identity = Shape.objectOf({
   privateKeyPkcs8Base64: Shape.optional(Shape.isString), agentRuntimeId: Shape.optional(Shape.isString),
 });
-const price = (value: unknown): value is number => Shape.isNumber(value) && value >= 0;
-const prices = Shape.recordOf(Shape.objectOf({
-  inputPer1M: price, outputPer1M: price, cachedInputPer1M: Shape.optional(price),
-  cacheWriteInputPer1M: Shape.optional(price),
-}));
 const skill = Shape.objectOf({ name: Shape.isString, description: Shape.isString, instructions: Shape.isString });
 const extraTools = (value: unknown): boolean => Array.isArray(value) && value.every(
   tool => Shape.isObject(tool) && Shape.isObject(tool.definition) && isCallable(tool.handler),
@@ -42,7 +36,7 @@ const fields = {
   storage: port('load'),
   approvals: port('decide'),
   riskAcknowledgement: Shape.literal('unsafe-adapter-combination'),
-  reasoning: Shape.literal(...REASONING_EFFORTS),
+  reasoning: 'slice',
   sandbox: port('check'),
   events: port('emit'),
   tools: port('execute'),
@@ -77,7 +71,7 @@ const fields = {
   approvalCacheMaxEntries: 'slice',
   permission: 'slice',
   approvalSuspend: 'slice',
-  modelRouter: 'section',
+  modelRouter: 'slice',
   providerPresets: 'section',
   modelRetry: 'slice',
   modelRetryMaxAttempts: 'slice',
@@ -112,7 +106,7 @@ const fields = {
   costBudgetUsd: 'slice',
   toolCache: 'slice',
   turnCostEnvelopeUsd: 'slice',
-  routePricing: prices,
+  routePricing: 'slice',
   costBudgetOnExceed: 'slice',
   costBudgetSoftRatio: 'slice',
   goalMaxIterations: 'slice',
@@ -141,8 +135,9 @@ const fields = {
   interjection: 'section',
   calibratedAutonomy: 'slice',
   rbac: 'slice',
-  runtimeTelemetry: port('record'),
-} satisfies Record<keyof AttestConfig, ((value: unknown) => boolean) | 'section' | 'slice'>;
+  // 两个启动入口在生成快照时共用完整的遥测端口检查。
+  runtimeTelemetry: 'port',
+} satisfies Record<keyof AttestConfig, ((value: unknown) => boolean) | 'section' | 'slice' | 'port'>;
 
 /** JavaScript 宿主输入只接受 AttestConfig 自身声明的可写字段。 */
 export class AttestConfigInput {

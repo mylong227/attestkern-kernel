@@ -26,6 +26,8 @@ import { accessPolicySlice } from '../config/slices/accessPolicySlice.ts';
 import { toolSafetySlice } from '../config/slices/toolSafetySlice.ts';
 import { approvalPolicySlice } from '../config/slices/approvalPolicySlice.ts';
 import { turnLimitsSlice } from '../config/slices/turnLimitsSlice.ts';
+import { runtimeTelemetryGuard } from '../config/runtimeTelemetryGuard.ts';
+import { modelRoutingSlice } from '../config/slices/modelRoutingSlice.ts';
 import { toolSettingsSlice } from '../config/slices/toolSettingsSlice.ts';
 import { extensionSettingsSlice } from '../config/slices/extensionSettingsSlice.ts';
 import { workspaceSkillsSlice } from '../config/slices/workspaceSkillsSlice.ts';
@@ -107,6 +109,7 @@ export class ConfigSnapshotComposer {
     runtimePolicyResolver.validateStartup(env);
     const parsed = new ConfigComposer(MANIFEST_SLICES).compose({
       modelAccess: ModelAccessProjection.rawOf(partial),
+      modelRouting: explicitValues(partial, modelRoutingSlice.schema.shape),
       costBudget: CostBudgetProjection.rawOf(partial),
       limits: runtimeLimits.inputs(partial.limits, env),
       contextSettings: explicitValues(partial, contextSettingsSlice.schema.shape),
@@ -137,6 +140,7 @@ export class ConfigSnapshotComposer {
       repoMapCache: RepoMapInjectorFactory.rawOf(env),
     });
     const modelAccess = parsed.modelAccess as ModelAccessConfig;
+    const modelRouting = parsed.modelRouting as ReturnType<typeof modelRoutingSlice.parse>;
     const costBudget = parsed.costBudget as CostBudgetConfig;
     const limits = parsed.limits as ReturnType<typeof runtimeLimits.resolve>;
     const contextSettings = parsed.contextSettings as ReturnType<typeof contextSettingsSlice.parse>;
@@ -156,10 +160,11 @@ export class ConfigSnapshotComposer {
     const cache = parsed.repoMapCache as ReturnType<typeof repoMapCacheSlice.parse>;
     const legacy = ConfigSnapshotComposer.copy({
       ...partial, ...contextSettings, ...approvalPolicy, ...accessPolicy, ...toolSafety, ...auditPolicy,
-      ...toolSettings, ...extensionSettings, ...workspaceSkills,
+      ...modelRouting, ...toolSettings, ...extensionSettings, ...workspaceSkills,
       // 其余显式输入仅校验，不把切片缺省值写回旧配置。
       ...(partial.costBudgetUsd === undefined ? {} : { costBudgetUsd: costBudget.costBudgetUsd }),
     });
+    runtimeTelemetryGuard.validate(legacy.runtimeTelemetry);
     const context = ContextPolicyConfigValidator.resolve(contextSettings.contextPolicy);
     const startup: RuntimeStartupPolicy = {
       envSnapshot: env,

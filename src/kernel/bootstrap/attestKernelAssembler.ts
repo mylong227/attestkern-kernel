@@ -90,12 +90,6 @@ export class AttestKernelAssembler {
       typeof rawModel === 'string'
         ? ModelShortcutResolver.resolve(rawModel, configPart.providerPresets)
         : (rawModel ?? this.defaultModel());
-    // review-r20 P3：modelRouter 覆盖显式 model 的可行动告警放**这里**——只有本层知道
-    // model 是显式传入（rawModel !== undefined）还是下面 defaultModel() 兜底填充的。
-    // 2026-12-12 CR5（回归）：文案改正——配置安装器已消费 modelRouter，实际是它**覆盖**显式 model。
-    if (rawModel !== undefined && configPart.modelRouter !== undefined) {
-      this.warnRouterOverridesModel(configPart.modelRouter);
-    }
     const snapshot = ConfigSnapshotComposer.compose({
       ...configPart, workspaceRoot, maxSteps, model, storage,
       // P0 AAT：一次接入缺省开启执行前审计决策记录；显式 `auditRecords:false` 可关。
@@ -105,7 +99,12 @@ export class AttestKernelAssembler {
       // 效果日志：一次接入缺省开（崩溃恢复对账）；显式 false 关。
       effectJournal: configPart.effectJournal ?? true,
     }, KernelEnv.current());
-    return { snapshot, maxSteps, sources, workspaceRoot, storage, model };
+    // 只读取已校验的路由，避免缺少 entries 时告警先于配置错误抛出。
+    if (rawModel !== undefined && snapshot.legacy.modelRouter !== undefined) {
+      this.warnRouterOverridesModel(snapshot.legacy.modelRouter);
+    }
+    const installTelemetry = this.telemetry.prepare(input.telemetry, workspaceRoot, snapshot.legacy.runtimeTelemetry);
+    return { snapshot, maxSteps, sources, workspaceRoot, storage, model, installTelemetry };
   }
 
   private async loadPlugins(pluginStack: AttestKernelParts['config']['pluginStack']): Promise<void> {
@@ -124,7 +123,7 @@ export class AttestKernelAssembler {
     input: AttestKernelInput,
     construct: (parts: AttestKernelParts) => T,
   ): Promise<T> {
-    const { snapshot, maxSteps, sources, workspaceRoot, storage, model } = this.prepare(input);
+    const { snapshot, maxSteps, sources, workspaceRoot, storage, model, installTelemetry } = this.prepare(input);
     const configPart = snapshot.legacy;
 
     // ---- 回执链（先建：事件观察者要挂它） ----
@@ -148,7 +147,7 @@ export class AttestKernelAssembler {
         : new ReceiptObservingEventPort(fanout, receipts.recorder);
 
     const userResponder: UserResponder | undefined = configPart.userResponder ?? hub;
-    const telemetry = this.telemetry.resolve(input.telemetry, workspaceRoot, configPart.runtimeTelemetry);
+    const telemetry = installTelemetry();
 
     const config = runtimeConfigInstaller.assemble(snapshot, {
       events: observedEvents,

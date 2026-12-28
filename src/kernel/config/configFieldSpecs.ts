@@ -1,5 +1,4 @@
 import { MODEL_ADAPTER_IDS } from '../../contracts/ports/model/modelAdapterId/modelAdapterIds.ts';
-import { REASONING_EFFORTS } from '../../contracts/ports/model/reasoningEffort.ts';
 
 /** 标准配置项及其允许值集合（用于枚举校验与未知 key 拦截）。 */
 export const ENUM_VALUES: Readonly<Record<string, readonly string[]>> = {
@@ -14,11 +13,6 @@ export const ENUM_VALUES: Readonly<Record<string, readonly string[]>> = {
   // 但**校验白名单漏了它** ⇒ 配置文件里写 "approval": "plan" 会被判非法（声明支持、校验拒绝）。
   // 2026-09-19 修正：与 CLI 枚举（cliEnums.APPROVALS）和 FileConfig 类型三处对齐。
   approval: ['auto', 'deny', 'rules', 'guardian', 'ask', 'plan'],
-  // 推理强度档位是厂商相关的（#B6 扩展，2026-09-08）：DeepSeek 7 档 / OpenAI 5 档 / Anthropic 空。
-  // 此处列并集作为"全局合法值"，保证用户在不同厂商切换时旧配置不爆 configLayer；
-  // 具体厂商的合法值由 openaiCompatibleModel.bodyOf 在拼 wire 时再次校验，
-  // 不在该厂商列表里的值会被清空（避免端点 400 "unknown variant"）。
-  reasoning: [...REASONING_EFFORTS],
   sandbox: [
     'passthrough',
     'policy',

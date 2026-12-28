@@ -12,6 +12,7 @@ import { costBudgetSlice } from '../slices/costBudgetSlice.ts';
 import { runtimeLimits } from '../../util/api/limits.ts';
 import { turnLimitsSlice } from '../slices/turnLimitsSlice.ts';
 import { modelAccessSlice } from '../slices/modelAccessSlice.ts';
+import { modelRoutingSlice } from '../slices/modelRoutingSlice.ts';
 import { ConfigError } from '../../../contracts/errors/configError.ts';
 
 /** 文件白名单与旧字段表的互斥检查共用切片声明的键。 */
@@ -23,6 +24,7 @@ export const SLICE_OWNED_FILE_KEYS: ReadonlySet<string> = new Set<string>([
   ...extensionSettingsSlice.fileKeys,
   ...toolSettingsSlice.fileKeys,
   ...modelAccessSlice.fileKeys,
+  ...modelRoutingSlice.fileKeys,
   ...costBudgetSlice.fileKeys,
   // 复合段由 LimitsConfigValidator 走同一切片，保留配置错误的路径提示。
   ...runtimeLimits.slice.fileKeys,
@@ -50,6 +52,7 @@ export class ConfigSliceFieldGuard {
     const issue = ssrfPolicyValidator.validate(cfg);
     if (issue !== undefined) throw new ConfigError(issue);
     ConfigSliceFieldGuard.parse(modelAccessSlice.schema, ModelAccessProjection.rawOf(cfg));
+    ConfigSliceFieldGuard.parse(modelRoutingSlice.schema, { reasoning: cfg.reasoning });
     ConfigSliceFieldGuard.parse(costBudgetSlice.schema, CostBudgetProjection.fileInput(cfg));
     ConfigSliceFieldGuard.parse(turnLimitsSlice.schema, { maxSteps: cfg.maxSteps });
   }

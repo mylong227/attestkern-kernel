@@ -456,7 +456,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 
 **合计 131 个字段（110 个用户可写 + 21 个仅解析后存在）。**
 
-**已迁移配置切片（79 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
+**已迁移配置切片（82 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
 
 | 切片 | owner | 字段 | 基类型 | 约束 | 默认值 | 整个切片的文件键 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -510,6 +510,9 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `modelAccess` | `model-access` | `maxDelayMs` | `number` | `int min=0` | `DEFAULT_RETRY_POLICY.maxDelayMs` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
 | `modelAccess` | `model-access` | `openMs` | `number` | `int min=1` | `DEFAULT_OPEN_MS` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
 | `modelAccess` | `model-access` | `retryEnabled` | `boolean` | `` | `true` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
+| `modelRouting` | `model-access` | `modelRouter` | `modelRouterSchema` | `` | `` | `reasoning, modelRouter` |
+| `modelRouting` | `model-access` | `reasoning` | `enum` | `` | `` | `reasoning, modelRouter` |
+| `modelRouting` | `model-access` | `routePricing` | `record` | `readonly` | `` | `reasoning, modelRouter` |
 | `repoMapCache` | `context-memory` | `embedBatch` | `number` | `int positive` | `` | `` |
 | `repoMapCache` | `context-memory` | `repoMapTtlMs` | `number` | `nonnegative` | `DEFAULT_TTL_MS` | `` |
 | `runtimePolicy` | `runtime-core` | `contextWindow` | `count` | `` | `` | `` |

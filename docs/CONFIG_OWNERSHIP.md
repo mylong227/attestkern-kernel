@@ -16,30 +16,24 @@
 - 启动指配置与组合层，核心指 runtime-core，模型指 model-access，上下文指 context-memory，工具指 tools，安全指 policy-safety，存储指 persistence，审计指 audit-receipts，扩展指 extensions-autonomy，宿主指 protocols-host，观测、运维与评估指 evaluation-ops。
 - `>` 表示左边优先。宿主指 [AttestKernel 的装配入口](../src/kernel/bootstrap/attestKernelAssembler.ts)，config 指传入的 SDK 配置。一般按显式输入、[ConfigFactory](../src/kernel/config/configFactory.ts) 与[各装配器](../src/kernel/config/configBuilder.ts)的取值、末端默认值依次查找。特殊分支写在对应行。
 - 文件列为分组名，完整保存路径是 `分组.字段`。横线表示无同名文件键。消费点列给出实际执行行为或作出装配决定的位置。相关测试列是回归入口，标为“间接”的入口仅涉及相关功能，在测试中未检出完整字段名。字段名出现也不代表已覆盖非法输入与优先级。
-- 下文未另标的字段均保留原名。已迁的键按[切片对应关系](#切片对应关系)查找。其余 B 类的候选归属为表中模块下的同名键，尚未迁移的项目沿用原有入口。A、C、D 沿用端口、领域类型或资源。尚未确认实际使用者的项见[保留范围与移除条件](#保留范围与移除条件)。宿主限额与包外调用核对见[内核限额契约](#内核限额契约)。
+- 下文未另标的字段均保留原名。SDK 的 B 类字段按[切片对应关系](#切片对应关系)查找。A、C、D 沿用端口、领域类型或资源。尚未确认实际使用者的项见[保留范围与移除条件](#保留范围与移除条件)。宿主限额与包外调用核对见[内核限额契约](#内核限额契约)。
 
 ## 字段复核基线
 
 [当前生成表](API.md)包含 110 个用户字段、21 个派生字段。旧基线包括已移除的 `ResolvedConfig.crispr`。另有 15 个文件独有字段。映射到用户字段的 40 个文件键只在用户列计一次。启动项归组合层，宿主项归协议宿主，成本控制由模型访问与组合层按[装配清单](../src/kernel/composition/moduleManifest.ts)绑定。
 
-[消费检查](../scripts/configConsumerCheck.ts)覆盖 84 个不同的切片字段名，含关联的文件键。这个数字不能与顶层配置直接相减。字段、文件分组、环境和默认文件的一致性另由[归属检查](../scripts/configOwnershipCheck.ts)核对。用户字段 `unconfiguredModel`、`spillMaxInlineBytes`、`subagentMaxSteps`、`memoryConsolidateMaxFacts` 及文件独有的 `storageAdapter` 已有[直接测试](../tests/unit/config/configConsumers.test.ts)，分别检查占位模型、工具结果外溢、子任务步数、记忆条数和存储选项。只确认解析、未确认运行时读取的项目见[保留范围与移除条件](#保留范围与移除条件)。
+[消费检查](../scripts/configConsumerCheck.ts)覆盖 87 个不同的切片字段名，含关联的文件键。这个数字不能与顶层配置直接相减。字段、文件分组、环境和默认文件的一致性另由[归属检查](../scripts/configOwnershipCheck.ts)核对。用户字段 `unconfiguredModel`、`spillMaxInlineBytes`、`subagentMaxSteps`、`memoryConsolidateMaxFacts` 及文件独有的 `storageAdapter` 已有[直接测试](../tests/unit/config/configConsumers.test.ts)，分别检查占位模型、工具结果外溢、子任务步数、记忆条数和存储选项。只确认解析、未确认运行时读取的项目见[保留范围与移除条件](#保留范围与移除条件)。
 
 ### SDK 可调字段的复核范围
 
-按下表顶层字段的 B 类标记统计，共 65 项。[切片映射](#切片对应关系)中可直接对上 SDK 输入的有 61 项，包括模型访问 6 项、成本预算 4 项、工具执行 5 项、工具设置 4 项、主任务 2 项、代理限额 4 项、工作区技能 1 项、扩展设置 3 项、记忆固化 2 项、外溢存储 2 项、上下文 11 项、审批 4 项、访问策略 5 项、工具防护 5 项、审计 2 项和复合 `limits` 1 项。其余 4 项包括复合配置、注入端口和独立开关。
+CR-2 最初列出的 65 项已逐项复核，剩余 0 项。其中 64 项是可调配置，全部进入[配置切片](#切片对应关系)。另一项 `runtimeTelemetry` 接收宿主提供的服务，按注入端口归入 A 类。控制开关是宿主参数 `telemetry`。
 
-| 剩余范围 | 顶层项数 | 下一步核对 |
-| --- | ---: | --- |
-| 模型 | 3 | 推理档位、路由和价格 |
-| 观测 | 1 | 遥测端口的职责分类 |
-
-逐项对照 [SDK 输入检查](../src/kernel/bootstrap/attestConfigInput.ts)，这 4 项按进入校验器的方式可再分为下列三组。下方用户字段表记录了每项的使用点和现有测试。
-
-| 当前入口 | 项数 | 后续处理 |
-| --- | ---: | --- |
-| 配置段 `section` | 1 | 模型路由由配置段校验器处理。迁移时同时核对文件键、SDK 覆盖、信任过滤和旧校验退出条件 |
-| 枚举与映射 | 2 | 涉及推理档位和路由价格 |
-| 注入端口 | 1 | `runtimeTelemetry` 接收实现了 `record` 的服务对象。保留身份和关闭语义，单独核对宿主开关 |
+| 最后 4 项 | 归属 | 核对结果 |
+| --- | --- | --- |
+| `reasoning` | 模型 B | SDK 与文件共用端口声明的档位。文件沿用 `model` 分组，环境键为 `ATTESTKERN_REASONING` |
+| `modelRouter` | 模型 B | 文件与快照共用路由规则。完整校验拒绝未知策略、空候选、无效适配器与非法定价。受限工作区仍过滤路由 |
+| `routePricing` | 模型 B | 只接受宿主传入的每百万 token 单价。路由条目另兼容成对的每千 token 单价，换算后用于计费 |
+| `runtimeTelemetry` | 观测 A | [端口检查](../src/kernel/config/runtimeTelemetryGuard.ts)核对 `record`、`read`、`verify`，保留原实例。宿主显式关闭时停用，省略时沿用配置端口 |
 
 ## 用户字段
 
@@ -191,7 +185,7 @@
 | `interjection` | 核心 D | `context` | interjection.json，按配置生成词表 | [agent](../src/kernel/core/agent.ts) 识别用户插话 | [configSectionValidators](../tests/coverage/config/configSectionValidators.test.ts) |
 | `calibratedAutonomy` | 安全 B | `approval` | kernel/calibratedAutonomy.json | [corePortsAssembler](../src/kernel/config/corePortsAssembler.ts) 装配校准审批 | [calibratedAutonomy](../tests/unit/calibratedAutonomy.test.ts) |
 | `rbac` | 安全 B | `approval` | 显式启用并检查角色配置 | [policySnapshotBuilder](../src/kernel/governance/policySnapshotBuilder.ts) 形成角色权限快照 | [configSectionValidators](../tests/coverage/config/configSectionValidators.test.ts) |
-| `runtimeTelemetry` | 观测 B | — | 显式开启才收集运行信号 | [runtime](../src/kernel/composition/runtime.ts) 接入 EvolutionSignalCollector | [evolutionSignalRouting](../tests/unit/evolutionSignalRouting.test.ts) |
+| `runtimeTelemetry` | 观测 A | — | 宿主 `telemetry: false` 关闭。显式端口或落盘选项优先，省略时复用配置端口 | [telemetryInstaller](../src/kernel/bootstrap/telemetryInstaller.ts) 选择实例，[runtime](../src/kernel/composition/runtime.ts) 接入 EvolutionSignalCollector | [embedOneCall](../tests/contract/embedOneCall.test.ts)、[evolutionSignalRouting](../tests/unit/evolutionSignalRouting.test.ts) |
 
 ## 派生字段
 
@@ -258,6 +252,7 @@
 | 归属 | 已有映射和缺省来源 | 生产使用与检查 |
 | --- | --- | --- |
 | [modelAccess](../src/kernel/config/slices/modelAccessSlice.ts) | 用户表中 6 个模型重试与熔断键经 [ModelAccessProjection](../src/kernel/config/slices/modelAccessProjection.ts) 改为表内短名。另有 `maxDelayMs = 15000`、`jitter = 0.1`，来自 DEFAULT_RETRY_POLICY，无对应旧文件键 | ConfigBuilder 选择包装器，重试策略和熔断器执行。[切片测试](../tests/unit/config/modelAccessSlice.test.ts) |
+| [modelRouting](../src/kernel/config/slices/modelRoutingSlice.ts) | 同名接收 `reasoning`、`modelRouter`、`routePricing`，只投影显式值。前两项可从文件读取 | Agent 读取推理档位，ConfigBuilder 选择路由，BudgetModelAssembler 优先采用宿主价目表。[快照与计费测试](../tests/unit/config/modelRoutingSlice.test.ts) |
 | [costBudget](../src/kernel/config/slices/costBudgetSlice.ts) | `costBudgetUsd`、`turnCostEnvelopeUsd`、`costBudgetSoftRatio`、`costBudgetOnExceed` 维持同名，由 [CostBudgetProjection](../src/kernel/config/slices/costBudgetProjection.ts) 提供 | BudgetModelAssembler 与 AgentStepAssembler 分别使用总预算和回合额度。[切片测试](../tests/unit/config/costBudgetSlice.test.ts) |
 | [repoMapCache](../src/kernel/config/slices/repoMapCacheSlice.ts) | 环境映射 `repoMapTtlMs` 与 `embedBatch`，默认分别取索引缓存的 DEFAULT_TTL_MS 和按模型维度推算的批量 | RepoMapInjectorFactory 传给当前实例的索引请求。[批量行为测试](../tests/coverage/wave5/core-util/contextExtras.coverage.test.ts)与[缓存测试](../tests/unit/config/repoMapCacheSlice.test.ts) |
 | [runtimePolicy](../src/kernel/config/slices/runtimePolicySlice.ts) | 启动时按下表解析循环开关、软硬时限、技能字符数、输出上限、回合软硬预算与上下文窗口，沿用各键的零值与非法值语义 | [RuntimePolicyResolver](../src/kernel/config/runtimePolicyResolver.ts) 创建只读策略供主循环读取。[隔离测试](../tests/unit/config/runtimeFlagsInjection.test.ts) |
