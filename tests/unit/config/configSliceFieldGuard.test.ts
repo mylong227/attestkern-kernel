@@ -4,6 +4,7 @@ import { test } from 'vitest';
 import { BOOLEAN_FIELDS, ENUM_VALUES, STRING_FIELDS } from '../../../src/kernel/config/configFieldSpecs.ts';
 import { ConfigFieldGuard } from '../../../src/kernel/config/configError/configFieldGuard.ts';
 import { ConfigError } from '../../../src/contracts/errors/configError.ts';
+import { toolSettingsSlice } from '../../../src/kernel/config/slices/toolSettingsSlice.ts';
 import { extensionSettingsSlice } from '../../../src/kernel/config/slices/extensionSettingsSlice.ts';
 import { contextSettingsSlice } from '../../../src/kernel/config/slices/contextSettingsSlice.ts';
 import { accessPolicySlice } from '../../../src/kernel/config/slices/accessPolicySlice.ts';
@@ -22,7 +23,7 @@ test('已迁字段集合由 slice 的 fileKeys 派生，未硬编码第二份清
   for (const key of [
     ...modelAccessSlice.fileKeys, ...costBudgetSlice.fileKeys, ...turnLimitsSlice.fileKeys,
     ...runtimeLimits.slice.fileKeys, ...accessPolicySlice.fileKeys, ...contextSettingsSlice.fileKeys,
-    ...extensionSettingsSlice.fileKeys,
+    ...extensionSettingsSlice.fileKeys, ...toolSettingsSlice.fileKeys,
   ]) {
     assert.ok(SLICE_OWNED_FILE_KEYS.has(key), `应包含 ${key}`);
     const grouped: readonly string[] = Object.values(CONFIG_FILE_GROUPS).flat();
@@ -31,6 +32,7 @@ test('已迁字段集合由 slice 的 fileKeys 派生，未硬编码第二份清
   assert.ok(SLICE_OWNED_FILE_KEYS.has('costBudgetSoftRatio'));
   assert.ok(SLICE_OWNED_FILE_KEYS.has('modelCircuitBreakerThreshold'));
   assert.ok(SLICE_OWNED_FILE_KEYS.has('maxSteps'));
+  assert.ok(!SLICE_OWNED_FILE_KEYS.has('deferredTools'), '延迟工具清单只能由宿主提供');
   assert.ok(!SLICE_OWNED_FILE_KEYS.has('longTermMemoryScope'), '记忆作用域只能由宿主提供');
   assert.ok(!SLICE_OWNED_FILE_KEYS.has('approval'), '未迁字段不得被误纳入');
   assert.ok(!SLICE_OWNED_FILE_KEYS.has('turnTokenBudget'), 'SDK 独有字段不得进入文件层');

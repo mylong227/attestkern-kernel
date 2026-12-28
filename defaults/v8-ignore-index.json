@@ -1551,7 +1551,7 @@
   },
   {
     "file": "src/kernel/config/configSectionGuard.ts",
-    "line": 15,
+    "line": 9,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/config",
@@ -1611,7 +1611,7 @@
   },
   {
     "file": "src/kernel/config/toolCacheConfigValidator.ts",
-    "line": 23,
+    "line": 13,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/config",

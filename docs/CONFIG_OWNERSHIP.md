@@ -22,24 +22,23 @@
 
 [当前生成表](API.md)包含 110 个用户字段、21 个派生字段。旧基线包括已移除的 `ResolvedConfig.crispr`。另有 15 个文件独有字段。映射到用户字段的 40 个文件键只在用户列计一次。启动项归组合层，宿主项归协议宿主，成本控制由模型访问与组合层按[装配清单](../src/kernel/composition/moduleManifest.ts)绑定。
 
-[消费检查](../scripts/configConsumerCheck.ts)覆盖 81 个不同的切片字段名，含关联的文件键。这个数字不能与顶层配置直接相减。字段、文件分组、环境和默认文件的一致性另由[归属检查](../scripts/configOwnershipCheck.ts)核对。用户字段 `unconfiguredModel`、`spillMaxInlineBytes`、`subagentMaxSteps`、`memoryConsolidateMaxFacts` 及文件独有的 `storageAdapter` 已有[直接测试](../tests/unit/config/configConsumers.test.ts)，分别检查占位模型、工具结果外溢、子任务步数、记忆条数和存储选项。只确认解析、未确认运行时读取的项目见[保留范围与移除条件](#保留范围与移除条件)。
+[消费检查](../scripts/configConsumerCheck.ts)覆盖 84 个不同的切片字段名，含关联的文件键。这个数字不能与顶层配置直接相减。字段、文件分组、环境和默认文件的一致性另由[归属检查](../scripts/configOwnershipCheck.ts)核对。用户字段 `unconfiguredModel`、`spillMaxInlineBytes`、`subagentMaxSteps`、`memoryConsolidateMaxFacts` 及文件独有的 `storageAdapter` 已有[直接测试](../tests/unit/config/configConsumers.test.ts)，分别检查占位模型、工具结果外溢、子任务步数、记忆条数和存储选项。只确认解析、未确认运行时读取的项目见[保留范围与移除条件](#保留范围与移除条件)。
 
 ### SDK 可调字段的复核范围
 
-按下表顶层字段的 B 类标记统计，共 65 项。[切片映射](#切片对应关系)中可直接对上 SDK 输入的有 57 项，包括模型访问 6 项、成本预算 4 项、工具执行 5 项、主任务 2 项、代理限额 4 项、工作区技能 1 项、扩展设置 3 项、记忆固化 2 项、外溢存储 2 项、上下文 11 项、审批 4 项、访问策略 5 项、工具防护 5 项、审计 2 项和复合 `limits` 1 项。其余 8 项包括复合配置、注入端口和独立开关。
+按下表顶层字段的 B 类标记统计，共 65 项。[切片映射](#切片对应关系)中可直接对上 SDK 输入的有 61 项，包括模型访问 6 项、成本预算 4 项、工具执行 5 项、工具设置 4 项、主任务 2 项、代理限额 4 项、工作区技能 1 项、扩展设置 3 项、记忆固化 2 项、外溢存储 2 项、上下文 11 项、审批 4 项、访问策略 5 项、工具防护 5 项、审计 2 项和复合 `limits` 1 项。其余 4 项包括复合配置、注入端口和独立开关。
 
 | 剩余范围 | 顶层项数 | 下一步核对 |
 | --- | ---: | --- |
-| 工具 | 4 | 延迟加载、缓存、决策和媒体设置 |
 | 模型 | 3 | 推理档位、路由和价格 |
 | 观测 | 1 | 遥测端口的职责分类 |
 
-逐项对照 [SDK 输入检查](../src/kernel/bootstrap/attestConfigInput.ts)，这 8 项按进入校验器的方式可再分为下列三组。下方用户字段表记录了每项的使用点和现有测试。
+逐项对照 [SDK 输入检查](../src/kernel/bootstrap/attestConfigInput.ts)，这 4 项按进入校验器的方式可再分为下列三组。下方用户字段表记录了每项的使用点和现有测试。
 
 | 当前入口 | 项数 | 后续处理 |
 | --- | ---: | --- |
-| 配置段 `section` | 4 | 已交给配置段校验器。迁移时同时核对文件键、SDK 覆盖、信任过滤和旧校验退出条件 |
-| 枚举、映射与复合输入 | 3 | 涉及延迟工具、推理档位和路由价格 |
+| 配置段 `section` | 1 | 模型路由由配置段校验器处理。迁移时同时核对文件键、SDK 覆盖、信任过滤和旧校验退出条件 |
+| 枚举与映射 | 2 | 涉及推理档位和路由价格 |
 | 注入端口 | 1 | `runtimeTelemetry` 接收实现了 `record` 的服务对象。保留身份和关闭语义，单独核对宿主开关 |
 
 ## 用户字段
@@ -274,6 +273,7 @@
 | [agentLimits](../src/kernel/config/slices/agentLimitsSlice.ts) | SDK 的子代理深度、并发、步数和目标迭代上限共用所属模块的默认值。并发和迭代为正整数，深度和步数允许零 | ConfigBuilder 生成子代理配置，AgentTools 传给执行器 |
 | [memoryConsolidation](../src/kernel/config/slices/memoryConsolidationSlice.ts) | 仅 SDK 可开启，默认关闭。每回合最多 8 条事实，显式 0 保留 | MemoryStackAssembler 只在启用且有模型时创建 MemoryExtractor |
 | [spillStorage](../src/kernel/config/slices/spillStorageSlice.ts) | SDK 可选 file 或 memory。文件数默认 512，0 关闭计数限制 | ConfigBuilder 优先复用注入端口。FileSpill 仍受字节上限约束 |
+| [toolSettings](../src/kernel/config/slices/toolSettingsSlice.ts) | 延迟工具名清单只接受 SDK 输入。读缓存、决策和媒体段同时接受文件与 SDK 输入。缓存上限为正安全整数，最终决策配置须指定模式。媒体有限数沿用原有取整和范围限制 | ToolStackAssembler 处理延迟加载、读缓存和决策端口。MediaStackAssembler 按启动环境解析媒体参数。[工具设置测试](../tests/unit/config/toolSettingsSlice.test.ts)覆盖缺省、分层、拒绝与快照隔离 |
 | [toolExecution](../src/kernel/config/slices/toolExecutionSlice.ts) | 仅 SDK 可设。`native` 只有显式 true 时才启用原生工具后端。turnDiff 默认开启，关闭时跳过跟踪器与钩子。工具超时和执行器共用默认值。外溢内联和预览字节数为非负安全整数，预览上限与上下文裁剪阈值一致 | ToolExecutionGuard 控制超时。CorePortsAssembler 使用解析结果，只有两项外溢参数均未指定时才采用 read_file 专用策略。[边界测试](../tests/unit/config/configSnapshotComposer.test.ts) |
 
 扩展接口的 [RepoMapContextOptions](../src/contracts/ports/context/repoMapContextOptions.ts) 新增可选的 `embedBatch`。未传时按维度推算，原有调用方无需修改。顶层 SDK 保持原有符号。

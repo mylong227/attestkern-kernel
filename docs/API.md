@@ -456,7 +456,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 
 **合计 131 个字段（110 个用户可写 + 21 个仅解析后存在）。**
 
-**已迁移配置切片（75 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
+**已迁移配置切片（79 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
 
 | 切片 | owner | 字段 | 基类型 | 约束 | 默认值 | 整个切片的文件键 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -532,6 +532,10 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `toolSafety` | `policy-safety` | `promptInjectionGuardThresholds` | `partialRecord` | `readonly` | `` | `` |
 | `toolSafety` | `policy-safety` | `promptInjectionGuardWeakPolicy` | `enum` | `` | `` | `` |
 | `toolSafety` | `policy-safety` | `selfVerify` | `strictObject` | `readonly` | `` | `` |
+| `toolSettings` | `tools` | `decisionEngine` | `decisionEngineSchema` | `` | `` | `toolCache, decisionEngine, media` |
+| `toolSettings` | `tools` | `deferredTools` | `array` | `readonly` | `` | `toolCache, decisionEngine, media` |
+| `toolSettings` | `tools` | `media` | `mediaSchema` | `` | `` | `toolCache, decisionEngine, media` |
+| `toolSettings` | `tools` | `toolCache` | `toolCacheSchema` | `` | `` | `toolCache, decisionEngine, media` |
 | `turnLimits` | `runtime-core` | `maxSteps` | `number` | `int nonnegative` | `ConfigPolicyDefaults.maxSteps` | `maxSteps` |
 | `turnLimits` | `runtime-core` | `turnTokenBudget` | `number` | `int nonnegative` | `` | `maxSteps` |
 | `workspaceSkills` | `extensions-autonomy` | `allowWorkspaceSkills` | `boolean` | `` | `` | `` |

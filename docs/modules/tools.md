@@ -36,6 +36,10 @@
 
 `config.tools` 提供工具端口，`config.extraTools` 提供附加工具，`config.toolCallTimeoutMs` 约束单次执行。
 
+[工具配置切片](../../src/kernel/config/slices/toolSettingsSlice.ts)在启动时校验 4 项设置。宿主可以传入 `deferredTools` 字符串数组，文件不接受该项。文件的 `tools`、`decision` 和 `media` 分组分别接收 `toolCache`、`decisionEngine` 和 `media`。
+
+读缓存默认关闭，显式上限须为正安全整数。文件可单独覆盖决策跟踪开关，合并后的决策配置须指定 `mode`。启用 `shadow` 或 `enforce` 时必须注入执行端口。媒体数值优先使用显式配置，其次取启动环境，最后使用出厂值。非有限数会被拒绝，超出范围的有限数由[媒体解析器](../../src/kernel/config/mediaConfigResolver.ts)限制在原有区间。
+
 ## 测试
 
 核对允许与拒绝的实际执行次数、超时终止及请求结果配对。[目录工具包演练](../API_CONSUMERS.md#三项扩展演练)通过宿主端口验证审批结果。

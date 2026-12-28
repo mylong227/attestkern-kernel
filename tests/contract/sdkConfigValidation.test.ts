@@ -121,6 +121,8 @@ test('SDK 在启动时指出不合法的防护阈值、计数和单价，拒绝�
       ['retrievalContext', { mode: 'off', maxTokens: 0 }], ['semanticRecall', { mode: 'auto' }],
       ['plugin', { enabled: false, permissions: ['fs.everything'] }],
       ['evolutionRlvr', { samplesPerPrompt: 0 }], ['capability', { isolationDefaults: { isolation: 'unknown' } }],
+      ['deferredTools', [42]], ['toolCache', { enabled: false, maxEntries: 0 }],
+      ['decisionEngine', { mode: 'off', timeoutMs: -1 }], ['media', { maxFrames: '8' }],
       ['selfVerify', { enabled: true, timeoutMs: 0.1 }],
       ['selfVerify', { enabled: false, timeotMs: 0 }],
       ['permission', { rules: [{ decision: ['allow'], toolName: 'read' }] }],

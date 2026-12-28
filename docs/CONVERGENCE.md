@@ -2,6 +2,23 @@
 
 运行 `npm run drift:check` 查看当前实测值、上限和超限项。风险指标由 `defaults/convergence-budget.json` 管理，只降不升。源码、脚本与文档体量仅供观察，不参与失败判定或预算写回。旧版迁移台账与额度说明见 [ADR-005](adr/ADR-005-gates-tests-and-budget-migration.md)。
 
+## 2026-12-28 第十三批结构优化
+
+以已推送到 `origin/develop` 的第十二批 `3012e009` 为基线，本批处理 CR-2 的 4 个工具设置。验证环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.1.2、Vitest 5.1.2。
+
+### 第十三批改动与复核
+
+- [工具设置](../src/kernel/config/slices/toolSettingsSlice.ts)接管延迟工具、读缓存、决策和媒体配置。延迟工具清单只允许宿主传入。文件白名单由其余三个配置段派生，受限工作区保留读缓存设置并过滤决策与媒体配置。
+- 缓存上限须为正安全整数。决策配置允许单层只覆盖部分字段，最终声明必须指定模式，非关闭模式仍由工具装配器核对执行端口。媒体配置拒绝类型错误、非法枚举、空路径和非有限数，保留[原有解析规则](../src/kernel/config/mediaConfigResolver.ts)及上限、下限与环境优先级。最后一个使用旧字段规则表的读缓存迁移后，移除旧表及其两份内部类型。
+- [SDK 可调字段](CONFIG_OWNERSHIP.md#sdk-可调字段的复核范围)由 57/65 项迁至 61/65 项。生成表由 75 行增至 79 行。消费检查按不同字段名计由 81 个增至 84 个，`media` 与限额切片中的同名段只计一次。剩余模型 3 项、观测 1 项。
+
+### 第十三批验证
+
+- 改动前在原工程执行 `npm test --`，传入 21 个相关文件，264 项通过，退出 0。[新增回归测试](../tests/unit/config/toolSettingsSlice.test.ts)在旧代码上 2 项通过、2 项失败，退出 1。直接生成快照时未拒绝非法延迟工具清单，也未记录这组配置。
+- 迁移后 `npm test --` 传入 22 个文件，270 项通过。`npm run verify:types`、`npm run arch:update`、`npm run docs:config`、`npm run docs:modules`、`npm run config:consumer:check` 和 `npm run api:check` 均退出 0。覆盖率索引只同步 2 个已有构造器的行号，豁免仍为 316 条。
+- 增加单层覆盖决策跟踪开关的合并断言后，`npm test -- tests/unit/config/toolSettingsSlice.test.ts tests/unit/decisionEngineInjection.test.ts` 通过 8 项，退出 0。原工程 `npm run verify` 整链退出码 0，75 项一致性检查与 16 个真实变异均通过。13 个公开入口、594 个符号和 2450 条声明与原快照一致。运行时环、含类型文件环、跨层违规和核心对具体实现的直接依赖均为 0。
+- 1114 个测试文件全部通过，8076 项通过，3 项按原有条件跳过。9 个文件的 24 项压力测试全部通过，200 步用例耗时 5440 毫秒。语句覆盖率 99.39%、分支 98.04%、行 99.64%、函数 99.00%（9013/9104）。未改动依赖、锁文件、公开接口基准和检查阈值。
+
 ## 2026-12-28 第十二批结构优化
 
 以已推送到 `origin/develop` 的第十一批 `82c7d928` 为基线，本批处理 CR-2 的 3 个扩展配置段。验证环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。

@@ -37,6 +37,8 @@ const ENV = {
   timeoutMs: 'ATTESTKERN_MEDIA_TIMEOUT_MS',
 } as const;
 
+export const MEDIA_ENV_KEYS = Object.freeze(Object.values(ENV));
+
 /**
  * 媒体分析配置解析器：把「配置 + 环境变量」收敛成一份**全字段有值**的选项。
  *

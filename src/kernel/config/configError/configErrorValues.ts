@@ -17,17 +17,9 @@ export const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   'workspaces',
   'providerPresets',
   'skills',
-  // decisionEngine 段（Laya 战略线）：本地 System-1 类型化决策。此前该 key **不在白名单**，
-  // 也没有 `FileConfig` 字段 ⇒ 写进 attestkern.json 会被「未知配置项」直接拒绝（无用户面入口），
-  // 只能编程注入；而编程注入的部署里 mode 从没被打开过 ⇒ 引擎恒不构造。这一段补齐配置面。
-  'decisionEngine',
-  // media 段（M22 迁回）：ffmpeg/ffprobe 显式路径等（`MediaAnalysisConfig`）。
-  'media',
   // 插话词表段（2026-11-07 配置化）：打断词 / 关联词 / 确认句正则 / 停用词 / 判定旋钮。
   // 出厂词表在 `defaults/interjection.json`；本键只承载用户覆盖（逐键替换，缺省回落出厂值）。
   'interjection',
-  // 确定性读缓存段（M56 文件面补齐，alpha.21）：此前只有编程入口。
-  'toolCache',
 ]);
 export const LEGAL_KEY_HINT_LIMIT = 12;
 export const SANDBOX_STRENGTH: Readonly<Record<string, number>> = {

@@ -474,6 +474,15 @@ test('WorkspaceTrust.filter：restricted 删规范权威键，保留安全键', 
   assert.deepEqual(Object.keys(filtered), ['model'], '权威键 baseUrl 必须被删');
 });
 
+test('WorkspaceTrust.filter：受限工作区保留读缓存设置，过滤决策配置和媒体路径', () => {
+  const layer = {
+    toolCache: { enabled: true, maxEntries: 4 },
+    decisionEngine: { mode: 'enforce' as const },
+    media: { ffmpegPath: 'custom' },
+  };
+  assert.deepEqual(WorkspaceTrust.filter(layer, 'project', decisionOf('restricted')), { toolCache: layer.toolCache });
+});
+
 test('WorkspaceTrust.filter：restricted 同时删掉同一凭据的明文与密文形态', () => {
   const layer = {
     apiKey: 'sk-plain',

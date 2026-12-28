@@ -13,6 +13,7 @@ import { spillStorageSlice } from '../config/slices/spillStorageSlice.ts';
 import { costBudgetSlice } from '../config/slices/costBudgetSlice.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import { turnLimitsSlice } from '../config/slices/turnLimitsSlice.ts';
+import { toolSettingsSlice } from '../config/slices/toolSettingsSlice.ts';
 import { extensionSettingsSlice } from '../config/slices/extensionSettingsSlice.ts';
 import { workspaceSkillsSlice } from '../config/slices/workspaceSkillsSlice.ts';
 import { runtimePolicySlice } from '../config/slices/runtimePolicySlice.ts';
@@ -59,7 +60,7 @@ export const MODULE_MANIFEST = Object.freeze([
     installer: ctx => ({ budgetDegrade: ctx.port(optionalModuleKeys.budgetDegrade) }),
   }),
   moduleOf({
-    id: 'tools', requires: ['policy-safety'], configSlices: [runtimeLimits.slice, toolExecutionSlice],
+    id: 'tools', requires: ['policy-safety'], configSlices: [runtimeLimits.slice, toolExecutionSlice, toolSettingsSlice],
     ...ToolContribution.bind(ServiceKeys.tools),
   }),
   moduleOf({
