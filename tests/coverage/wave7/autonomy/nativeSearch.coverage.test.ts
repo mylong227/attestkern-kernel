@@ -4,8 +4,7 @@
  * - `AttestCliLocator`：环境变量显式覆盖、仓内产物候选、PATH 扫描、找不到时 fail-closed；
  *   为覆盖「仓内没有构建产物 / 仓根判据找不到 package.json」这两条分支，本文件把
  *   `node:fs.existsSync` 换成可编程桩（不删任何真实文件、不启动进程）。
- * - `Bm25Index`：空文档（平均长度 0）的打分口径、重复摘除词项（df 已删/postings 已删）
- *   的防御分支、未收录词与 limit 边界。
+ * - `Bm25Index`：空文档、连续清空与回填、增量替换和全量重建的一致性、未收录词与 limit 边界。
  *
  * 无真实子进程 / 网络 / 图像库。
  */
@@ -72,9 +71,11 @@ test('AttestCliLocator：PATH 目录存在但没有同名可执行文件时继�
   assert.equal(found, undefined);
 });
 
-test('Bm25Index：空文档使平均长度为 0，打分走「分母不带长度项」分支', () => {
+test('Bm25Index：空文档保留槽位，追加非空文档后只命中新文档', () => {
   const index = new Bm25Index();
   index.addDocument([]);
+  assert.equal(index.tokenCount, 0);
+  assert.deepEqual(index.search(['alpha'], 5), []);
   index.addDocument(Bm25Index.tokenize('alpha beta'));
   const hits = index.search(Bm25Index.tokenize('alpha'), 5);
   assert.equal(hits.length, 1);
@@ -83,17 +84,45 @@ test('Bm25Index：空文档使平均长度为 0，打分走「分母不带长度
   assert.equal(index.tokenCount, 2);
 });
 
-test('Bm25Index：重复摘除同一文档的词项（df/postings 已删）走防御分支', () => {
+test('Bm25Index：连续清空同一槽位，只移除这篇文档的词项和词频', () => {
   const index = new Bm25Index();
-  index.setDocument(0, Bm25Index.tokenize('alpha beta'));
-  const internals = index as unknown as {
-    toIds(tokens: readonly string[]): Uint32Array;
-    unindexTerms(docId: number, ids: Uint32Array): void;
-  };
-  const ids = internals.toIds(Bm25Index.tokenize('alpha beta'));
-  internals.unindexTerms(0, ids);
-  internals.unindexTerms(0, ids);
-  assert.equal(index.documentFrequencyOf('alpha'), 0);
+  index.addDocuments([['shared', 'left'], ['alpha', 'alpha', 'beta', 'shared'], ['shared', 'right']]);
+  assert.equal(index.documentFrequencyOf('alpha'), 1);
+  assert.equal(index.documentFrequencyOf('shared'), 3);
+  assert.equal(index.tokenCount, 8);
+
+  for (let pass = 0; pass < 2; pass += 1) {
+    index.setDocument(1, []);
+    assert.equal(index.slotCount, 3);
+    assert.equal(index.documentCount, 3);
+    assert.equal(index.tokenCount, 4);
+    assert.equal(index.documentFrequencyOf('alpha'), 0);
+    assert.equal(index.documentFrequencyOf('beta'), 0);
+    assert.equal(index.idf('alpha'), 0);
+    assert.deepEqual(index.search(['alpha', 'beta'], 3), []);
+    assert.equal(index.documentFrequencyOf('shared'), 2);
+    assert.deepEqual(index.search(['shared'], 3).map(hit => hit.id), [0, 2]);
+  }
+});
+
+test('Bm25Index：清空、回填和替换中间槽位后，排名与得分逐次等于全量重建', () => {
+  const index = new Bm25Index();
+  const left = ['shared', 'alpha'];
+  const right = ['shared', 'beta'];
+  const original = ['shared', 'alpha', 'middle'];
+  index.addDocuments([left, original, right]);
+  const query = ['shared', 'alpha', 'beta', 'middle'];
+  for (const terms of [[], ['beta', 'beta', 'shared', 'middle'], ['beta', 'shared'], original]) {
+    index.setDocument(1, terms);
+    const rebuilt = new Bm25Index();
+    rebuilt.addDocuments([left, terms, right]);
+    assert.equal(index.tokenCount, rebuilt.tokenCount);
+    for (const term of query) {
+      assert.equal(index.documentFrequencyOf(term), rebuilt.documentFrequencyOf(term));
+      assert.deepEqual(index.search([term], 3), rebuilt.search([term], 3));
+    }
+    assert.deepEqual(index.search(query, 3), rebuilt.search(query, 3));
+  }
 });
 
 test('Bm25Index：未收录词、limit<=0、空索引与越界替换的边界', () => {
