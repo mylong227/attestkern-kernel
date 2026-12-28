@@ -2,7 +2,7 @@
  * wave7 补测 · 核心执行域残余（StepRunner / TurnRunner / CheckpointRollbackJournal）。
  *
  * - `StepRunner`：截断且空响应即放弃续写、续写次数用尽如实标记、流式 onReset 回调、
- *   工具结果逆序扫描的非字符串载荷、文本/推理合并的白盒边界；
+ *   工具结果逆序扫描的非字符串载荷、续写上下文与文本和推理事件；
  * - `TurnRunner`：无事件时蒸馏直接返回（白盒）、有工作区变更但结论无引用 ⇒ unverified；
  * - `CheckpointRollbackJournal`：会话锁包装、ENOENT 快照条目、已跳过条目、越界路径、
  *   损坏日志（形状/他人会话事件/日志路径为目录）、双写失败聚合错误；
@@ -180,17 +180,79 @@ test('StepRunner：预算收尾入口可显式进入（enterBudgetWrapUp / confi
   assert.equal(step.measuredTokensOfTurn, 0);
 });
 
-test('StepRunner：文本/推理合并的白盒边界（空串与 undefined）', () => {
-  const internals = StepRunner as unknown as {
-    joinText(a: string | undefined, b: string | undefined): string | undefined;
-    joinReasoning(a: string | undefined, b: string | undefined): string | undefined;
+const continueStep = async (fragments: readonly ModelOutput[]) => {
+  const recorder = recorderOf('s-continuation');
+  const requests: ModelRequest[] = [];
+  const step = stepOf({
+    name: 'scripted-continuation',
+    generate: async request => {
+      const reply = fragments[requests.length];
+      assert.ok(reply, '不应额外请求续写');
+      requests.push(request);
+      return reply;
+    },
+  }, recorder);
+  assert.equal(await step.run({ sessionId: recorder.sessionId(), workspaceRoot: rootOf() }), 'text');
+  assert.equal(requests.length, fragments.length);
+  const events = recorder.allEvents();
+  assert.equal(events.some(event => event.type === 'tool_call'), false, '半截工具调用不得执行');
+  return {
+    requests,
+    assistant: events.filter(event => event.type === 'assistant').map(event => event.payload),
+    reasoning: events.filter(event => event.type === 'reasoning').map(event => event.payload),
   };
-  assert.equal(internals.joinText(undefined, 'b'), 'b');
-  assert.equal(internals.joinText('a', undefined), 'a');
-  assert.equal(internals.joinText('a', 'b'), 'ab');
-  assert.equal(internals.joinReasoning(undefined, 'b'), 'b');
-  assert.equal(internals.joinReasoning('a', ''), 'a');
-  assert.equal(internals.joinReasoning('a', 'b'), 'a\nb');
+};
+
+test('StepRunner：多次续写逐段传递上下文，最终正文直连、推理换行且只记录一次', async () => {
+  const result = await continueStep([
+    { text: '上', thinking: { text: '甲' }, finishReason: 'length' },
+    { text: '中', reasoning: '乙', finishReason: 'length' },
+    { text: '下', thinking: { text: '丙' }, reasoning: '旧字段' },
+  ]);
+  const history = result.requests[2]!.messages.filter(message => message.role === 'assistant');
+  assert.deepEqual(history.map(message => [message.content, message.reasoningContent]), [['上', '甲'], ['中', '乙']]);
+  assert.deepEqual(result.assistant, [{ content: '上中下', reasoning: '甲\n乙\n丙' }]);
+  assert.deepEqual(result.reasoning, [{ content: '甲\n乙\n丙' }]);
+});
+
+test('StepRunner：只有一侧有内容时保留非空段，旧模型的推理字段也能合并', async () => {
+  const partial = { toolCalls: [{ id: 'partial', name: 'read_file', arguments: {} }], finishReason: 'length' };
+  const cases: ReadonlyArray<readonly [ModelOutput, ModelOutput, string, string]> = [
+    [partial, { text: 'b', reasoning: '后' }, 'b', '后'],
+    [{ ...partial, text: '', thinking: { text: '' } }, { text: 'b', thinking: { text: '后' } }, 'b', '后'],
+    [{ text: 'a', reasoning: '前', finishReason: 'length' }, { reasoning: '' }, 'a', '前'],
+    [{ text: 'a', thinking: { text: '前' }, finishReason: 'length' }, { text: '', thinking: { text: '' } }, 'a', '前'],
+    [{ text: 'a', reasoning: '前', finishReason: 'length' }, { text: 'b', reasoning: '后' }, 'ab', '前\n后'],
+  ];
+  for (const [first, second, content, reasoning] of cases) {
+    const result = await continueStep([first, second]);
+    assert.deepEqual(result.assistant, [{ content, reasoning }]);
+    assert.deepEqual(result.reasoning, [{ content: reasoning }]);
+  }
+});
+
+test('StepRunner：续写返回空截断片段时停止，不重复发送已有正文', async () => {
+  const result = await continueStep([
+    { text: '已有正文', finishReason: 'length' },
+    { text: '', finishReason: 'length' },
+  ]);
+  assert.deepEqual(result.assistant, [{ content: '已有正文' }]);
+  assert.deepEqual(result.reasoning, []);
+});
+
+test('StepRunner：续写签名只随原推理片段回传，后续无推理时保留原签名', async () => {
+  const first = { text: 'a', thinking: { text: '前', signature: 'first' }, finishReason: 'length' };
+  const signed = await continueStep([first, { text: 'b', thinking: { text: '后', signature: 'last' } }]);
+  const previous = signed.requests[1]!.messages.at(-2);
+  assert.equal(previous?.reasoningContent, '前');
+  assert.equal(previous?.reasoningSignature, 'first');
+  assert.deepEqual(signed.assistant, [{ content: 'ab', reasoning: '后', reasoningSignature: 'last' }]);
+  const unchanged = await continueStep([first, { text: 'b' }]);
+  assert.deepEqual(unchanged.assistant, [{ content: 'ab', reasoning: '前', reasoningSignature: 'first' }]);
+  const legacy = await continueStep([first, { text: 'b', reasoning: '后', reasoningSignature: 'last' }]);
+  assert.deepEqual(legacy.assistant, signed.assistant);
+  const combined = await continueStep([first, { text: 'b', reasoning: '后' }]);
+  assert.deepEqual(combined.assistant, [{ content: 'ab', reasoning: '前\n后' }]);
 });
 
 test('TurnRunner：蒸馏前无任何事件 ⇒ 直接返回（白盒，且不调用蒸馏器）', async () => {

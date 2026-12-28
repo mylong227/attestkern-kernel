@@ -29,6 +29,7 @@ import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/
 import type { LoopResultObservation } from './loop/loopGuard.ts';
 import { CancelledError } from '../../foundation/cancelledError.ts';
 import { StepCancellation } from '../../foundation/stepCancellation.ts';
+import { ModelContinuation } from './modelContinuation.ts';
 import { ModelRequestFingerprint } from './modelRequestFingerprint.ts';
 import { TokenCount } from './turn/tokenCount.ts';
 
@@ -360,9 +361,7 @@ export class StepRunner {
     // 续写/回退后的多次调用**不重复喂**（merged usage 的 promptTokens 会累加，
     // 与单次估算不同源，喂进去会系统性抬高 factor）。
     if ((output.attempts ?? 1) === 1) this.observeCalibration(output.usage);
-    let text = output.text;
-    let reasoning = output.thinking?.text ?? output.reasoning;
-    let usage = output.usage;
+    let fragment = output;
     let finishReason = ModelFinishReasons.normalize(output.finishReason);
     const maxRecoveries = Math.max(0, this.deps.maxOutputRecoveries ?? 3);
     let recoveries = 0;
@@ -370,10 +369,8 @@ export class StepRunner {
     // 半截 tool_calls 不执行；恢复层只认归一化后的统一值，适配器已在边界完成归一化，
     // 这里再用 `isTruncated` 兜底第三方适配器（2026-10-21）。
     while (ModelFinishReasons.isTruncated(finishReason) && recoveries < maxRecoveries) {
-      const partial = text ?? '';
-      if (partial.trim() === '' && output.toolCalls === undefined) {
-        break;
-      }
+      const partial = ModelContinuation.messageOf(fragment);
+      if (partial === undefined) break;
       recoveries += 1;
       this.deps.recorder.diagnostics?.warn('model.output.truncated', { recoveries, maxRecoveries });
       this.deps.recorder.system(
@@ -382,22 +379,17 @@ export class StepRunner {
           max: String(maxRecoveries),
         }),
       );
-      const continuation: ModelMessage[] = [
+      messages = [
         ...messages,
-        { role: 'assistant', content: partial,
-          reasoningContent: output.thinking?.text ?? output.reasoning, reasoningSignature: output.thinking?.signature ?? output.reasoningSignature },
+        partial,
         {
           role: 'user',
           content: HarnessTexts.runtime('continuationPrompt'),
         },
       ];
-      messages = continuation;
-      const next = await this.invokeWithRecovery(messages, tools);
-      text = StepRunner.joinText(text, next.text);
-      reasoning = StepRunner.joinReasoning(reasoning, next.reasoning);
-      usage = TokenCount.mergeUsage(usage, next.usage);
-      finishReason = ModelFinishReasons.normalize(next.finishReason);
-      output = next;
+      fragment = await this.invokeWithRecovery(messages, tools);
+      output = ModelContinuation.merge(output, fragment);
+      finishReason = ModelFinishReasons.normalize(fragment.finishReason);
     }
     if (ModelFinishReasons.isTruncated(finishReason)) {
       // 续写次数用尽仍截断：如实保留 finishReason，但**绝不执行半截工具调用**（参数可能不完整）。
@@ -408,9 +400,6 @@ export class StepRunner {
     this.completeRequest();
     return {
       ...output,
-      ...(text !== undefined ? { text } : {}),
-      ...(reasoning !== undefined && reasoning !== '' ? { reasoning } : {}),
-      ...(usage !== undefined ? { usage } : {}),
       ...(finishReason !== undefined ? { finishReason } : {}),
     };
   }
@@ -573,30 +562,6 @@ export class StepRunner {
    */
   private static isOverload(error: unknown): boolean {
     return error instanceof ModelCallError && (error.status === 529 || error.status === 503);
-  }
-
-  /**
-   * 合并两段文本（任一段为空时保留另一段）。
-   * @param a 第一段。
-   * @param b 第二段。
-   * @returns 合并文本。
-   */
-  private static joinText(a: string | undefined, b: string | undefined): string | undefined {
-    if (a === undefined || a === '') return b;
-    if (b === undefined || b === '') return a;
-    return `${a}${b}`;
-  }
-
-  /**
-   * 合并两段推理文本（换行分隔，避免粘成一个词）。
-   * @param a 第一段。
-   * @param b 第二段。
-   * @returns 合并推理文本。
-   */
-  private static joinReasoning(a: string | undefined, b: string | undefined): string | undefined {
-    if (a === undefined || a === '') return b;
-    if (b === undefined || b === '') return a;
-    return `${a}\n${b}`;
   }
 
   /**

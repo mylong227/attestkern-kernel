@@ -31,6 +31,8 @@
 - [StepToolExecutor](../../src/kernel/core/stepToolExecutor.ts) 每次调度创建[工具批次](../../src/kernel/core/loop/toolBatch.ts)。调度、审批、能力策略确认和执行共用生效的取消信号。执行前钩子返回后再次检查取消。正常结束按模型顺序写入调用与结果，取消或挂起只提交已完成的配对。每批结束时清空暂存并解除审批观察。
 - [ToolResourceGate](../../src/kernel/core/toolResourceGate.ts) 使用[默认资源绑定表](../../src/kernel/core/toolResourceDomainBinding.ts)协调跨会话访问。浏览器操作和截图共用同一把写锁，防止一个会话截到另一个会话的页面。
 
+[截断续写](../../src/kernel/core/stepRunner.ts)每次只回传最新片段，避免多次续写重复发送前文。最终正文直接拼接，未签名的推理内容按段换行。带签名的新片段单独保留，签名只随原文回传。空片段没有待完成的工具调用时停止续写，半截工具调用不会执行。[回归测试](../../tests/coverage/wave7/autonomy/core.coverage.test.ts)核对续写请求与最终会话事件。
+
 ## 配置
 
 [主任务限额](../../src/kernel/config/slices/turnLimitsSlice.ts)在启动时校验。`maxSteps` 为 0 表示不限步数。`config.turnTokenBudget` 为正时优先使用该值，为 0 或未提供时使用环境预算。`config.turnCostEnvelopeUsd` 单独控制回合费用。已解析配置由运行实例持有。
