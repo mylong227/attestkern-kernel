@@ -1,21 +1,15 @@
 /**
  * wave7 补测 · 默认路径文件工具。
  *
- * 覆盖既有用例未触达的边缘：
- * - `WriteFileTool`：三方合并「文件过大」拒绝路径、并发改动拒绝、writeWithin 白盒分支；
- * - `ReadFileTool`：缺 path 与 EACCES 人话文案（白盒失败构造器）；
- * - `PathSuggestion`：缓存淘汰、遍历失败降级、目录/同名/相似度打分与并列排序；
- * - `WorkspaceFileCoordinator`：预取消等待、跨进程锁创建失败、批量获取锁中途失败回滚；
- * - `ApplyPatchTool`：目标未持锁（writeAll/rollback）的 fail-closed 分支；
- * - `PatchApplier`：行不存在的比较分支；
- * - `PatchCandidatesTool`：混合「无效候选 + 全部未通过」时补写盘前淘汰说明、restore 未持锁告警。
+ * 通过工具入口、协调器和实际磁盘内容检查并发写入、锁取消、补丁回滚及恢复日志。
+ * 路径建议另测缓存淘汰、遍历边界和相似度排序。
  *
  * 全部临时目录 `attestkern-cov-y-` 前缀；不跑真实测试命令（注入执行器桩）、不起子进程。
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { afterAll, test, vi } from 'vitest';
 
 import { WriteFileTool } from '../../../../src/kernel/adapters/tool/fs/writeFileTool.ts';
@@ -27,7 +21,7 @@ import { ApplyPatchTool } from '../../../../src/kernel/adapters/tool/fs/applyPat
 import { PatchApplier } from '../../../../src/kernel/adapters/tool/fs/patchApplier.ts';
 import { PatchCandidatesTool } from '../../../../src/kernel/adapters/tool/fs/patchCandidatesTool.ts';
 import { AsyncFileLock } from '../../../../src/kernel/util/concurrency/asyncFileLock.ts';
-import { KeyedReadWriteLock } from '../../../../src/foundation/concurrency/keyedReadWriteLock.ts';
+import { SelfVerifyPolicy } from '../../../../src/kernel/adapters/tool/verify/selfVerifyPolicy.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import type { FileWriteLease } from '../../../../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts';
@@ -44,8 +38,7 @@ afterAll(() => {
   for (const root of roots) rmSync(root, { recursive: true, force: true, maxRetries: 5 });
 });
 
-const contextOf = (workspaceRoot: string): ToolContext =>
-  ({ sessionId: 'sess-fs', workspaceRoot }) as unknown as ToolContext;
+const contextOf = (workspaceRoot: string): ToolContext => ({ sessionId: 'sess-fs', workspaceRoot });
 
 const callOf = (name: string, args: Record<string, unknown>): ToolCall => ({
   id: `c-${name}`,
@@ -77,40 +70,25 @@ test('WriteFileTool：三方合并文件过大 ⇒ 拒绝并提示重读/拆分'
   assert.equal(readFileSync(absolute, 'utf8'), `${original}\nextra`, '拒绝时不得改动磁盘');
 });
 
-test('WriteFileTool：无基线且锁内现状与意图不符 ⇒ 拒绝覆盖并发修改', async () => {
+test('WriteFileTool：无基线时拒绝写锁前的并发修改，保留他人内容', async () => {
   const root = rootOf();
   const absolute = join(root, 'race.txt');
   writeFileSync(absolute, 'base', 'utf8');
   const writer = new WriteFileTool(root, new FileContentLedger());
-  const internals = writer as unknown as {
-    writeWithin(
-      call: ToolCall,
-      relative: string,
-      absolute: string,
-      content: string,
-      intent: string | undefined,
-      lease: { read(): Promise<string | undefined>; backup(): Promise<void>; write(c: string): Promise<void> },
-      ledger: FileContentLedger,
-      owner: string,
-    ): Promise<{ readonly ok: boolean; readonly error?: string }>;
-  };
-  const lease = {
-    read: async () => 'changed-by-other',
-    backup: async () => undefined,
-    write: async () => undefined,
-  };
-  const result = await internals.writeWithin(
-    callOf('write_file', { path: 'race.txt' }),
-    'race.txt',
-    absolute,
-    'mine',
-    'base',
-    lease,
-    new FileContentLedger(),
-    'sess-fs',
-  );
-  assert.equal(result.ok, false);
-  assert.match(String(result.error), /并发修改|重读/u);
+  const coordinator = WorkspaceFileCoordinator.of(root);
+  const withWrite = coordinator.withWrite.bind(coordinator);
+  const race = vi.spyOn(coordinator, 'withWrite').mockImplementationOnce((path, task, options) => {
+    writeFileSync(absolute, 'changed-by-other', 'utf8');
+    return withWrite(path, task, options);
+  });
+  try {
+    const result = await writer.handle(callOf('write_file', { path: 'race.txt', content: 'mine' }), contextOf(root));
+    assert.equal(result.ok, false);
+    assert.match(String(result.error), /并发修改|重读/u);
+    assert.equal(readFileSync(absolute, 'utf8'), 'changed-by-other');
+  } finally {
+    race.mockRestore();
+  }
 });
 
 test('ReadFileTool：缺 path 与 EACCES 的失败文案各走一支', async () => {
@@ -118,11 +96,15 @@ test('ReadFileTool：缺 path 与 EACCES 的失败文案各走一支', async () 
   const tool = new ReadFileTool(new FileContentLedger());
   const missing = await tool.handle(callOf('read_file', {}), contextOf(root));
   assert.equal(missing.ok, false);
-  const internals = tool as unknown as {
-    failure(callId: string, relative: string, error: unknown): { readonly error: string };
-  };
-  const denied = internals.failure('c', 'x.txt', Object.assign(new Error('EACCES'), { code: 'EACCES' }));
-  assert.match(denied.error, /无权限读取/u);
+  const read = vi.spyOn(WorkspaceFileCoordinator.of(root), 'withRead')
+    .mockRejectedValueOnce(Object.assign(new Error('EACCES'), { code: 'EACCES' }));
+  try {
+    const denied = await tool.handle(callOf('read_file', { path: 'x.txt' }), contextOf(root));
+    assert.equal(denied.ok, false);
+    assert.match(String(denied.error), /无权限读取/u);
+  } finally {
+    read.mockRestore();
+  }
 });
 
 test('PathSuggestion：缓存超过 8 个根时淘汰最旧；遍历失败返回空', () => {
@@ -152,114 +134,143 @@ test('PathSuggestion：同名（大小写各异）与编辑距离候选、并列
   assert.deepEqual(empty, []);
 });
 
-test('WorkspaceFileCoordinator：预取消的等待立刻拒绝；跨进程锁创建失败包装为 unavailable', async () => {
+test('WorkspaceFileCoordinator：预取消与等待读取时取消均不影响其他读者', async () => {
   const root = rootOf();
+  const file = join(root, 'a.txt');
+  writeFileSync(file, 'shared', 'utf8');
   const coordinator = WorkspaceFileCoordinator.of(root);
-  const internals = coordinator as unknown as {
-    awaitAbortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T>;
-    acquireProcessLock(absolutePath: string, signal?: AbortSignal): Promise<AsyncFileLock>;
-  };
+  await assert.rejects(coordinator.readText(file, 64, AbortSignal.abort()), /取消/u);
+  assert.equal(coordinator.stats().inflightReads, 0);
   const controller = new AbortController();
+  const cancelled = coordinator.readText(file, 64, controller.signal);
+  const other = coordinator.readText(file, 64);
   controller.abort();
-  await assert.rejects(() => internals.awaitAbortable(Promise.resolve(1), controller.signal), /取消/u);
-
-  const spy = vi.spyOn(AsyncFileLock.prototype, 'acquire').mockRejectedValue(new Error('磁盘只读'));
-  try {
-    await assert.rejects(() => internals.acquireProcessLock(join(root, 'a.txt')), /无法创建文件锁/u);
-  } finally {
-    spy.mockRestore();
-  }
+  await assert.rejects(cancelled, /取消/u);
+  assert.equal(await other, 'shared');
+  assert.equal(coordinator.stats().inflightReads, 0);
 });
 
-test('WorkspaceFileCoordinator：批量获取进程内写锁中途失败时释放已获取的', async () => {
+test('WorkspaceFileCoordinator：跨进程锁创建失败不执行写入，释放本地锁', async () => {
   const root = rootOf();
   const coordinator = WorkspaceFileCoordinator.of(root);
-  const internals = coordinator as unknown as {
-    acquireLocalLocks(paths: readonly string[], signal?: AbortSignal): Promise<readonly (() => void)[]>;
-  };
-  const spy = vi
-    .spyOn(KeyedReadWriteLock.prototype, 'acquireWrite')
-    .mockRejectedValueOnce(new Error('锁表坏'))
-    .mockResolvedValue(() => undefined);
+  const file = join(root, 'a.txt');
+  const lock = vi.spyOn(AsyncFileLock.prototype, 'acquire').mockRejectedValueOnce(new Error('磁盘只读'));
   try {
-    await assert.rejects(() => internals.acquireLocalLocks([join(root, 'a'), join(root, 'b')]), /锁表坏/u);
+    await assert.rejects(coordinator.withWrite(file, (lease) => lease.write('bad')), /无法创建文件锁.*磁盘只读/u);
+    assert.equal(coordinator.stats().locks.writers, 0);
+    assert.equal(existsSync(file), false);
   } finally {
-    spy.mockRestore();
+    lock.mockRestore();
   }
 });
 
-test('ApplyPatchTool：writeAll / rollback 在目标未持锁时 fail-closed', async () => {
+test('WorkspaceFileCoordinator：等待第二把写锁时取消，释放先前已持有的第一把锁', async () => {
   const root = rootOf();
-  const tool = new ApplyPatchTool(root);
-  const internals = tool as unknown as {
-    writeAll(
-      callId: string,
-      outputs: readonly { readonly targetFile: string; readonly content: string }[],
-      currents: ReadonlyMap<string, string>,
-      originals: ReadonlyMap<string, string>,
-      existing: ReadonlySet<string>,
-      leases: ReadonlyMap<string, FileWriteLease>,
-      ledger: FileContentLedger,
-      owner: string,
-      root: string,
-      merged: boolean,
-    ): Promise<{ readonly ok: boolean; readonly error?: string }>;
-    rollback(
-      written: readonly string[],
-      originals: ReadonlyMap<string, string>,
-      existing: ReadonlySet<string>,
-      leases: ReadonlyMap<string, FileWriteLease>,
-      ledger: FileContentLedger,
-      owner: string,
-      root: string,
-    ): Promise<{ readonly rolled: readonly string[]; readonly failed: readonly string[] }>;
-  };
-  const writeResult = await internals.writeAll(
-    'c',
-    [{ targetFile: 'a.txt', content: 'next' }],
-    new Map(),
-    new Map(),
-    new Set(),
-    new Map(),
-    new FileContentLedger(),
-    's',
-    root,
-    false,
-  );
-  assert.equal(writeResult.ok, false);
-  assert.match(String(writeResult.error), /未持锁/u);
-
-  const rolled = await internals.rollback(
-    ['a.txt'],
-    new Map([['a.txt', 'orig']]),
-    new Set(['a.txt']),
-    new Map(),
-    new FileContentLedger(),
-    's',
-    root,
-  );
-  assert.deepEqual(rolled, { rolled: [], failed: ['a.txt'] }, '回滚失败只告警，并如实回报失败目标');
+  const coordinator = WorkspaceFileCoordinator.of(root);
+  const first = join(root, 'a');
+  const second = join(root, 'b');
+  const controller = new AbortController();
+  await coordinator.withWrite(second, async () => {
+    const batch = coordinator.withWriteMany([first, second], async () => assert.fail('取消后不能执行写入'), {
+      signal: controller.signal,
+    });
+    const rejected = assert.rejects(batch, /取消|abort/u);
+    try {
+      await vi.waitFor(() => {
+        assert.equal(coordinator.stats().locks.writers, 2);
+        assert.equal(coordinator.stats().locks.waiters, 1);
+      });
+    } finally {
+      controller.abort();
+      await rejected;
+    }
+    assert.equal(coordinator.stats().locks.writers, 1);
+    assert.equal(coordinator.stats().locks.waiters, 0);
+    await coordinator.withWrite(first, (lease) => lease.write('available'));
+  });
+  assert.equal(readFileSync(first, 'utf8'), 'available');
+  assert.equal(coordinator.stats().locks.writers, 0);
 });
 
-test('PatchApplier：行不存在时比较必为 false', () => {
-  const internals = PatchApplier as unknown as {
-    lineMatches(actual: string | undefined, wanted: string, level: number): boolean;
-  };
-  assert.equal(internals.lineMatches(undefined, 'x', 2), false);
-  assert.equal(internals.lineMatches('x', 'x', 0), true);
-  assert.equal(internals.lineMatches('x  ', 'x', 0), false);
-  assert.equal(internals.lineMatches('x  ', 'x', 1), true);
+const patchFor = (name: string): string =>
+  ['--- a/' + name, '+++ b/' + name, '@@ -1,1 +1,1 @@', '-old', '+new'].join('\n');
+
+// 保留真实锁和磁盘操作，只改变当前工作区传给工具的租约视图。
+const withLeaseFault = async <T>(
+  root: string,
+  inject: (leases: Map<string, FileWriteLease>) => void,
+  run: () => Promise<T>,
+): Promise<T> => {
+  const coordinator = WorkspaceFileCoordinator.of(root);
+  const withWriteMany = coordinator.withWriteMany.bind(coordinator);
+  const spy = vi.spyOn(coordinator, 'withWriteMany').mockImplementation((paths, task, options) =>
+    withWriteMany(paths, async (leases) => {
+      const visible = new Map(leases);
+      inject(visible);
+      return task(visible);
+    }, options));
+  try {
+    return await run();
+  } finally {
+    spy.mockRestore();
+  }
+};
+
+test('ApplyPatchTool：备份后丢失目标租约，拒绝落盘', async () => {
+  const root = rootOf();
+  const file = join(root, 'a.txt');
+  writeFileSync(file, 'old\n');
+  const tool = new ApplyPatchTool(root);
+  const result = await withLeaseFault(root, (leases) => {
+    const lease = leases.get(file)!;
+    const backup = lease.backup.bind(lease);
+    vi.spyOn(lease, 'backup').mockImplementationOnce(async () => {
+      await backup();
+      leases.delete(file);
+    });
+  }, () => tool.handle(callOf('apply_patch', { patch: patchFor('a.txt') }), contextOf(root)));
+  assert.equal(result.ok, false);
+  assert.match(String(result.error), /未持锁.*a\.txt/u);
+  assert.equal(readFileSync(file, 'utf8'), 'old\n');
+});
+
+test('ApplyPatchTool：第二个文件写入失败且首个租约已失效，明确报告回滚失败目标', async () => {
+  const root = rootOf();
+  const first = join(root, 'a.txt');
+  const second = join(root, 'b.txt');
+  writeFileSync(first, 'old\n');
+  writeFileSync(second, 'old\n');
+  const tool = new ApplyPatchTool(root);
+  const patch = [patchFor('a.txt'), patchFor('b.txt')].join('\n');
+  const result = await withLeaseFault(root, (leases) => {
+    vi.spyOn(leases.get(second)!, 'write').mockImplementationOnce(async () => {
+      leases.delete(first);
+      throw Object.assign(new Error('写入失败'), { code: 'EIO' });
+    });
+  }, () => tool.handle(callOf('apply_patch', { patch }), contextOf(root)));
+  assert.equal(result.ok, false);
+  assert.match(String(result.error), /写入失败.*回滚 0\/1.*a\.txt/u);
+  assert.equal(readFileSync(first, 'utf8'), 'new\n');
+  assert.equal(readFileSync(second, 'utf8'), 'old\n');
+});
+
+test('PatchApplier：缺行拒绝，精确命中优先于忽略尾部空白的候选', () => {
+  const applier = new PatchApplier();
+  const patch = patchFor('a.txt');
+  assert.equal(applier.apply('', patch).ok, false);
+  assert.deepEqual(applier.apply('old  \nold\n', patch), {
+    ok: true, targetFile: 'a.txt', newContent: 'old  \nnew\n',
+  });
+  assert.deepEqual(applier.apply('old  \n', patch), { ok: true, targetFile: 'a.txt', newContent: 'new\n' });
 });
 
 test('PatchCandidatesTool：一个候选写盘前淘汰 + 其余全部测试失败 ⇒ 结果补淘汰说明', async () => {
   const root = rootOf();
   writeFileSync(join(root, 'a.txt'), 'old\n', 'utf8');
-  const patch = ['--- a/a.txt', '+++ b/a.txt', '@@ -1,1 +1,1 @@', '-old', '+new'].join('\n');
+  const patch = patchFor('a.txt');
   const tool = new PatchCandidatesTool(root, {
-    runner: {
-      run: async () => ({ exitCode: 1, stdout: '', stderr: '', timedOut: false }),
-    } as never,
-    policy: { command: 'test', maxOutputBytes: 1024 } as never,
+    runner: { run: async () => ({ exitCode: 1, output: '', timedOut: false }) },
+    policy: SelfVerifyPolicy.from({ command: 'test', maxOutputBytes: 1024 }),
   });
   const result = await tool.handle(
     callOf('patch_candidates', { candidates: [patch, 'not-a-patch'] }),
@@ -269,40 +280,50 @@ test('PatchCandidatesTool：一个候选写盘前淘汰 + 其余全部测试失�
   assert.match(String(result.error), /写盘前淘汰/u);
 });
 
-test('PatchCandidatesTool：restore 在租约缺失时逐目标告警且不死锁', async () => {
+test('PatchCandidatesTool：租约缺失时报告未确认恢复的目标，下次调用通过日志还原', async () => {
   const root = rootOf();
-  const tool = new PatchCandidatesTool(root);
-  const internals = tool as unknown as {
-    restore(deps: {
-      readonly root: string;
-      readonly candidate: { readonly originals: ReadonlyMap<string, string | undefined>; readonly outputs: ReadonlyMap<string, string>; readonly index: number };
-      readonly leases: ReadonlyMap<string, FileWriteLease>;
-    }): Promise<{ readonly archived: readonly string[]; readonly failed: readonly string[] }>;
-  };
-  const outcome = await internals.restore({
-    root,
-    candidate: {
-      originals: new Map([['a.txt', 'orig']]),
-      outputs: new Map([['a.txt', 'next']]),
-      index: 0,
+  const file = join(root, 'a.txt');
+  writeFileSync(file, 'old\n');
+  let current: Map<string, FileWriteLease> | undefined;
+  const tool = new PatchCandidatesTool(root, {
+    runner: {
+      run: async () => {
+        current?.delete(file);
+        return { exitCode: 1, output: '', timedOut: false };
+      },
     },
-    leases: new Map(),
+    policy: SelfVerifyPolicy.from({ command: 'test' }),
   });
-  // 2026-12-12 CR5：租约缺失不再「静默成功」——如实报告哪些目标未确认恢复。
-  assert.deepEqual(outcome.archived, []);
-  assert.equal(outcome.failed.length, 1);
-  assert.match(String(outcome.failed[0]), /a\.txt.*未确认恢复/u);
+  const call = callOf('patch_candidates', { candidates: [patchFor('a.txt'), 'invalid'] });
+  const failed = await withLeaseFault(root, (leases) => {
+    current = leases;
+  }, () => tool.handle(call, contextOf(root)));
+  assert.equal(failed.ok, false);
+  assert.match(String(failed.error), /a\.txt.*未确认恢复/u);
+  assert.doesNotMatch(String(failed.error), /工作区已恢复原状/u);
+  assert.equal(readFileSync(file, 'utf8'), 'new\n');
+  const retry = await tool.handle(callOf('patch_candidates', { candidates: ['bad', 'invalid'] }), contextOf(root));
+  assert.equal(retry.ok, false);
+  assert.match(String(retry.error), /恢复日志还原 1 个文件.*a\.txt/u);
+  assert.equal(readFileSync(file, 'utf8'), 'old\n');
 });
 
-test('ApplyPatchTool：解析成功但没有目标文件头 ⇒ 明确拒绝（applier 桩）', async () => {
+test('ApplyPatchTool：缺少目标文件头时拒绝空补丁及解析器返回的空目标', async () => {
   const root = rootOf();
   const tool = new ApplyPatchTool(root);
-  (tool as unknown as { applier: unknown }).applier = {
-    parseFiles: () => ({ ok: true, files: [{ targetFile: '', hunks: [] }] }),
-  };
-  const result = await tool.handle(callOf('apply_patch', {}), contextOf(root));
-  assert.equal(result.ok, false);
-  assert.match(String(result.error), /缺少目标文件/u);
+  const call = callOf('apply_patch', {});
+  const invalid = await tool.handle(call, contextOf(root));
+  assert.equal(invalid.ok, false);
+  assert.match(String(invalid.error), /缺少.*目标文件头/u);
+  const parse = vi.spyOn(PatchApplier.prototype, 'parseFiles')
+    .mockReturnValueOnce({ ok: true, files: [{ targetFile: '', hunks: [] }] });
+  try {
+    const result = await tool.handle(call, contextOf(root));
+    assert.equal(result.ok, false);
+    assert.match(String(result.error), /缺少目标文件/u);
+  } finally {
+    parse.mockRestore();
+  }
 });
 
 test('WriteFileTool：缺 path 时按越界拒绝（不落盘）', async () => {
@@ -350,52 +371,29 @@ test('PathSuggestion：总条目上限在遍历中被触达（截断而非无限
   assert.equal(suggestions.includes('d0/f0.ts'), true);
 });
 
-test('PatchCandidatesTool：写回阶段备份失败 ⇒ 恢复原状并抛出（不半写）', async () => {
+test('PatchCandidatesTool：候选通过但写回备份失败，两个文件都恢复原状', async () => {
   const root = rootOf();
-  writeFileSync(join(root, 'a.txt'), 'orig', 'utf8');
-  const tool = new PatchCandidatesTool(root);
-  let backupRan = false;
-  const lease = {
-    read: async () => 'orig',
-    backup: async () => {
-      backupRan = true;
-      throw new Error('备份失败');
-    },
-    write: async () => undefined,
-    remove: async () => undefined,
-  };
-  const coordinator = {
-    withWriteMany: async (
-      _absolutes: readonly string[],
-      body: (leases: Map<string, unknown>) => Promise<unknown>,
-    ) => body(new Map([[resolve(root, 'a.txt'), lease]])),
-    ledger: { remember: () => undefined },
-  };
-  const spy = vi.spyOn(WorkspaceFileCoordinator, 'of').mockReturnValue(coordinator as never);
-  assert.equal(WorkspaceFileCoordinator.of(root), coordinator, 'spy 必须拦截静态工厂');
-  try {
-    const internals = tool as unknown as {
-      applyChosen(
-        root: string,
-        chosen: {
-          readonly index: number;
-          readonly originals: ReadonlyMap<string, string | undefined>;
-          readonly outputs: ReadonlyMap<string, string>;
-        },
-        context: ToolContext,
-      ): Promise<unknown>;
-    };
-    const outcome = (await internals.applyChosen(
-      root,
-      { index: 0, originals: new Map([['a.txt', 'orig']]), outputs: new Map([['a.txt', 'next']]) },
-      contextOf(root),
-    )) as { readonly ok: boolean; readonly error?: string };
-    assert.equal(outcome.ok, false, '备份失败必须整体放弃写回');
-    assert.match(String(outcome.error), /备份失败/u);
-    assert.equal(backupRan, true);
-  } finally {
-    spy.mockRestore();
-  }
+  const first = join(root, 'a.txt');
+  const second = join(root, 'b.txt');
+  writeFileSync(first, 'old\n');
+  writeFileSync(second, 'old\n');
+  const tool = new PatchCandidatesTool(root, {
+    runner: { run: async () => ({ exitCode: 0, output: '', timedOut: false }) },
+    policy: SelfVerifyPolicy.from({ command: 'test' }),
+  });
+  const patch = [patchFor('a.txt'), patchFor('b.txt')].join('\n');
+  let firstAtBackup: string | undefined;
+  const result = await withLeaseFault(root, (leases) => {
+    vi.spyOn(leases.get(second)!, 'backup').mockImplementationOnce(async () => {
+      firstAtBackup = readFileSync(first, 'utf8');
+      throw Object.assign(new Error('备份失败'), { code: 'EIO' });
+    });
+  }, () => tool.handle(callOf('patch_candidates', { candidates: [patch, 'invalid'] }), contextOf(root)));
+  assert.equal(firstAtBackup, 'new\n');
+  assert.equal(result.ok, false);
+  assert.match(String(result.error), /写回候选失败.*备份失败/u);
+  assert.equal(readFileSync(first, 'utf8'), 'old\n');
+  assert.equal(readFileSync(second, 'utf8'), 'old\n');
 });
 
 test('PatchCandidatesTool：读取候选参数非法时直接拒绝（不进入写盘）', async () => {

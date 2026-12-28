@@ -3,28 +3,40 @@
  *
  * - `GoalRunner`：首轮即达成、循环中达成、取消落在三个不同时序（首轮后 / 轮首 / 末轮判定后）；
  * - `WorkflowRunner`：跳过与阻塞的节点事件、持久化写入 truncated/aborted 标记、上游无产出的
- *   占位文本、执行期父取消（预取消 / 重试间隙取消）、锁内规格复验、续跑回放缺产出；
- *   少数只可能在竞态/重复记账下出现的分支用**白盒直调**私有成员钉住（已注明）；
- * - `WorkflowRunLock`：非 EEXIST 的磁盘错误必须暴露、锁文件在两次 stat 之间消失、
- *   锁信息不可解析（半截锁）。
+ *   占位文本、调度前和节点开始时取消、绑定目录回滚、锁内规格复验、续跑回放缺产出；
+ * - `WorkflowRunLock`：磁盘错误、锁消失、接管竞态与半截锁的宽限期。
  *
  * 全部临时目录以 `attestkern-cov-y-` 为前缀；不起 git / 子进程。
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, test, vi } from 'vitest';
 
-const fsFault = vi.hoisted(() => ({ openError: undefined as Error | undefined, armed: false }));
+// 只触发指定工作区的一次文件操作，其他调用始终走真实文件系统。
+const fsFault = vi.hoisted(() => ({
+  beforeOpen: new Map<string, () => void>(),
+  afterStat: new Map<string, () => void>(),
+}));
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
+  const trigger = (actions: Map<string, () => void>, path: string): void => {
+    const action = actions.get(path);
+    actions.delete(path);
+    action?.();
+  };
   return {
     ...actual,
     openSync: (path: string, flags: string, mode?: number): number => {
-      if (fsFault.armed && fsFault.openError !== undefined) throw fsFault.openError;
+      if (flags === 'wx') trigger(fsFault.beforeOpen, path);
       return actual.openSync(path, flags, mode);
+    },
+    statSync: (path: string, options?: import('node:fs').StatOptions) => {
+      const info = actual.statSync(path, options);
+      trigger(fsFault.afterStat, path);
+      return info;
     },
   };
 });
@@ -37,16 +49,13 @@ import { CANCELLED_BY_PARENT_MESSAGE } from '../../../../src/kernel/subagent/sub
 import { eventFactory } from '../../../../src/kernel/composition/eventFactory.ts';
 import type { AgentPort } from '../../../../src/contracts/ports/runtime/agent/agentPort.ts';
 import type { AgentResult } from '../../../../src/contracts/ports/runtime/agent/agentResult.ts';
-import type { GoalChecker } from '../../../../src/kernel/autonomy/goalChecker.ts';
+import { GoalChecker } from '../../../../src/kernel/autonomy/goalChecker.ts';
 import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
 import type { WorkflowStep } from '../../../../src/contracts/ports/autonomy/workflowStep.ts';
-import type { WorkflowStepResult } from '../../../../src/kernel/autonomy/workflowTypes/workflowStepResult.ts';
 import type { WorkflowStepBinding } from '../../../../src/contracts/ports/autonomy/workflowStepBinding.ts';
 import type { WorkflowDef } from '../../../../src/contracts/ports/autonomy/workflowDef.ts';
-import type { RunContext } from '../../../../src/kernel/autonomy/workflowRunner/runContext.ts';
-import { WorkflowLedger } from '../../../../src/kernel/autonomy/workflowRunner/workflowLedger.ts';
-import type { WorkflowStepStatus } from '../../../../src/contracts/ports/autonomy/workflowStepStatus.ts';
-import type { WorkflowRunReplay } from '../../../../src/kernel/autonomy/workflowRunLog.ts';
+import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
+import { ConfigFactory } from '../../../../src/kernel/config/configFactory.ts';
 
 const roots: string[] = [];
 
@@ -113,19 +122,21 @@ class ScriptedAgent implements AgentPort {
   }
 }
 
-/** 判定器桩：按队列返回达成与否。 */
-const checkerOf = (verdicts: readonly boolean[]): GoalChecker => {
+/** 让真实判定器使用可控的模型答复，保留证据拼接及判定解析。 */
+const checkerOf = (verdicts: readonly boolean[], onCheck?: (prompt: string) => void): GoalChecker => {
   let index = 0;
-  return {
-    check: async () => {
+  return new GoalChecker({
+    name: 'scripted-checker',
+    generate: async ({ messages }) => {
+      onCheck?.(String(messages.at(-1)?.content));
       const achieved = verdicts[index] ?? false;
       index += 1;
-      return { achieved, raw: achieved ? 'YES' : 'NO' };
+      return { text: achieved ? 'YES' : 'NO' };
     },
-  } as unknown as GoalChecker;
+  });
 };
 
-const turnOf = (finalText: string, events: readonly never[] = []): AgentResult => ({
+const turnOf = (finalText: string, events: AgentResult['events'] = []): AgentResult => ({
   sessionId: SESSION_ID,
   finalText,
   steps: 1,
@@ -133,12 +144,15 @@ const turnOf = (finalText: string, events: readonly never[] = []): AgentResult =
 });
 
 test('GoalRunner：首轮即达成；证据存在时把成功工具清单交给判定器', async () => {
+  const prompts: string[] = [];
   const runner = new GoalRunner(
-    new ScriptedAgent([turnOf('已完成', successfulTurn as never)]),
-    checkerOf([true]),
+    new ScriptedAgent([turnOf('已完成', successfulTurn)]),
+    checkerOf([true], prompt => prompts.push(prompt)),
     { maxIterations: 3 },
   );
   const result = await runner.run('目标');
+  assert.equal(prompts.length, 1, '判定器只需检查首轮证据');
+  assert.match(prompts[0]!, /read_file/u);
   assert.equal(result.achieved, true);
   assert.equal(result.iterations, 1);
   assert.match(result.reason, /达成/u);
@@ -148,7 +162,7 @@ test('GoalRunner：首轮执行后父取消 ⇒ 不再判定达成度', async ()
   const controller = new AbortController();
   const runner = new GoalRunner(
     new ScriptedAgent([turnOf('第一轮')], () => controller.abort('user')),
-    checkerOf([false]),
+    checkerOf([false], () => assert.fail('取消后不再调用判定器')),
     { maxIterations: 3, signal: controller.signal },
   );
   const result = await runner.run('目标');
@@ -159,12 +173,7 @@ test('GoalRunner：首轮执行后父取消 ⇒ 不再判定达成度', async ()
 
 test('GoalRunner：首轮判定后、第二轮启动前取消 ⇒ 轮数为 1', async () => {
   const controller = new AbortController();
-  const checker = {
-    check: async () => {
-      controller.abort('user');
-      return { achieved: false, raw: 'NO' };
-    },
-  } as unknown as GoalChecker;
+  const checker = checkerOf([false], () => controller.abort('user'));
   const runner = new GoalRunner(new ScriptedAgent([turnOf('第一轮')]), checker, {
     maxIterations: 3,
     signal: controller.signal,
@@ -176,7 +185,7 @@ test('GoalRunner：首轮判定后、第二轮启动前取消 ⇒ 轮数为 1', 
 
 test('GoalRunner：循环中达成 ⇒ 以达成轮为最终结果', async () => {
   const runner = new GoalRunner(
-    new ScriptedAgent([turnOf('第一轮'), turnOf('第二轮', successfulTurn as never)]),
+    new ScriptedAgent([turnOf('第一轮'), turnOf('第二轮', successfulTurn)]),
     checkerOf([false, true]),
     { maxIterations: 3 },
   );
@@ -203,12 +212,7 @@ test('GoalRunner：多轮均未达成直至触顶 ⇒ 未达成且轮次为上�
 
 test('GoalRunner：末轮（maxIterations=1）判定后取消 ⇒ 取消结果如实轮数', async () => {
   const controller = new AbortController();
-  const checker = {
-    check: async () => {
-      controller.abort('user');
-      return { achieved: false, raw: 'NO' };
-    },
-  } as unknown as GoalChecker;
+  const checker = checkerOf([false], () => controller.abort('user'));
   const runner = new GoalRunner(new ScriptedAgent([turnOf('第一轮')]), checker, {
     maxIterations: 1,
     signal: controller.signal,
@@ -218,26 +222,47 @@ test('GoalRunner：末轮（maxIterations=1）判定后取消 ⇒ 取消结果�
   assert.equal(result.reason, CANCELLED_BY_PARENT_MESSAGE);
 });
 
-/** 工作流端口桩（执行全部经 bindStep 注入，不启动真实 Agent）。 */
-const portsOf = (workspaceRoot: string): SubagentPortsShape =>
-  ({
-    workspaceRoot,
-    tools: { name: 'empty', list: () => [], execute: async () => ({ ok: true }) },
-  }) as unknown as SubagentPortsShape;
+const portsOf = (workspaceRoot: string): SubagentPortsShape => {
+  const {
+    model, storage, events, tools, sandbox, approvals, escalation, elevatedSandbox,
+    spill, spiller, longTermMemory, maxSteps, goalMaxIterations,
+  } = ConfigFactory.build({
+    workspaceRoot, maxSteps: 2, storage: new MemoryStorage(),
+    model: { name: 'workflow-test', generate: async () => ({ text: 'done' }) },
+  });
+  return {
+    workspaceRoot, model, storage, events, tools, sandbox, approvals, escalation, elevatedSandbox,
+    spill, spiller, longTermMemory, maxSteps, goalMaxIterations,
+  };
+};
 
-test('工作流默认与显式工具子集都过滤递归入口并保留普通工具', () => {
+test('工作流默认与显式工具子集都过滤递归入口并保留普通工具', async () => {
   const ports = portsOf(rootOf());
-  const tools = {
-    ...ports.tools,
-    list: () => ['read_file', 'run_plan', 'run_workflow', 'delegate'].map((name) =>
-      ({ name, description: name, parameters: { type: 'object' as const, properties: {} } })),
-  };
-  const runner = new WorkflowRunner({ ...ports, tools }, {}) as unknown as {
-    toolViewOf(step: WorkflowStep): SubagentPortsShape['tools'];
-  };
-  const step = { id: 'first', prompt: 'read' };
-  assert.deepEqual(runner.toolViewOf(step).list().map((tool) => tool.name), ['read_file']);
-  assert.deepEqual(runner.toolViewOf({ ...step, tools: ['delegate'] }).list(), []);
+  const observed: string[][] = [];
+  const runner = new WorkflowRunner({
+    ...ports,
+    model: {
+      name: 'tool-observer',
+      generate: async ({ tools }) => {
+        observed.push(tools.map(tool => tool.name));
+        return { text: 'done' };
+      },
+    },
+    tools: {
+      name: 'workflow-tools',
+      list: () => ['read_file', 'run_plan', 'run_workflow', 'delegate'].map(name =>
+        ({ name, description: name, parameters: { type: 'object', properties: {} } })),
+      execute: async () => assert.fail('只观察工具清单，不应执行工具'),
+    },
+  });
+  const result = await runner.run({
+    steps: [
+      { id: 'first', prompt: 'read' },
+      { id: 'second', prompt: 'delegate', dependsOn: ['first'], tools: ['delegate'] },
+    ],
+  });
+  assert.equal(result.ok, true, JSON.stringify(result.steps));
+  assert.deepEqual(observed, [['read_file'], []]);
 });
 
 /** 绑定替身：记录每一次执行，行为可替换。 */
@@ -314,233 +339,185 @@ test('WorkflowRunner：上游成功但无产出 ⇒ 下游提示词用占位文�
   assert.match(bindings.prompts.get('b') ?? '', /暂无产出|没有产出|无产出/u);
 });
 
-test('WorkflowRunner：执行期父取消（预取消 / 重试间隙取消）与失败回滚快照', async () => {
+test('WorkflowRunner：调度前取消不执行，节点开始时取消会传递原因并禁止重试', async () => {
   const root = rootOf();
-  const bindings = new Bindings(root);
   const controller = new AbortController();
-  controller.abort('user');
+  const bindings = new Bindings(root);
+  const attempts: unknown[] = [];
+  bindings.behavior = async (_step, _prompt, signal) => {
+    attempts.push(signal.reason);
+    throw new Error('已取消');
+  };
   const runner = new WorkflowRunner(portsOf(root), {
     bindStep: bindings.bind,
     signal: controller.signal,
+    onNodeUpdate: update => {
+      if (update.status === 'running') controller.abort('user');
+    },
   });
-  bindings.behavior = async (_step) => {
-    assert.equal(controller.signal.aborted, true);
-    throw new Error('已取消');
-  };
-  const internals = runner as unknown as {
-    execute(step: WorkflowStep, blackboard: Record<string, string>, context: RunContext): Promise<unknown>;
-  };
+  const def = { steps: [{ id: 'a', prompt: 'A', writes: ['a.txt'], rollbackOnFailure: true, maxAttempts: 2 }] };
   writeFileSync(join(root, 'a.txt'), 'before');
-  const context: RunContext = {
-    bindings: new Map(),
-    partial: new Set(), waiting: new Set(),
-    runId: 'w7-exec',
-    log: undefined,
-    attemptBase: new Map(),
-  };
-  const outcome = await internals.execute(
-    { id: 'a', prompt: 'A', tools: ['read_file'], writes: ['a.txt'], rollbackOnFailure: true, maxAttempts: 2 },
-    {},
-    context,
-  );
-  const record = outcome as {
-    readonly id: string;
-    readonly ok: boolean;
-    readonly status: string;
-    readonly error: string;
-    readonly steps: number;
-    readonly durationMs: number;
-  };
+  const { steps: [record] } = await runner.run(def);
+  assert.ok(record);
   assert.equal(record.id, 'a');
   assert.equal(record.ok, false);
   assert.equal(record.status, 'failed');
   assert.equal(record.error, '已取消');
   assert.equal(record.steps, 0);
   assert.equal(typeof record.durationMs, 'number');
+  assert.deepEqual(attempts, ['user']);
+  const cancelled = await runner.run(def);
+  assert.equal(cancelled.steps[0]?.status, 'cancelled');
+  assert.deepEqual(attempts, ['user']);
 });
 
-test('WorkflowRunner：有宿主绑定时回滚快照取绑定根；依赖有产出时注入真实文本', async () => {
+test('WorkflowRunner：失败后回滚绑定工作区的改动，不改写父工作区', async () => {
   const root = rootOf();
-  writeFileSync(join(root, 'a.txt'), 'before');
+  const child = rootOf();
+  const parentFile = join(root, 'a.txt');
+  const boundFile = join(child, 'a.txt');
+  writeFileSync(parentFile, 'parent');
+  writeFileSync(boundFile, 'child');
   const runner = new WorkflowRunner(portsOf(root), {
     bindStep: (step) => ({
-      workspaceRoot: root,
+      workspaceRoot: child,
       execute: async () => {
+        writeFileSync(boundFile, 'partial');
         throw new Error(`绑定失败-${step.id}`);
       },
     }),
   });
-  const internals = runner as unknown as {
-    execute(step: WorkflowStep, blackboard: Record<string, string>, context: RunContext): Promise<unknown>;
-  };
-  const context: RunContext = { bindings: new Map(), partial: new Set(), waiting: new Set(), runId: 'w7-bind', log: undefined, attemptBase: new Map() };
-  await internals.execute(
-    { id: 'a', prompt: 'A', writes: ['a.txt'], rollbackOnFailure: true },
-    {},
-    context,
-  );
+  const result = await runner.run({ steps: [{ id: 'a', prompt: 'A', writes: ['a.txt'], rollbackOnFailure: true }] });
+  assert.equal(result.ok, false);
+  assert.equal(result.steps[0]?.error, '绑定失败-a');
+  assert.equal(readFileSync(boundFile, 'utf8'), 'child');
+  assert.equal(readFileSync(parentFile, 'utf8'), 'parent');
+});
 
+test('WorkflowRunner：依赖有产出时注入真实文本', async () => {
+  const root = rootOf();
   const bindings = new Bindings(root);
-  bindings.behavior = async (step) => ({
-    sessionId: `s-${step.id}`,
-    steps: 1,
-    events: [],
-    finalText: `${step.id}-out`,
-  });
   const downstream = new WorkflowRunner(portsOf(root), { bindStep: bindings.bind });
-  await downstream.run({
+  const result = await downstream.run({
     name: 'upstream-output',
     steps: [
       { id: 'a', prompt: 'A', tools: ['read_file'] },
       { id: 'b', prompt: 'B', dependsOn: ['a'], tools: ['read_file'] },
     ],
   });
+  assert.equal(result.ok, true);
   assert.match(bindings.prompts.get('b') ?? '', /a-out/u);
 });
 
-test('WorkflowRunner：回放 done 步骤时通知宿主节点事件', () => {
-  const updates: string[] = [];
-  const ledger = new WorkflowLedger((update) => updates.push(update.id));
-  ledger.replayDone(
-    {
-      statuses: new Map([['a', 'done']]),
-      outputs: new Map([['a', 'out']]),
-      attempts: new Map(),
-      truncated: new Set<string>(),
-      aborted: new Set<string>(),
-      verification: new Map(),
-    } as unknown as WorkflowRunReplay,
-    new Map<string, WorkflowStep>([['a', { id: 'a', prompt: 'A' }]]),
-    new Map<string, WorkflowStepStatus>(),
-    {},
-    [],
-    [],
-  );
-  assert.deepEqual(updates, ['a']);
-});
-
-test('WorkflowRunLock：锁内规格复验（expectedSpec / requireSpecHash 不一致即拒）', async () => {
+test('WorkflowRunner：续跑时回放终态和产出，通知宿主且不再次执行', async () => {
   const root = rootOf();
-  const workspace = join(root, 'ws');
-  mkdirSync(workspace, { recursive: true });
-  const bindings = new Bindings(workspace);
-  const def: WorkflowDef = { name: 'guarded', steps: [{ id: 'a', prompt: 'A', tools: ['read_file'] }] };
-  await new WorkflowRunner(portsOf(workspace), {
+  const log = new WorkflowRunLog(root);
+  log.create({ steps: [{ id: 'a', prompt: 'A' }] }, 'replay', 1);
+  log.appendStepEnd('replay', { id: 'a', status: 'done', attempt: 1, output: 'out', steps: 1, durationMs: 1 });
+  const bindings = new Bindings(root);
+  const updates: string[] = [];
+  const result = await new WorkflowRunner(portsOf(root), {
     bindStep: bindings.bind,
-    persist: true,
-    runId: 'w7-guarded',
-  }).run(def);
-  const runner = new WorkflowRunner(portsOf(workspace), { bindStep: bindings.bind });
-  const log = new WorkflowRunLog(workspace);
-  const internals = runner as unknown as {
-    scheduleGuarded(
-      runId: string,
-      maxConcurrency: number,
-      runLog: WorkflowRunLog,
-      expectedSpec?: WorkflowDef,
-      requireSpecHash?: string,
-    ): Promise<unknown>;
-  };
-  await assert.rejects(
-    () => internals.scheduleGuarded('w7-guarded', 1, log, { name: 'other', steps: def.steps }),
-    /规格/u,
-  );
-  await assert.rejects(
-    () => internals.scheduleGuarded('w7-guarded', 1, log, undefined, 'not-the-hash'),
-    /规格/u,
-  );
-  const ok = (await internals.scheduleGuarded('w7-guarded', 1, log, def, WorkflowRunLog.hashSpec(def))) as {
-    readonly ok: boolean;
-  };
+    onNodeUpdate: update => updates.push(`${update.id}:${update.status}`),
+  }).resume('replay');
+  assert.deepEqual(updates, ['a:done']);
+  assert.deepEqual(result.resumed, ['a']);
+  assert.equal(result.blackboard.a, 'out');
+  assert.equal(bindings.prompts.size, 0);
+});
+
+test('WorkflowRunner：续跑在锁内复验规格及预检哈希，拒绝后释放锁', async () => {
+  const root = rootOf();
+  const bindings = new Bindings(root);
+  const def: WorkflowDef = { name: 'guarded', steps: [{ id: 'a', prompt: 'A', tools: ['read_file'] }] };
+  const id = 'w7-guarded';
+  const runner = new WorkflowRunner(portsOf(root), { bindStep: bindings.bind });
+  const log = new WorkflowRunLog(root);
+  const lock = new WorkflowRunLock(root);
+  const { specHash } = log.create(def, id, 1);
+  const changed = { ...def, name: 'other' };
+  // 预读返回原始规格，另一运行在本次独占打开锁文件之前改写了日志。
+  fsFault.beforeOpen.set(lock.pathOf(id), () => log.create(changed, id, 1));
+  await assert.rejects(runner.resume(id, def), /规格/u);
+  assert.equal(log.read(id).header.spec.name, 'other');
+  assert.equal(lock.isHeld(id), false);
+  await assert.rejects(runner.resume(id, undefined, specHash), /规格/u);
+  assert.equal(lock.isHeld(id), false);
+  assert.equal(bindings.prompts.size, 0);
+  const ok = await runner.resume(id, changed, WorkflowRunLog.hashSpec(changed));
   assert.equal(ok.ok, true);
+  assert.equal(bindings.prompts.size, 1);
 });
 
-test('WorkflowRunner：续跑回放「done 但无产出」与重复记账守卫（白盒）', () => {
-  const ledger = new WorkflowLedger(undefined);
-  const statuses = new Map<string, WorkflowStepStatus>();
-  const blackboard: Record<string, string> = {};
-  const results: WorkflowStepResult[] = [];
-  const resumed: string[] = [];
-  ledger.replayDone(
-    {
-      statuses: new Map([['a', 'done']]),
-      outputs: new Map(),
-      attempts: new Map(),
-      truncated: new Set<string>(),
-      aborted: new Set<string>(),
-      verification: new Map(),
-    } as unknown as WorkflowRunReplay,
-    new Map<string, WorkflowStep>([['a', { id: 'a', prompt: 'A' }]]),
-    statuses,
-    blackboard,
-    results,
-    resumed,
-  );
-  assert.deepEqual(resumed, ['a']);
-  assert.equal(results.length, 1);
-  const context: RunContext = { bindings: new Map(), partial: new Set(), waiting: new Set(), runId: 'r', log: undefined, attemptBase: new Map() };
-  ledger.recordSettled([{ id: 'a', status: 'blocked', error: 'x' }], statuses, results, context);
-  assert.equal(results.length, 1, '已终态 id 的重复记账必须被守卫拦下');
+test('WorkflowRunner：无产出的已完成步骤只回放一次，父取消不覆盖既有终态', async () => {
+  const root = rootOf();
+  const log = new WorkflowRunLog(root);
+  const id = 'no-output';
+  log.create({ steps: [{ id: 'a', prompt: 'A' }, { id: 'b', prompt: 'B', dependsOn: ['a'] }] }, id, 1);
+  log.appendStepEnd(id, { id: 'a', status: 'done', attempt: 1, steps: 1, durationMs: 1 });
+  const bindings = new Bindings(root);
+  const result = await new WorkflowRunner(portsOf(root), {
+    signal: AbortSignal.abort('user'),
+    bindStep: bindings.bind,
+  }).resume(id);
+  assert.deepEqual(result.resumed, ['a']);
+  assert.deepEqual(result.steps.map(step => [step.id, step.status]), [['a', 'done'], ['b', 'cancelled']]);
+  assert.equal(result.steps[0]?.output, undefined);
+  assert.equal(log.read(id).statuses.get('a'), 'done');
+  assert.equal(bindings.prompts.size, 0);
 });
 
-test('工作流锁在检查和删除之间消失或被接管时不删除新持有者', () => {
+test('WorkflowRunLock：检查后锁被接管，旧持有者的任一身份字段变化都阻止删除', () => {
   const lock = new WorkflowRunLock(rootOf());
   const id = 'raced';
+  const path = lock.pathOf(id);
   const info = lock.acquire(id);
-  const internal = lock as unknown as { removeIfHeld(run: string, expected: typeof info): void };
-  for (const other of [{ pid: -1 }, { host: 'different' }, { at: '2001-01-01T00:00:00Z' }]) {
-    internal.removeIfHeld(id, { ...info, ...other });
-    assert.equal(lock.isHeld(id), true);
+  for (const other of [{ pid: process.pid + 1 }, { host: 'different' }, { at: '2001-01-01T00:00:00Z' }]) {
+    writeFileSync(path, JSON.stringify(info));
+    utimesSync(path, 0, 0);
+    const replacement = JSON.stringify({ ...info, ...other });
+    fsFault.afterStat.set(path, () => writeFileSync(path, replacement));
+    assert.throws(() => lock.acquire(id), /另一进程/u);
+    assert.equal(readFileSync(path, 'utf8'), replacement);
   }
+});
+
+test('WorkflowRunLock：锁路径被目录占用时拒绝，检查后文件消失则重新获取', () => {
+  const lock = new WorkflowRunLock(rootOf());
+  mkdirSync(lock.pathOf('dir-lock'), { recursive: true });
+  assert.throws(() => lock.acquire('dir-lock'));
+  const id = 'vanished';
+  const path = lock.pathOf(id);
+  lock.acquire(id);
+  fsFault.afterStat.set(path, () => {
+    rmSync(path);
+    throw Object.assign(new Error('锁已移走'), { code: 'ENOENT' });
+  });
+  const acquired = lock.acquire(id);
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), acquired);
+  assert.equal(lock.isHeld(id), true);
   lock.release(id);
-  internal.removeIfHeld(id, info);
   assert.equal(lock.isHeld(id), false);
 });
 
-test('WorkflowRunLock：锁路径被目录占用时暴露非 EEXIST 错误；锁文件消失按竞态处理', () => {
-  const root = rootOf();
-  const lock = new WorkflowRunLock(root);
-  const busyPath = lock.pathOf('dir-lock');
-  mkdirSync(busyPath, { recursive: true });
-  assert.throws(() => lock.acquire('dir-lock'));
-  const internals = lock as unknown as {
-    isStale(holder: { readonly pid: number; readonly host: string; readonly at: string; readonly runId: string }): boolean;
-  };
-  assert.equal(
-    internals.isStale({ pid: 1, host: 'other-host', at: new Date().toISOString(), runId: 'vanished' }),
-    true,
-    '锁文件在 readHolder 与 stat 之间消失 ⇒ 视为陈旧（竞态）',
-  );
-});
-
-test('WorkflowRunLock：磁盘/权限类错误（非 EEXIST）必须暴露而不是当成「被占用」', () => {
-  const root = rootOf();
-  const lock = new WorkflowRunLock(root);
+test('WorkflowRunLock：磁盘权限错误按原样抛出，不能当成被占用', () => {
+  const lock = new WorkflowRunLock(rootOf());
   const permissionError = Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
-  fsFault.openError = permissionError;
-  fsFault.armed = true;
-  try {
-    assert.throws(() => lock.acquire('perm-lock'), /EPERM/u);
-  } finally {
-    fsFault.armed = false;
-    fsFault.openError = undefined;
-  }
+  fsFault.beforeOpen.set(lock.pathOf('perm-lock'), () => { throw permissionError; });
+  assert.throws(() => lock.acquire('perm-lock'), error => error === permissionError);
 });
 
-test('WorkflowRunLock：锁信息不可解析（半截锁）时给出「未知」持有者而非崩溃', () => {
-  const root = rootOf();
-  const lock = new WorkflowRunLock(root);
-  const path = lock.pathOf('half');
-  mkdirSync(join(root, '.attestkern', 'graph-runs'), { recursive: true });
+test('WorkflowRunLock：半截锁在宽限期内保留，争锁后文件消失时提示未知持有者', () => {
+  const lock = new WorkflowRunLock(rootOf());
+  const id = 'half';
+  const path = lock.pathOf(id);
+  lock.acquire(id);
   writeFileSync(path, '{半截');
-  const internals = lock as unknown as {
-    readHolder(runId: string): unknown;
-  };
-  const original = internals.readHolder;
-  internals.readHolder = () => undefined;
-  try {
-    assert.throws(() => lock.acquire('half'), /未知/u);
-  } finally {
-    internals.readHolder = original;
-  }
+  assert.throws(() => lock.acquire(id), /host=unknown/u);
+  assert.equal(readFileSync(path, 'utf8'), '{半截');
+  fsFault.beforeOpen.set(path, () => {
+    rmSync(path);
+    throw Object.assign(new Error('争锁失败'), { code: 'EEXIST' });
+  });
+  assert.throws(() => lock.acquire(id), /未知/u);
 });
