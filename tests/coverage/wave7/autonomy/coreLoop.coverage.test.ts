@@ -5,11 +5,13 @@
  *   缺 callId 的旧调用方；全部内存记录器，不落盘；
  * - `CalibratedApprovalPort`：证据桶溢出（同 callId / 桶满）退回审批、缺 callId 仍放行但不归因、
  *   证据取走即删、会话丢弃、observe 透传；
- * - `ToolExecutionGuard`：取消竞速的预取消/正常/失败三态与 dispose 幂等、只读工具非瞬态错误不重试。
+ * - `ToolExecutionGuard`：工具启动和等待期间取消、成功与失败清理、非瞬态错误不重试。
  *
  * 不触网、不起子进程。
  */
 import assert from 'node:assert/strict';
+import { getEventListeners } from 'node:events';
+import { setImmediate } from 'node:timers/promises';
 import { test } from 'vitest';
 
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
@@ -29,6 +31,7 @@ import type { ConformalDecisionEvidence } from '../../../../src/contracts/ports/
 import type { ConformalEvidenceSource } from '../../../../src/contracts/ports/security/conformalEvidence/conformalEvidenceSource.ts';
 import type { StepAccountingDeps } from '../../../../src/kernel/core/stepTypes/stepAccountingDeps.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
 
 const SESSION = 's-core-loop';
 
@@ -206,49 +209,73 @@ test('CalibratedApprovalPort：observe / observeCall 透传到校准器', () => 
   assert.deepEqual(observes[0], ['READ_ONLY', 12, 0]);
 });
 
-test('ToolExecutionGuard：取消竞速的预取消/正常/失败三态与 dispose 幂等', async () => {
-  const internals = ToolExecutionGuard as unknown as {
-    raceAbort<T>(
-      promise: Promise<T>,
-      signal: AbortSignal | undefined,
-    ): { readonly promise: Promise<T>; readonly dispose: () => void };
+const contextOf = (signal?: AbortSignal) => ({ sessionId: SESSION, workspaceRoot: process.cwd(), signal });
+
+const guardedTool = (execute: () => Promise<ToolResult>, timeoutMs?: number) => {
+  const signals: AbortSignal[] = [];
+  const guard = new ToolExecutionGuard({
+    name: 'observed-tool',
+    list: () => [],
+    execute: (_call, context) => {
+      assert.ok(context.signal);
+      signals.push(context.signal);
+      return execute();
+    },
+  }, timeoutMs);
+  const onlySignal = (): AbortSignal => {
+    assert.equal(signals.length, 1, '工具应只启动一次');
+    return signals[0]!;
   };
-  const pre = new AbortController();
-  pre.abort('user');
-  const preRaced = internals.raceAbort(Promise.resolve(1), pre.signal);
-  await assert.rejects(preRaced.promise, (error: unknown) => CancelledError.is(error));
-  preRaced.dispose();
+  return { guard, onlySignal };
+};
 
+test('ToolExecutionGuard：工具启动时取消，返回取消原因并处理随后到达的失败', async () => {
   const controller = new AbortController();
-  const raced = internals.raceAbort(Promise.resolve('ok'), controller.signal);
-  assert.equal(await raced.promise, 'ok');
-  raced.dispose();
-  controller.abort('late');
-
-  const failedController = new AbortController();
-  const failed = internals.raceAbort(Promise.reject(new Error('boom')), failedController.signal);
-  await assert.rejects(failed.promise, /boom/u);
-  failed.dispose();
-
-  const noSignal = internals.raceAbort(Promise.resolve('v'), undefined);
-  assert.equal(await noSignal.promise, 'v');
-  noSignal.dispose();
+  const pending = Promise.withResolvers<ToolResult>();
+  const { guard, onlySignal } = guardedTool(() => {
+    controller.abort('shutdown');
+    return pending.promise;
+  }, 0);
+  await assert.rejects(
+    guard.execute(callOf(), contextOf(controller.signal)),
+    (error: unknown) => error instanceof CancelledError && error.reason === 'shutdown',
+  );
+  pending.reject(new Error('ECONNRESET'));
+  // 等到下一轮事件循环，确保迟到的失败不会成为未处理的拒绝。
+  await setImmediate();
+  assert.equal(onlySignal().aborted, true);
 });
 
-test('ToolExecutionGuard：只读工具非瞬态错误不重试（一次即失败）', async () => {
-  let calls = 0;
-  const tools = {
-    name: 'stub',
-    list: () => [],
-    execute: async () => {
-      calls += 1;
-      throw new Error('参数非法');
-    },
-  };
-  const guard = new ToolExecutionGuard(tools, 0);
-  await assert.rejects(
-    guard.execute(callOf(), { sessionId: SESSION } as never),
-    /参数非法/u,
-  );
-  assert.equal(calls, 1);
+test('ToolExecutionGuard：有无会话信号都向工具提供调用信号，成功后移除监听', async () => {
+  const controller = new AbortController();
+  for (const signal of [undefined, controller.signal]) {
+    const result = { callId: 'c1', ok: true, output: 'done' };
+    const { guard, onlySignal } = guardedTool(async () => result);
+    assert.equal(await guard.execute(callOf(), contextOf(signal)), result);
+    assert.equal(getEventListeners(onlySignal(), 'abort').length, 0);
+  }
+  controller.abort('late');
+});
+
+test('ToolExecutionGuard：等待中取消后清理监听，迟到的工具结果不能改变取消原因', async () => {
+  const controller = new AbortController();
+  const pending = Promise.withResolvers<ToolResult>();
+  const { guard, onlySignal } = guardedTool(() => pending.promise, 0);
+  const outcome = guard.execute(callOf(), contextOf(controller.signal));
+  const signal = onlySignal();
+  assert.ok(getEventListeners(signal, 'abort').length > 0);
+  controller.abort('parent');
+  await assert.rejects(outcome, (error: unknown) => error instanceof CancelledError && error.reason === 'parent');
+  assert.equal(signal.aborted, true);
+  assert.equal(getEventListeners(signal, 'abort').length, 0);
+  pending.resolve({ callId: 'c1', ok: true, output: 'late' });
+  await pending.promise;
+  assert.equal(getEventListeners(signal, 'abort').length, 0);
+});
+
+test('ToolExecutionGuard：只读工具非瞬态错误原样返回，不重试且移除监听', async () => {
+  const failure = new Error('参数非法');
+  const { guard, onlySignal } = guardedTool(() => Promise.reject(failure), 0);
+  await assert.rejects(guard.execute(callOf(), contextOf()), (error: unknown) => error === failure);
+  assert.equal(getEventListeners(onlySignal(), 'abort').length, 0);
 });

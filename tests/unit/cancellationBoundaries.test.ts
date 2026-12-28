@@ -74,6 +74,24 @@ test('ToolExecutionGuard：signal 已取消时根本不启动工具（副作用�
   assert.deepEqual(tools.started, [], '取消在排队时不得再调 tools.execute');
 });
 
+test('ToolExecutionGuard：工具响应取消并立即拒绝时仍向上层传递会话取消原因', async () => {
+  const controller = new AbortController();
+  const guard = new ToolExecutionGuard({
+    name: 'cancel-aware',
+    list: () => [],
+    execute: (_call, { signal }) => new Promise<never>((_resolve, reject) => {
+      assert.ok(signal);
+      signal.addEventListener('abort', () => reject(new Error('工具已停止')), { once: true });
+    }),
+  });
+  const outcome = guard.execute(
+    { id: 'cancel-aware', name: 'shell', arguments: {} },
+    { sessionId: 's', workspaceRoot: process.cwd(), signal: controller.signal },
+  );
+  controller.abort('parent');
+  await assert.rejects(outcome, (error: unknown) => error instanceof CancelledError && error.reason === 'parent');
+});
+
 test('ToolScheduler：批内取消后不再派发排队调用（在飞调用自行收尾）', async () => {
   const controller = new AbortController();
   const started: string[] = [];

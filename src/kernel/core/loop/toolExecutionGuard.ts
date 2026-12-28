@@ -58,18 +58,13 @@ export class ToolExecutionGuard {
         const signal = context.signal === undefined
           ? controller.signal
           : AbortSignal.any([context.signal, controller.signal]);
-        return await this.raceDeadline(
-          ToolExecutionGuard.raceAbort(
-            this.tools.execute(call, StepCancellation.withSignal(context, signal)),
-            signal,
-          ),
-          this.watchdogMs(),
-          call.name,
-          call.id,
-          () => controller.abort(new Error('watchdog')),
-        );
+        const pending = this.tools.execute(call, StepCancellation.withSignal(context, signal));
+        // 工具可能在启动时同步触发取消，仍须接住已启动的异步任务随后返回的错误。
+        return await this.raceDeadline(StepCancellation.wait(pending, signal), call, controller);
       } catch (error) {
         if (ToolExecutionGuard.isCancellation(error)) throw error;
+        // 工具的 abort 回调可能先于等待器拒绝。会话取消优先，调用级看门狗仍按超时上报。
+        StepCancellation.throwIfCancelled(context.signal);
         lastError = error;
         if (attempt >= attempts || !ToolExecutionGuard.isTransient(error)) {
           // R4/p03-3：真实执行失败必须可机读。看门狗超时在抛出点已带 `timeout` 码
@@ -88,91 +83,36 @@ export class ToolExecutionGuard {
     return this.timeoutMs ?? ConfigPolicyDefaults.toolCallTimeoutMs;
   }
 
-  /**
-   * 工具执行与看门狗竞速：deadline 先到即放弃等待，并在 reject 后 abort 工具。
-   * @param raced 已与取消信号竞速的工具执行（含清理函数）。
-   * @param timeoutMs 看门狗毫秒（0 = 关闭）。
-   * @param toolName 工具名（错误消息与日志用）。
-   * @param callId 调用 id（日志用）。
-   * @param onDeadline 到点后的取消动作（abort 调用级控制器）。
-   * @returns 工具结果；超时时抛 Error。
-   */
-  private raceDeadline<T>(
-    raced: { readonly promise: Promise<T>; readonly dispose: () => void },
-    timeoutMs: number,
-    toolName: string,
-    callId: string,
-    onDeadline?: () => void,
-  ): Promise<T> {
-    if (timeoutMs <= 0) return raced.promise;
+  /** 看门狗先报告超时，再取消本次调用。取消监听器由 StepCancellation.wait 清理。 */
+  private raceDeadline(
+    pending: Promise<ToolResult>,
+    call: ToolCall,
+    controller: AbortController,
+  ): Promise<ToolResult> {
+    const timeoutMs = this.watchdogMs();
+    if (timeoutMs <= 0) return pending;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
-        this.diagnostics?.warn('tool.watchdog.deadline', { tool: toolName, callId, timeoutMs });
+        this.diagnostics?.warn('tool.watchdog.deadline', { tool: call.name, callId: call.id, timeoutMs });
         // R4/p03-3：看门狗超时是「真实失败」但**没有正常退出码**，必须带 `timeout` 机读码
         // 落到 tool_result.errorCode；文案仍走 HarnessTexts（模型可见原因不变）。
         reject(
           ToolExecutionError.timeout(
             HarnessTexts.runtime('watchdogTimeout', {
-              tool: toolName,
+              tool: call.name,
               seconds: String(Math.round(timeoutMs / 1000)),
             }),
           ),
         );
         // 先让 deadline 赢得竞速，再 abort 工具：反过来 abort 监听器会先以
         // CancelledError 结束竞速，把「看门狗超时」伪装成「用户取消」。
-        onDeadline?.();
+        controller.abort(new Error('watchdog'));
       }, timeoutMs);
     });
-    void raced.promise.catch(() => undefined);
-    return Promise.race([raced.promise, deadline]).finally(() => {
+    return Promise.race([pending, deadline]).finally(() => {
       if (timer !== undefined) clearTimeout(timer);
-      // 无论谁先到都摘监听器：超时分支下工具 promise 可能永不落定。
-      raced.dispose();
     });
-  }
-
-  /**
-   * 工具执行与取消信号竞速：先到者胜。
-   * @param promise 工具执行 promise。
-   * @param signal 会话取消信号（可能 undefined）。
-   * @returns 竞速 promise + 幂等清理函数（摘 abort 监听器）。
-   */  private static raceAbort<T>(
-    promise: Promise<T>,
-    signal: AbortSignal | undefined,
-  ): { readonly promise: Promise<T>; readonly dispose: () => void } {
-    // 无信号：只做透传（调用方未要求取消传播）。
-    if (signal === undefined) {
-      return { promise, dispose: () => undefined };
-    }
-    // 预取消：signal 已 abort 时 addEventListener 不会再触发，必须立即拒绝。
-    if (signal.aborted) {
-      return {
-        promise: Promise.reject(new CancelledError(CancelledError.reasonOf(signal))),
-        dispose: () => undefined,
-      };
-    }
-    const raced = Promise.withResolvers<T>();
-    const onAbort = (): void => {
-      raced.reject(new CancelledError(CancelledError.reasonOf(signal)));
-    };
-    promise.then(
-      (value) => {
-        signal.removeEventListener('abort', onAbort);
-        raced.resolve(value);
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', onAbort);
-        raced.reject(error);
-      },
-    );
-    signal.addEventListener('abort', onAbort, { once: true });
-    return {
-      promise: raced.promise,
-      dispose: () => {
-        signal.removeEventListener('abort', onAbort);
-      },
-    };
   }
 
   /**
