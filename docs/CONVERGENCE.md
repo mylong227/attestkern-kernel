@@ -586,13 +586,16 @@ npm run stress && npm run verify:surface && npm run arch:check && npm run docs:m
 
 ### 真实功能 PR 复核
 
-2026-12-24 用 `git ls-remote --refs origin 'refs/pull/*/head'` 取得 20 个 PR 引用，在工程外核对各引用指向的提交、作者和变更文件。按实际功能计数，未使用 PR 的开关状态推断变更内容。
+2026-12-24 首次核对 20 个 PR。2026-12-28 再用 `git ls-remote --refs origin 'refs/pull/*/head'` 取得 21 个 PR 引用，在工程外逐一核对提交、父提交、作者和变更文件。按实际功能计数，未使用 PR 的开关状态推断变更内容。
 
 | 范围 | 核对结果 | 验收判断 |
 | --- | --- | --- |
 | [PR #1](https://github.com/mylong227/attestkern-kernel/pull/1) | 2026-12-03 工作流步骤绑定独立工作区。`51cf2d03..dd2954f8` 改动 10 个文件，新增 7 个测试，核心、中央配置和装配目录均未改动。 | 早于本轮架构改造，无法证明改造后的成本。 |
 | PR #2 至 #20 | 19 个 Dependabot 更新，涉及 4 个 Rust 依赖、6 个 npm 依赖更新或更新组、9 个 GitHub Actions 更新。核对的文件限于依赖清单、锁文件与 CI 工作流。 | 没有新增业务能力。 |
+| [PR #21](https://github.com/mylong227/attestkern-kernel/pull/21) | 2026-12-28，Dependabot 更新开发依赖。`8f2673e2..7ad01bab` 仅改动 `package.json` 和 `package-lock.json`。 | 不计入功能或扩展样本。 |
 | `b59b5b36..8f2673e2` | 直接提交的架构调整涉及 108 个文件，其中 `src/kernel/core` 1 个、`src/kernel/config` 7 个、`src/kernel/composition` 5 个。 | 涉及核心与中央装配，作为本轮验证基线保留。 |
+
+截至 `develop` 的 `dfeb909a`，[第二十批验证](#第二十批验证)已确认 3,262 个文件无依赖环，87 个已迁配置字段均有消费者，静态 I/O 例外清零。符合条件的真实功能 PR 仍为 **0 个**，尚无法比较连续功能变更的成本与性能。
 
 收到真实功能 PR 后，按[评审模板](../.github/pull_request_template.md)记录链接、对照提交和改动范围。对照版与变更版都保留原工程验证耗时，按[同机采样方法](PERFORMANCE_BASELINE.md#样本与判读)比较冷启动、回合和内存。只有连续样本足以判断变更成本时，才更新最终验收结论。
 
