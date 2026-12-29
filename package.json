@@ -143,7 +143,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "typescript": "^7.0.2",
     "typescript-legacy": "npm:typescript@^5.9.3",
-    "vite": "8.4.4",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   }
 }
