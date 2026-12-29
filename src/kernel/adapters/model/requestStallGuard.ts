@@ -44,12 +44,8 @@ export class RequestStallGuard {
   ) {
     this.timers = timers;
     this.idleMs = idleMs;
-    if (idleMs > 0) {
-      this.arm();
-    }
-    if (external !== undefined) {
-      this.forward(external);
-    }
+    if (external !== undefined) this.forward(external);
+    this.touch();
   }
 
   /** 交给 `fetch` 的中止信号（已合并空闲超时与调用方取消两种来源）。 */
@@ -98,14 +94,14 @@ export class RequestStallGuard {
     if (this.timer !== undefined) {
       this.timers.clearTimeout(this.timer);
     }
-    this.timer = this.timers.setTimeout(() => {
-      this.timer = undefined;
-      if (this.disposed) {
-        return;
-      }
+    const timer = this.timers.setTimeout(() => {
+      // 已出队的旧回调不得覆盖进度刷新后的计时器或调用方取消。
+      if (this.timer !== timer) return;
+      this.dispose();
       this.stalled = true;
       this.controller.abort();
     }, this.idleMs);
+    this.timer = timer;
     // 刻意**不** unref：本守卫存在的意义正是「把无限期挂死收敛为有界等待」，有界等待就需要
     // 事件循环活到计时器到点——unref 会在「除本计时器外无其他句柄」时让循环提前排空，
     // 于是 abort 永不触发，守卫在被需要的那一刻静默失效（实测：unref 后超时用例直接不中止）。
@@ -123,9 +119,8 @@ export class RequestStallGuard {
       return;
     }
     const forwarder = (): void => {
-      if (!this.disposed) {
-        this.controller.abort(external.reason);
-      }
+      this.dispose();
+      this.controller.abort(external.reason);
     };
     this.forwarder = forwarder;
     this.external = external;

@@ -3,6 +3,7 @@ import type { FileConfig } from '../../../contracts/ports/config/fileConfig.ts';
 import { ConfigError } from '../../../contracts/errors/configError.ts';
 import { MODEL_ADAPTER_IDS } from '../../../contracts/ports/model/modelAdapterId/modelAdapterIds.ts';
 import { ROUTER_STRATEGIES } from '../../../contracts/ports/model/routerStrategy.ts';
+import { RouterEntryPricing } from '../../adapters/model/install/pricing.ts';
 import { ConfigSectionGuard } from '../configSectionGuard.ts';
 
 const nonBlank = z.string({ error: '必须是非空字符串' }).regex(/\S/u, '必须是非空字符串');
@@ -42,6 +43,27 @@ const routerShape = z.strictObject({
 export const modelRouterSchema = routerShape.extend({
   strategy: z.enum(ROUTER_STRATEGIES, { error: '策略非法' }),
   entries: routerShape.shape.entries.min(1, '不能为空').readonly(),
+}).superRefine(({ entries, roles }, ctx) => {
+  if (ctx.issues.length > 0) return;
+  // 路由可按提供方区分，预算按模型名计费。同名候选必须共享完整单价。
+  const prices = new Map<string, z.output<typeof routePriceSchema> | undefined>();
+  for (const [index, { model, pricing }] of entries.entries()) {
+    const current = pricing === undefined ? undefined : RouterEntryPricing.normalize(pricing);
+    const previous = prices.get(model);
+    if (prices.has(model) && (
+      previous?.inputPer1M !== current?.inputPer1M || previous?.outputPer1M !== current?.outputPer1M ||
+      previous?.cachedInputPer1M !== current?.cachedInputPer1M ||
+      previous?.cacheWriteInputPer1M !== current?.cacheWriteInputPer1M
+    )) {
+      ctx.addIssue({ code: 'custom', path: ['entries', index, 'pricing'], message: '同名模型的定价必须一致' });
+    }
+    prices.set(model, current);
+  }
+  for (const [role, target] of Object.entries(roles ?? {})) {
+    if (!prices.has(target)) {
+      ctx.addIssue({ code: 'custom', path: ['roles', role], message: '角色指向的模型不在候选列表中' });
+    }
+  }
 }).readonly();
 
 export class ModelRouterValidation {

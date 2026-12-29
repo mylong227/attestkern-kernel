@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
+import { CancelledError } from '../../../../src/foundation/cancelledError.ts';
 import type { PluginApplyContext } from '../../../../src/contracts/ports/plugin/pluginApplyContext.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import { ENV } from '../../../../src/contracts/ports/config/envName.ts';
@@ -26,6 +27,7 @@ const harness = vi.hoisted(() => ({
   instances: [] as unknown[],
   startError: null as Error | null,
   startHook: null as ((instance: unknown) => Promise<void> | void) | null,
+  stopHook: null as (() => Promise<void>) | null,
   stateAfterStart: 'ready',
   invokeResults: [] as unknown[],
   stateAfterInvoke: undefined as string | undefined,
@@ -66,6 +68,7 @@ vi.mock('../../../../src/kernel/plugin/worker/pluginWorkerSupervisor.ts', () => 
     public async stop(): Promise<void> {
       this.stopCalls.push(1);
       harness.stopCalls += 1;
+      await harness.stopHook?.();
       this.state = 'stopped';
     }
   }
@@ -188,6 +191,7 @@ beforeEach(() => {
   harness.instances.splice(0);
   harness.startError = null;
   harness.startHook = null;
+  harness.stopHook = null;
   harness.stateAfterStart = 'ready';
   harness.invokeResults.splice(0);
   harness.stateAfterInvoke = undefined;
@@ -366,7 +370,7 @@ test('工具 handler：ready 时直接转发，结果 callId 用宿主 callId �
   assert.deepEqual(invocation?.call.arguments, { q: 1 });
 });
 
-test('工具 handler：Worker 失败且已非 ready ⇒ 退避重启后重试一次', async () => {
+test('回执丢失只报告结果未知，同一调用不重发，下一个新调用仍能恢复', async () => {
   const plugin = pluginOf({ restart: { baseDelayMs: 1, maxAttempts: 2, maxDelayMs: 5 } });
   const tools = new ToolRegistry();
   await apply(plugin, tools);
@@ -375,11 +379,19 @@ test('工具 handler：Worker 失败且已非 ready ⇒ 退避重启后重试一
   const handler = tools.handlers.get('demo_plugin__echo');
   assert.ok(handler !== undefined);
   harness.stateAfterInvoke = 'failed';
-  harness.invokeResults.push({ callId: 'c', ok: false, error: 'crashed' });
-  harness.invokeResults.push({ callId: 'c', ok: true, output: 'after restart' });
+  harness.invokeResults.push({ callId: 'call-1', ok: false, error: 'crashed' });
   const result = await handler(toolCallOf(), toolContextOf());
-  assert.equal(result.ok, true);
-  assert.equal(result.output, 'after restart');
+  assert.equal(result.ok, false);
+  assert.match(result.error ?? '', /WORKER_RESULT_UNKNOWN.*crashed/u);
+  assert.deepEqual(supervisor.invocations.map(({ call }) => call.id), ['call-1']);
+  assert.equal(supervisor.stopCalls.length, 0);
+  assert.equal(result.callId, 'call-1');
+  harness.stateAfterInvoke = undefined;
+  harness.invokeResults.push({ callId: 'call-2', ok: true, output: 'after restart' });
+  const next = await handler({ ...toolCallOf(), id: 'call-2' }, toolContextOf());
+  assert.equal(next.ok, true);
+  assert.equal(next.output, 'after restart');
+  assert.deepEqual(supervisor.invocations.map(({ call }) => call.id), ['call-1', 'call-2']);
   assert.equal(supervisor.stopCalls.length, 1);
   assert.equal(supervisor.invocations.length, 2);
 });
@@ -433,6 +445,97 @@ test('工具 handler：重启单飞（并发调用只重启一次）', async () 
   assert.equal(supervisor.stopCalls.length, 1);
 });
 
+test('已取消的请求不触发投递，等待共享重启时取消只退出自己的等待', async () => {
+  const plugin = pluginOf({ restart: { baseDelayMs: 1 } });
+  const tools = new ToolRegistry();
+  await apply(plugin, tools);
+  const supervisor = supervisorOf();
+  supervisor.onTool?.(registrationOf('echo'));
+  const handler = tools.handlers.get('demo_plugin__echo');
+  assert.ok(handler);
+  await assert.rejects(handler(toolCallOf(), { ...toolContextOf(), signal: AbortSignal.abort() }), CancelledError);
+  supervisor.state = 'failed';
+  const controller = new AbortController();
+  const cancelled = handler(toolCallOf(), { ...toolContextOf(), signal: controller.signal });
+  const healthy = handler({ ...toolCallOf(), id: 'healthy' }, toolContextOf());
+  controller.abort();
+  await assert.rejects(cancelled, CancelledError);
+  assert.equal((await healthy).ok, true);
+  assert.equal(supervisor.stopCalls.length, 1);
+  assert.deepEqual(supervisor.invocations.map(({ call }) => call.id), ['healthy']);
+});
+
+test('插件停机后重新启用，旧工具引用和延迟的注册都不能操作新进程', async () => {
+  const plugin = pluginOf();
+  const tools = new ToolRegistry();
+  await apply(plugin, tools);
+  const old = supervisorOf();
+  old.onTool?.(registrationOf('echo'));
+  const handler = tools.handlers.get('demo_plugin__echo');
+  assert.ok(handler);
+  await assert.rejects(apply(plugin, tools), /插件已启动/u);
+  await Promise.all([plugin.effect(), plugin.effect()]);
+  assert.equal(old.stopCalls.length, 1);
+  await apply(plugin, tools);
+  old.onTool?.(registrationOf('late'));
+  assert.equal(tools.handlers.has('demo_plugin__late'), false);
+  const result = await handler(toolCallOf(), toolContextOf());
+  assert.match(result.error ?? '', /插件工具已失效/u);
+  assert.equal(old.invocations.length, 0);
+  await plugin.effect();
+});
+
+test('首次激活中停机，激活退出后只关闭一次', async () => {
+  const plugin = pluginOf();
+  const tools = new ToolRegistry();
+  const release = Promise.withResolvers<void>();
+  harness.startHook = () => release.promise;
+  const applying = apply(plugin, tools);
+  const done = plugin.effect();
+  release.resolve();
+  await assert.rejects(applying, /正在停机/u);
+  await done;
+  assert.equal(supervisorOf().state, 'stopped');
+  assert.equal(harness.stopCalls, 1);
+});
+
+for (const phase of ['backoff', 'stop', 'start']) {
+  test(`停机与重启交错（${phase}），不得复活、重新注册或投递`, async () => {
+    const plugin = pluginOf({ restart: { baseDelayMs: 1 } });
+    const tools = new ToolRegistry();
+    await apply(plugin, tools);
+    const supervisor = supervisorOf();
+    supervisor.onTool?.(registrationOf('echo'));
+    const handler = tools.handlers.get('demo_plugin__echo');
+    assert.ok(handler);
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const pause = async (): Promise<void> => {
+      entered.resolve();
+      await release.promise;
+    };
+    if (phase === 'stop') harness.stopHook = pause;
+    let starts = 0;
+    harness.startHook = async () => {
+      starts += 1;
+      if (phase === 'start') await pause();
+      supervisor.onTool?.(registrationOf('late'));
+    };
+    supervisor.state = 'failed';
+    const pending = handler(toolCallOf(), toolContextOf());
+    if (phase !== 'backoff') await entered.promise;
+    const done = plugin.effect();
+    release.resolve();
+    await done;
+    assert.equal((await pending).ok, false);
+    assert.equal(starts, phase === 'start' ? 1 : 0);
+    assert.equal(supervisor.state, 'stopped');
+    assert.equal(tools.handlers.has('demo_plugin__late'), false);
+    assert.deepEqual(tools.unregistered, ['demo_plugin__echo']);
+    assert.equal(supervisor.invocations.length, 0);
+  });
+}
+
 test('工具 handler：重启次数达上限 ⇒ WORKER_RESTART_FAILED（进入隔离态）', async () => {
   const plugin = pluginOf({ restart: { baseDelayMs: 1, maxAttempts: 1, maxDelayMs: 2 } });
   const tools = new ToolRegistry();
@@ -441,8 +544,7 @@ test('工具 handler：重启次数达上限 ⇒ WORKER_RESTART_FAILED（进入�
   supervisor.onTool?.(registrationOf('echo'));
   const handler = tools.handlers.get('demo_plugin__echo');
   assert.ok(handler !== undefined);
-  harness.stateAfterInvoke = 'failed';
-  harness.invokeResults.push({ callId: 'c', ok: false, error: 'crash' });
+  supervisor.state = 'failed';
   harness.startError = new Error('restart failed');
   const first = await handler(toolCallOf(), toolContextOf());
   assert.equal(first.ok, false);

@@ -376,6 +376,10 @@ test('start：ready 的 nonce 不匹配 ⇒ VERSION_MISMATCH', async () => {
 test('invoke：ready 后转发参数（只带可序列化上下文）并返回 Worker 结果', async () => {
   const supervisor = supervisorOf();
   const { cursor } = await startReady(supervisor);
+  await assert.rejects(
+    supervisor.invoke('echo', callOf(), { ...contextOf(), signal: AbortSignal.abort() }),
+    { name: 'CancelledError' },
+  );
   const invoking = supervisor.invoke('echo', callOf(), contextOf());
   const request = await nextOf(
     childOf(),

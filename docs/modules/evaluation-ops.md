@@ -12,6 +12,8 @@
 
 评测和维护分别通过 `@attestkern/kernel/eval`、`@attestkern/kernel/maintenance` 接入。变异清单见 `src/kernel/eval/statistics/mutationGate.ts`。
 
+[ServeInstance](../../src/kernel/maintenance/serveInstance.ts) 按登记路径加跨进程锁。清扫在锁外检查进程，取得锁后核对原始记录。记录已变更或锁正被占用时跳过删除。只读演练不加锁、不写文件。
+
 仓内装配入口 [EvaluationContribution.bind](../../src/kernel/observability/evaluationContribution.ts) 依赖上下文记忆和工具。主运行时分别创建上下文缓存与工具结果预算的计量账本，缺任一记录端口都拒绝启动。子代理清单不重复安装。
 
 [审计包和 AAT 导出](../../src/kernel/bootstrap/attestKernel.ts)共用可靠性摘要，只在宿主传入报告时加载评测实现。启动仍会检查运行时需要的计量端口。

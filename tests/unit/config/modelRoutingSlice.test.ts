@@ -85,6 +85,45 @@ test('直接构造快照也拒绝错误策略、空路由、无效条目和不�
   }
 });
 
+test('文件和启动快照均拒绝同名异价、缺价和指向未知模型的角色', () => {
+  const paid = { model: 'm', pricing: { inputPer1M: 1_000, outputPer1M: 1_000 } };
+  const free = { model: 'm', pricing: { inputPer1M: 0, outputPer1M: 0 } };
+  for (const entries of [
+    [paid, free], [free, paid], [paid, { model: 'm' }],
+    [paid, { model: 'm', pricing: { ...paid.pricing, cachedInputPer1M: 0 } }],
+    [paid, { model: 'm', pricing: { ...paid.pricing, cacheWriteInputPer1M: 1 } }],
+  ]) {
+    const modelRouter = { ...router, entries };
+    assert.throws(() => ConfigSnapshotComposer.apply({ ...host(), modelRouter }), /config\.modelRouter\.entries\.1\.pricing/);
+    assert.throws(() => ConfigValidation.validateConfig({ modelRouter }), /同名模型/);
+  }
+  const modelRouter = { ...router, roles: { reviewer: 'absent' } };
+  assert.throws(() => ConfigSnapshotComposer.apply({ ...host(), modelRouter }), /roles.*reviewer/);
+  assert.throws(() => ConfigValidation.validateConfig({ modelRouter }), /roles.*reviewer/);
+});
+
+test('同名同价的不同提供方可共用模型名，旧单位换算后按相同价格预扣', async () => {
+  const snapshot = ConfigSnapshotComposer.compose({
+    ...host(), costBudgetUsd: 0.01,
+    modelRouter: { ...router, roles: { reviewer: 'm' }, entries: [
+      { model: 'm', adapter: 'mock', provider: 'deepseek', pricing: { inputPer1k: 1, outputPer1k: 1 } },
+      { model: 'm', adapter: 'mock', provider: 'moonshot', pricing: { inputPer1M: 1_000, outputPer1M: 1_000 } },
+      { model: 'n', adapter: 'mock', pricing: { inputPer1M: 0, outputPer1M: 0 } },
+    ] },
+  }, {});
+  const request = {
+    role: 'executor', messages: [{ role: 'user', content: 'x' }], tools: [], maxOutputTokens: 100,
+  } as const;
+  const limited = BudgetModelAssembler.assemble(snapshot.legacy, undefined, snapshot.costBudget);
+  await assert.rejects(limited.model.generate(request), { code: ErrorCode.BUDGET_EXCEEDED });
+  assert.equal(limited.costBudget?.spentUsd, 0);
+  const funded = BudgetModelAssembler.assemble({ ...snapshot.legacy, costBudgetUsd: 1 });
+  const { usage } = await funded.model.generate({ ...request, role: 'reviewer' });
+  assert.ok(usage && funded.costBudget);
+  const expected = (usage.promptTokens + usage.completionTokens) * 1_000 / 1_000_000;
+  assert.ok(expected > 0 && Math.abs(funded.costBudget.spentUsd - expected) < 1e-12);
+});
+
 test('预算采用显式价目表，其次采用已换算为每百万 token 的路由价格', () => {
   const pricing = { inputPer1k: 0.001, outputPer1k: 0.003 };
   const snapshot = ConfigSnapshotComposer.compose({

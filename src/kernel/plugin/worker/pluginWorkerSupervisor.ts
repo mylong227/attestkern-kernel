@@ -15,6 +15,7 @@ import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import { processTreeKiller } from '../../adapters/tool/api/process.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { StepCancellation } from '../../../foundation/stepCancellation.ts';
 import { log } from '../../util/api/logging.ts';
 import { PluginWorkerLimits } from './pluginWorkerLimits.ts';
 import type { PluginWorkerCounters } from './pluginWorkerCounters.ts';
@@ -121,6 +122,7 @@ export class PluginWorkerSupervisor {
    * @returns 工具结果；超时/崩溃返回失败结果，不重试。
    */
   public async invoke(tool: string, call: ToolCall, context: ToolContext): Promise<ToolResult> {
+    StepCancellation.throwIfCancelled(context.signal);
     if (this.state !== 'ready') {
       return { callId: call.id, ok: false, error: `插件 Worker 不可用` };
     }

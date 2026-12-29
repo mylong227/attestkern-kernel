@@ -1,5 +1,11 @@
 ## Unreleased
 
+### Fixed
+
+- 启动时拒绝同名模型的冲突定价和指向未知模型的角色映射。请求取消后，迟到的计时回调不再把取消改报为超时。
+- 远程插件停机时等待正在进行的恢复退出。取消的调用不再投递，丢失回执时返回 `WORKER_RESULT_UNKNOWN`，避免重复执行。
+- 服务登记、退役和清扫共享文件锁。判活期间同一端口被接管时，清扫保留新记录。
+
 ### Removed — breaking
 
 - 依用户明确要求立即移除四个旧公开子路径 `./contracts`、`./adapters`、`./runtime`、`./protocols` 及 `package.json#exports` 条目（`949202e5`）。保留的公开入口为顶层与十二个具名子路径，共 14 条 exports。旧 import 将解析失败，不再保留兼容转发、过渡期或完整 minor 版本。

@@ -85,7 +85,7 @@ export const moduleInterfaces = {
   'src/kernel/util/api/limits.ts': { consumers: ['composition', 'evaluation-ops', 'tools'] },
   'src/kernel/util/api/lines.ts': { consumers: ['audit-receipts', 'persistence'] },
   'src/kernel/util/api/locks.ts': { consumers: [
-    'audit-receipts', 'context-memory', 'extensions-autonomy', 'persistence', 'tools',
+    'audit-receipts', 'context-memory', 'evaluation-ops', 'extensions-autonomy', 'persistence', 'tools',
   ] },
   'src/kernel/util/api/logging.ts': { consumers: [
     'audit-receipts', 'composition', 'context-memory', 'evaluation-ops', 'extensions-autonomy', 'model-access', 'persistence', 'policy-safety', 'protocols-host', 'tools',

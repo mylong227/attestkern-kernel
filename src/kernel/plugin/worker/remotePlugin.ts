@@ -37,6 +37,7 @@ export class RemotePlugin implements Plugin {
 
   /** Worker 监督器（apply 后才有值）。 */
   private supervisor: PluginWorkerSupervisor | undefined;
+  private shutdown: Promise<void> | undefined;
   /** 父进程工具端口（apply 时取得）。 */
   private toolPort: ToolPort | undefined;
   /** 父进程侧工具名 → Worker 内原始工具名。 */
@@ -75,6 +76,7 @@ export class RemotePlugin implements Plugin {
    * @returns 无返回值；Worker 启动/注册失败时抛错。
    */
   public async apply(context: PluginApplyContext): Promise<void> {
+    if (this.supervisor || this.shutdown) throw new AttestError(ErrorCode.CONFLICT, '插件已启动或正在停机');
     // 阶段2步骤4子项4：内建服务用显式令牌查找，不再走字符串 key 的隐式定位。
     this.toolPort = context.services.get(ServiceKeys.tools);
     const sandbox =
@@ -113,9 +115,9 @@ export class RemotePlugin implements Plugin {
       ...(sandbox !== undefined ? { sandbox } : {}),
     }, this.metrics, this.spawnSpec);
     try {
-      await this.supervisor.start((registration) => this.registerTool(registration));
+      await this.recovery.start(this.supervisor);
     } catch (error) {
-      await this.supervisor.stop();
+      await this.effect();
       throw error;
     }
   }
@@ -124,13 +126,19 @@ export class RemotePlugin implements Plugin {
    * 停止 Worker 并回收工具。
    * @returns 无返回值。
    */
-  public async effect(): Promise<void> {
-    this.recovery.beginShutdown();
+  public effect(): Promise<void> {
+    this.shutdown ??= this.stopWorker().finally(() => { this.shutdown = undefined; });
+    return this.shutdown;
+  }
+
+  private async stopWorker(): Promise<void> {
+    await this.recovery.beginShutdown();
     await this.supervisor?.stop();
     for (const prefixed of this.registered.keys()) {
       this.toolPort?.unregister?.(prefixed);
     }
     this.registered.clear();
+    this.supervisor = undefined;
   }
 
   /**

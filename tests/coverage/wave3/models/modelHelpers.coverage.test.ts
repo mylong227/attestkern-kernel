@@ -753,6 +753,38 @@ test('ModelRequestGuard/RequestStallGuard：解析/开守卫/超时归类/外部
   timerGuard.touch();
 });
 
+test('RequestStallGuard：先取消就保留原错误，已出队或已被进度替换的计时回调无效', () => {
+  const callbacks: Array<() => void> = [];
+  const timers = {
+    setTimeout: (callback: () => void, ms: number) => {
+      callbacks.push(callback);
+      return setTimeout(callback, ms);
+    },
+    clearTimeout,
+  };
+  const caller = new AbortController();
+  const guard = new RequestStallGuard(1_000, caller.signal, timers);
+  guard.touch();
+  callbacks[0]!();
+  assert.equal(guard.signal.aborted, false);
+  const cancel = new Error('caller cancelled');
+  caller.abort(cancel);
+  callbacks[1]!();
+  assert.equal(guard.signal.reason, cancel);
+  assert.equal(guard.timedOut, false);
+  assert.equal(new ModelRequestGuard(1_000).wrap(cancel, guard, '请求'), cancel);
+  const cancelled = new RequestStallGuard(1_000, caller.signal, timers);
+  assert.equal(cancelled.signal.reason, cancel);
+  assert.equal(callbacks.length, 2);
+  const late = new AbortController();
+  const timed = new RequestStallGuard(1_000, late.signal, timers);
+  callbacks[2]!();
+  late.abort(cancel);
+  assert.equal(timed.timedOut, true);
+  assert.notEqual(timed.signal.reason, cancel);
+  timed.dispose();
+});
+
 test('RequestStallGuard：释放后已出队的计时回调无效，迟到的进度也不能重启计时', () => {
   const callbacks: Array<() => void> = [];
   const cleared: NodeJS.Timeout[] = [];
