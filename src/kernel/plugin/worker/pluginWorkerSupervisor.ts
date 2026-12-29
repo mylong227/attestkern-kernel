@@ -3,7 +3,10 @@ import { randomBytes } from 'node:crypto';
 import { dirname } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
 import type {
+  PluginWorkerCapabilityResponse,
+  PluginWorkerHello,
 PluginWorkerError,
 PluginWorkerInbound,
 PluginWorkerRequest,
@@ -46,9 +49,9 @@ export class PluginWorkerSupervisor {
   /** Worker 子进程句柄（退出后清空）。 */
   private child: ChildProcessWithoutNullStreams | undefined;
   /** 本次 Worker 会话标识（握手/消息校验）。 */
-  private readonly session = `s_${randomBytes(8).toString('hex')}`;
+  private session = '';
   /** 握手 nonce（防重放/串会话）。 */
-  private readonly nonce = randomBytes(16).toString('hex');
+  private nonce = '';
   /** 下一个请求 id。 */
   private nextId = 1;
   /** 在途请求表（id → 结算器与超时器）。 */
@@ -60,10 +63,8 @@ export class PluginWorkerSupervisor {
   private readyResolve: (() => void) | undefined;
   /** 握手失败回调。 */
   private readyReject: ((error: Error) => void) | undefined;
-  /** 子进程退出回调。 */
-  private exitResolve: (() => void) | undefined;
-  /** 子进程退出 Promise（停机等待用）。 */
-  private readonly exitPromise: Promise<void>;
+  /** 每次启动都等待本次子进程退出，不能复用前次已完成的等待。 */
+  private exited: Promise<void> = Promise.resolve();
   /** 工具注册回调。 */
   private onTool: PluginWorkerToolRegistrar | undefined;
   /** 能力 broker（Worker 只能经它访问宿主能力）。 */
@@ -86,9 +87,6 @@ export class PluginWorkerSupervisor {
     this.activationTimeoutMs =
       options.activationTimeoutMs ?? PluginWorkerLimits.DEFAULT_ACTIVATION_TIMEOUT_MS;
     this.broker = options.broker;
-    this.exitPromise = new Promise<void>((resolve) => {
-      this.exitResolve = resolve;
-    });
   }
 
   /** 读取此宿主内同名插件的累计值。 */
@@ -102,6 +100,7 @@ export class PluginWorkerSupervisor {
    * @returns 无返回值；任一步失败时抛错并终止 Worker。
    */
   public async start(onTool: PluginWorkerToolRegistrar): Promise<void> {
+    if (this.child) throw new AttestError(ErrorCode.CONFLICT, '插件 Worker 尚未停止');
     this.onTool = onTool;
     await this.spawnWorker();
     try {
@@ -151,27 +150,25 @@ export class PluginWorkerSupervisor {
     if (this.state === 'stopped') {
       return;
     }
-    if (this.state === 'failed') {
-      if (this.child !== undefined) processTreeKiller.kill(this.child);
-      await Promise.race([
-        this.exitPromise,
-        new Promise<void>((resolve) => setTimeout(resolve, PluginWorkerLimits.SHUTDOWN_GRACE_MS)),
-      ]);
-      return;
-    }
-    this.state = 'stopping';
-    if (this.child !== undefined && this.child.exitCode === null) {
+    const failed = this.state === 'failed';
+    if (!failed) this.state = 'stopping';
+    if (!failed && this.child !== undefined && this.child.exitCode === null) {
       try {
         await this.request('plugin.deactivate', {}, PluginWorkerLimits.DEACTIVATE_TIMEOUT_MS);
       } catch {
         /* 停用失败不阻断强杀 */
       }
     }
-    if (this.child !== undefined) processTreeKiller.kill(this.child);
-    await Promise.race([
-      this.exitPromise,
-      new Promise<void>((resolve) => setTimeout(resolve, PluginWorkerLimits.SHUTDOWN_GRACE_MS)),
-    ]);
+    if (this.child) {
+      processTreeKiller.kill(this.child);
+      const grace = Promise.withResolvers<void>();
+      const timer = setTimeout(grace.resolve, PluginWorkerLimits.SHUTDOWN_GRACE_MS);
+      await Promise.race([this.exited, grace.promise]);
+      clearTimeout(timer);
+      this.child = undefined;
+    }
+    this.rejectPending('Worker 已停止');
+    if (failed) return;
     this.state = 'stopped';
     log.info('plugin.worker.metrics', {
       plugin: this.options.pluginName,
@@ -184,6 +181,8 @@ export class PluginWorkerSupervisor {
    * @returns 无返回值。
    */
   private async spawnWorker(): Promise<void> {
+    this.session = `s_${randomBytes(8).toString('hex')}`;
+    this.nonce = randomBytes(16).toString('hex');
     const workerEntry =
       this.options.workerEntry ?? fileURLToPath(new URL('./pluginWorkerMain.mjs', import.meta.url));
     const spec = this.spawnSpec.build({
@@ -200,6 +199,8 @@ export class PluginWorkerSupervisor {
       windowsHide: true,
       windowsVerbatimArguments: spec.verbatim,
     });
+    const exit = Promise.withResolvers<void>();
+    this.exited = exit.promise;
     this.child = child;
     this.pid = child.pid;
     this.state = 'handshaking';
@@ -208,12 +209,15 @@ export class PluginWorkerSupervisor {
       this.readyReject = reject;
     });
     const rl = createInterface({ input: child.stdout, crlfDelay: Infinity });
-    rl.on('line', (line) => this.handleLine(line));
+    rl.on('line', (line) => {
+      if (this.child === child) this.handleLine(line);
+    });
     // readline 本身**不设行上限**：一条不含换行的巨行会先被它整行读进内存，事后的
     // `line.length` 检查来不及（2026-11-10 内存审计）。这里旁路累计「未终止字节数」，
     // 超帧上限立即 fail（fail 会销毁子进程与流，readline 缓冲随之释放）。
     let unterminated = 0;
     child.stdout.on('data', (chunk: Buffer) => {
+      if (this.child !== child) return;
       for (const byte of chunk) {
         if (byte === 0x0a) {
           unterminated = 0;
@@ -227,19 +231,24 @@ export class PluginWorkerSupervisor {
       }
     });
     child.stderr.on('data', (chunk: Buffer) => {
+      if (this.child !== child) return;
       log.warn('plugin.worker.stderr', {
         plugin: this.options.pluginName,
         text: chunk.toString('utf8').slice(0, 500),
       });
     });
     child.on('exit', (code, signal) => {
+      exit.resolve();
+      rl.close();
+      if (this.child !== child) return;
       if (this.state !== 'stopped' && this.state !== 'stopping') {
         this.fail(`WORKER_CRASHED: code=${String(code)} signal=${String(signal)}`);
       }
       this.child = undefined;
-      this.exitResolve?.();
     });
-    child.on('error', (error) => this.fail(`WORKER_CRASHED: ${error.message}`));
+    child.on('error', (error) => {
+      if (this.child === child) this.fail(`WORKER_CRASHED: ${error.message}`);
+    });
     this.send({
       v: 1,
       kind: 'hello',
@@ -292,7 +301,7 @@ export class PluginWorkerSupervisor {
       if (broker === undefined) {
         this.send({
           v: 1,
-          session: this.session,
+          session: message.session,
           kind: 'capres',
           id: message.id,
           ok: false,
@@ -305,7 +314,7 @@ export class PluginWorkerSupervisor {
         .then((result) => {
           this.send({
             v: 1,
-            session: this.session,
+            session: message.session,
             kind: 'capres',
             id: message.id,
             ok: true,
@@ -315,7 +324,7 @@ export class PluginWorkerSupervisor {
         .catch((error: unknown) => {
           this.send({
             v: 1,
-            session: this.session,
+            session: message.session,
             kind: 'capres',
             id: message.id,
             ok: false,
@@ -346,10 +355,11 @@ export class PluginWorkerSupervisor {
       return;
     }
     if (method === 'tool.register') {
+      const session = this.session;
       try {
         await this.onTool?.(params as PluginWorkerToolRegistration);
       } catch (error) {
-        this.fail(`INVALID_TOOL: ${ErrorMessage.of(error)}`);
+        if (session === this.session) this.fail(`INVALID_TOOL: ${ErrorMessage.of(error)}`);
       }
       return;
     }
@@ -414,7 +424,9 @@ export class PluginWorkerSupervisor {
    * @param message 消息。
    * @returns 无返回值。
    */
-  private send(message: unknown): void {
+  private send(message: PluginWorkerHello | PluginWorkerRequest | PluginWorkerCapabilityResponse): void {
+    // 能力调用完成时可能已经重启。响应必须留在发起该请求的会话。
+    if (message.session !== this.session) return;
     try {
       this.child?.stdin.write(`${JSON.stringify(message)}\n`);
     } catch (error) {
@@ -432,13 +444,17 @@ export class PluginWorkerSupervisor {
     this.state = 'failed';
     this.metrics.record(this.options.pluginName, 'crash');
     this.readyReject?.(new Error(reason));
+    this.rejectPending(reason);
+    if (this.child !== undefined) {
+      processTreeKiller.kill(this.child);
+    }
+  }
+
+  private rejectPending(reason: string): void {
     for (const [id, entry] of this.pending) {
       this.pending.delete(id);
       clearTimeout(entry.timer);
       entry.reject(new Error(reason));
-    }
-    if (this.child !== undefined) {
-      processTreeKiller.kill(this.child);
     }
   }
 }

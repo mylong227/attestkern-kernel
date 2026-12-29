@@ -3,7 +3,7 @@ import { CircuitBreaker, type CircuitBreakerOptions } from '../../util/api/resil
 import { RetryingModel, type RetryPolicy } from './retryingModel.ts';
 import { CircuitBreakingModel } from './circuitBreakingModel.ts';
 
-/** 一次重试序列只计一次熔断结果，预算由调用方在外层结算。 */
+/** 包装已经接好计费的模型，一次重试序列只计一次熔断结果。 */
 export class ModelTransportStack {
   public static wrap(
     inner: ModelPort,

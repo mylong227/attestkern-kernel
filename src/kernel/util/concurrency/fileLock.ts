@@ -17,11 +17,13 @@
 //   核对「磁盘上的 token 还是不是我的」——**不是就抛 `LockCompromisedError` 并放弃写入**
 //   （宁可这次改动不落地，也不覆盖别人的写入）。
 // 纯 fs、无第三方依赖；同步 API（调用方是同步的读—改—写）。可单测（见 tests/unit/fileLock.test.ts）。
+import { randomUUID } from 'node:crypto';
 import {
 existsSync,
 mkdirSync,
 readFileSync,
 renameSync,
+  rmdirSync,
 rmSync,
 statSync,
 writeFileSync,
@@ -54,6 +56,8 @@ export class FileLock {
   };
   /** 本持有者的 token（未持有时为 0）。 */
   private token = 0;
+  /** 水位丢失后序号可能复用，每次获取还须匹配独立的租约标识。 */
+  private leaseId = '';
   /** fencing token 水位文件（在锁目录**之外**，释放后保留）。 */
   private readonly watermarkPath: string;
 
@@ -213,10 +217,7 @@ export class FileLock {
       if ((err as NodeJS.ErrnoException).code === 'EEXIST') return false;
       throw err;
     }
-    this.token = this.readTokenNumber(this.watermarkPath) + 1;
-    this.writeWatermark();
-    this.writeOwner();
-    return true;
+    return this.publish(0);
   }
 
   /**
@@ -245,29 +246,24 @@ export class FileLock {
       }
       return false;
     }
-    const token =
-      Math.max(moved?.token ?? 0, this.readTokenNumber(this.watermarkPath)) + 1;
     rmSync(graveyard, { recursive: true, force: true });
     try {
       mkdirSync(this.lockDir);
     } catch {
       return false;
     }
-    this.token = token;
-    this.writeWatermark();
-    this.writeOwner();
-    return true;
+    return this.publish(moved?.token ?? 0);
   }
 
   /**
-   * 两份持有者信息是否指同一次持锁（token + pid + host + 刷新时刻）。
+   * 比较同一份持有者记录，旧版本没有租约标识时仍检查原有字段。
    * @param a 其一（可能是「无 owner.json」的 undefined）。
    * @param b 其二。
    * @returns 完全相同为 true。
    */
   private static sameOwner(a: FileLockOwner | undefined, b: FileLockOwner | undefined): boolean {
     if (a === undefined || b === undefined) return a === b;
-    return a.token === b.token && a.pid === b.pid && a.host === b.host && a.at === b.at;
+    return a.leaseId === b.leaseId && a.token === b.token && a.pid === b.pid && a.host === b.host && a.at === b.at;
   }
 
   /**
@@ -327,34 +323,32 @@ export class FileLock {
     }
   }
 
-  /**
-   * 写 token 水位（在锁目录之外，释放后保留 ⇒ 下一次获取仍能单调递增）。
-   * @returns 无返回值。
-   */
-  private writeWatermark(): void {
+  /** 只在水位和持有者均写入成功后授予锁。接管和首次获取共用此路径。 */
+  private publish(previous: number): boolean {
+    const token = Math.max(previous, this.readTokenNumber(this.watermarkPath)) + 1;
+    const leaseId = randomUUID();
+    const owner: FileLockOwner = { token, leaseId, pid: process.pid, host: hostname(), at: Date.now() };
     try {
-      writeFileSync(this.watermarkPath, String(this.token) + '\n', 'utf8');
+      writeFileSync(this.watermarkPath, String(token) + '\n', 'utf8');
+      writeFileSync(`${this.lockDir}/owner.json`, JSON.stringify(owner) + '\n', { encoding: 'utf8', flag: 'wx' });
     } catch {
-      // 水位写不进去时仍以本次 token 持锁；下一次获取可能复用 token，guard 会保守拒绝。
+      this.token = 0;
+      try {
+        rmdirSync(this.lockDir);
+      } catch {
+        // 目录已被接管或存在未写完的记录时保留现场，交给过期接管流程处理。
+      }
+      return false;
     }
+    this.token = token;
+    this.leaseId = leaseId;
+    return true;
   }
 
-  /**
-   * 读磁盘上的 token（无锁 / 无持有者信息按 0）。
-   * @returns token
-   */
+  /** 旧租约即便与当前序号相同，也不得续租、写入或释放新锁。 */
   private currentToken(): number {
-    return this.readToken(this.lockDir);
-  }
-
-  /**
-   * 读某个锁目录的 token。
-   * @param dir 锁目录
-   * @returns token；缺失/损坏返回 0
-   */
-  private readToken(dir: string): number {
-    const owner = this.readOwnerAt(dir);
-    return owner === undefined ? 0 : owner.token;
+    const owner = this.readOwner();
+    return owner?.leaseId === this.leaseId ? owner.token : 0;
   }
 
   /**
@@ -378,30 +372,13 @@ export class FileLock {
       if (typeof parsed.token !== 'number' || typeof parsed.at !== 'number') return undefined;
       return {
         token: parsed.token,
+        ...(typeof parsed.leaseId === 'string' ? { leaseId: parsed.leaseId } : {}),
         at: parsed.at,
         pid: typeof parsed.pid === 'number' ? parsed.pid : 0,
         host: typeof parsed.host === 'string' ? parsed.host : '',
       };
     } catch {
       return undefined;
-    }
-  }
-
-  /**
-   * 写持有者信息（含 fencing token、pid、主机名、刷新时刻）。
-   * @returns 无返回值。
-   */
-  private writeOwner(): void {
-    const owner: FileLockOwner = {
-      token: this.token,
-      pid: process.pid,
-      host: hostname(),
-      at: Date.now(),
-    };
-    try {
-      writeFileSync(`${this.lockDir}/owner.json`, JSON.stringify(owner) + '\n', 'utf8');
-    } catch {
-      /* 排障信息写不进去不影响互斥语义（token 缺失时守卫会保守拒绝） */
     }
   }
 }

@@ -142,11 +142,8 @@ export class ConfigBuilder {
 
   /**
    * 装配模型端口（#M6 + #S29 + F3）：
-   * - 开启 `modelRetry` 则包 `RetryingModel` 退避重试（最内层，吸收单次调用的瞬时抖动）；
-   * - 开启 `modelCircuitBreaker` 则在重试**外层**包 `CircuitBreakingModel`（一次逻辑调用 = 一次熔断计数）；
-   * - 配置了 `costBudgetUsd` 正数则再包 `BudgetedModel`（最外层，先判预算再重试/熔断，确保不重复记账、
-   *   预算硬门禁优先于一切）。
-   * 单模型顺序为 `Budgeted(Circuit(Retrying(inner)))`。多模型在各路由条目内计费，以实际单价记账。
+   * - 每个实际模型调用独立预占并结算。多模型在各路由条目内按实际单价记账。
+   * - 重试合并各次用量，最外层熔断只统计一次逻辑调用。
    */
   public buildModel(partial: AttestConfig, budget: CostBudget | undefined): ModelPort {
     const inner =
@@ -162,8 +159,7 @@ export class ConfigBuilder {
   /**
    * 给模型端口套上重试 / 熔断 / 预算装饰链（主模型与独立审查模型共用同一口径）。
    *
-   * 顺序：`Budgeted(Circuit(Retrying(inner)))`。审查模型此前是裸适配器：审查请求既不进
-   * 成本预算、也不重试/熔断——`costBudgetUsd` 的硬门禁可被自动审查持续绕过。
+   * 单模型执行顺序为 Circuit(Retrying(Budgeted(inner)))。重试前先结算已发生的费用。
    * @param inner 底层模型端口。
    * @param partial 配置（重试/熔断开关与参数）。
    * @param budget 成本预算（可选）。
@@ -175,12 +171,12 @@ export class ConfigBuilder {
     budget: CostBudget | undefined,
   ): ModelPort {
     const access = this.modelAccess ?? ModelAccessProjection.of(partial);
-    const decorated = ModelTransportStack.wrap(
-      inner,
+    const metered = budget !== undefined && budget.limitUsd > 0 ? new BudgetedModel(inner, budget) : inner;
+    return ModelTransportStack.wrap(
+      metered,
       access.retryEnabled ? access : undefined,
       access.circuitEnabled ? access : undefined,
     );
-    return budget !== undefined && budget.limitUsd > 0 ? new BudgetedModel(decorated, budget) : decorated;
   }
 
   /**

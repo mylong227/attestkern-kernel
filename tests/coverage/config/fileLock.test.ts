@@ -217,13 +217,51 @@ test('FileLock：owner.json 字段类型不对时 holder 给出保守默认（pi
   assert.deepEqual(lock.holder(), { token: 3, at: lock.holder()?.at, pid: 0, host: '' });
 });
 
-test('FileLock：水位文件不可写时仍以本次 token 持锁（水位是尽力而为）', () => {
+test('FileLock：水位文件不可写时拒绝进入临界区，修复后可以重新获取', () => {
   const target = targetOf();
   mkdirSync(`${target}.lock.token`, { recursive: true });
-  const lock = new FileLock(target);
+  const lock = new FileLock(target, { waitMs: 0 });
+  assert.equal(lock.withLock(() => assert.fail('未保存水位不能写入')), false);
+  assert.equal(lock.holder(), undefined);
+  assert.throws(() => lock.assertHeld(), LockCompromisedError);
+  rmSync(`${target}.lock.token`, { recursive: true });
   assert.equal(lock.tryAcquire(), true);
-  assert.equal(lock.holder()?.token, 1, '水位读不到 ⇒ 从 0 起算');
+  lock.assertHeld();
   lock.release();
+});
+
+test('FileLock：接管时无法保存水位，拒绝写入且恢复后可重新登记', () => {
+  const target = targetOf();
+  plantOwner(target, { token: 9, pid: 1, host: 'old', at: Date.now() - 60_000 });
+  mkdirSync(`${target}.lock.token`);
+  const lock = new FileLock(target);
+  assert.equal(lock.tryAcquire(), false);
+  assert.throws(() => lock.assertHeld(), LockCompromisedError);
+  rmSync(`${target}.lock.token`, { recursive: true });
+  assert.ok(lock.tryAcquire());
+  lock.assertHeld();
+  lock.release();
+});
+
+test('FileLock：接管后水位丢失导致序号复用，原持有者不能写、续租或释放新锁', () => {
+  const target = targetOf();
+  const old = new FileLock(target);
+  assert.ok(old.tryAcquire());
+  const owner = old.holder();
+  assert.ok(owner);
+  plantOwner(target, { ...owner, at: Date.now() - 60_000 });
+  const next = new FileLock(target);
+  assert.ok(next.tryAcquire());
+  next.release();
+  rmSync(`${target}.lock.token`);
+  const active = new FileLock(target);
+  assert.ok(active.tryAcquire());
+  assert.equal(active.holder()?.token, owner.token);
+  assert.throws(() => old.assertHeld(), LockCompromisedError);
+  old.release();
+  active.assertHeld();
+  assert.equal(old.renew(), false);
+  active.release();
 });
 
 test('FileLock：续租写失败 ⇒ 立即放弃持有（guard 拒绝后续写入）', () => {

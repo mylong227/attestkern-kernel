@@ -38,7 +38,9 @@ vi.mock('node:fs', async (importOriginal) => {
       return actual.statSync(path);
     },
     writeFileSync: (path: string, data: string): void => {
-      if (hooks.writeFileThrows) throw Object.assign(new Error('write denied'), { code: 'EACCES' });
+      if (hooks.writeFileThrows && String(path).endsWith('owner.json')) {
+        throw Object.assign(new Error('write denied'), { code: 'EACCES' });
+      }
       actual.writeFileSync(path, data);
     },
   };
@@ -153,11 +155,15 @@ test('FileLock：owner.json 形态损坏 / 缺字段 ⇒ holder 为 undefined', 
   assert.equal(lock.holder(), undefined);
 });
 
-test('FileLock：写 owner/水位失败不改变互斥语义（仍能持锁并释放）', () => {
+test('FileLock：登记持有者失败时拒绝加锁，恢复后可安全重试', () => {
   hooks.writeFileThrows = true;
   const lock = new FileLock(join(root, 'i.txt'));
-  assert.equal(lock.tryAcquire(), true);
-  assert.equal(lock.holder(), undefined, 'owner 写失败 ⇒ 读不到持有者信息');
+  assert.equal(lock.tryAcquire(), false);
+  assert.equal(lock.holder(), undefined);
+  assert.throws(() => lock.assertHeld(), LockCompromisedError);
+  lock.release();
+  hooks.writeFileThrows = false;
+  assert.ok(lock.tryAcquire());
   lock.release();
 });
 

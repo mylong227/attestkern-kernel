@@ -18,7 +18,7 @@
 
 [插件装配](../../src/kernel/config/pluginStackAssembler.ts)在启动时固定权限和环境。仅显式启用后才提供装载句柄，调用 `loadInstalled()` 时加载目录读取器和 Worker 实现。远程插件仍受来源、权限与沙箱检查，缺失必需沙箱时拒绝启动。
 
-[远程插件恢复](../../src/kernel/plugin/worker/pluginWorkerRecovery.ts)只在投递前重启进程。并发调用共享重启，取消一个调用不会影响其他调用。停机会取消退避、等待激活退出，并回收已注册的工具。工具投递后若进程失效且未收到成功回执，宿主返回 `WORKER_RESULT_UNKNOWN`，不自动重发。请先核对操作结果再决定是否重试。
+[远程插件恢复](../../src/kernel/plugin/worker/pluginWorkerRecovery.ts)只在投递前重启进程。并发调用共享重启，取消一个调用不会影响其他调用。每次启动都建立独立会话，宿主只向原进程返回能力调用的结果。旧进程迟到的退出和错误事件不会改变新进程的状态。停机会取消退避、等待激活退出，并回收已注册的工具。工具投递后若进程失效且未收到成功回执，宿主返回 `WORKER_RESULT_UNKNOWN`，不自动重发。请先核对操作结果再决定是否重试。
 
 插件可以按名称发布和订阅自有服务。`port.tools` 和 `port.sandbox` 由宿主注册，插件不能抢注或替换。直接读取工具和通过 `onService` 立即或稍后收到工具，拿到的是同一份[受限视图](../../src/kernel/plugin/pluginServiceContainer.ts)，禁止直接执行。详见[通知与权限测试](../../tests/coverage/wave2/plugin-media/pluginManager.test.ts)。
 

@@ -71,6 +71,92 @@ test('降级保留失败模型用量和物理次数，已交付文本不切换�
   await assert.rejects(exhausted.generate(request()), { attempts: 4, usage: { promptTokens: 70, completionTokens: 10, totalTokens: 80 } });
 });
 
+const meteredRetry = (call: () => Promise<ModelOutput>, limit = 1) => BudgetModelAssembler.assemble({
+  workspaceRoot: process.cwd(), maxSteps: 2, storage: new MemoryStorage(),
+  model: { name: 'metered', generate: call, stream: call },
+  modelRetryMaxAttempts: 2, modelRetryBaseDelayMs: 0, modelCircuitBreakerThreshold: 1,
+  costBudgetUsd: limit, costBudgetOnExceed: 'fail',
+  routePricing: { metered: { inputPer1M: 0, outputPer1M: 1_000 } },
+});
+
+const paidFailure = (): ModelCallError => new ModelCallError('charged', {
+  retryable: true, usage: { promptTokens: 0, completionTokens: 10, totalTokens: 10 },
+});
+
+test('硬预算拒绝不触发下游熔断，后续可负担的小请求仍能执行', async () => {
+  const call = vi.fn<() => Promise<ModelOutput>>().mockResolvedValue({ text: 'ok' });
+  const { model } = meteredRetry(call, 0.01);
+  await assert.rejects(model.generate({ ...request(), maxOutputTokens: 11 }), BudgetExceededError);
+  await model.generate({ ...request(), maxOutputTokens: 10 });
+  assert.equal(call.mock.calls.length, 1);
+});
+
+test('取消保留已知费用并释放本次预占，后续请求可使用余额', async () => {
+  const controller = new AbortController();
+  const call = vi.fn<() => Promise<ModelOutput>>().mockImplementationOnce(async () => {
+    controller.abort();
+    throw paidFailure();
+  }).mockResolvedValue({ text: 'ok' });
+  const { model, costBudget } = meteredRetry(call, 0.02);
+  const input = { ...request(), maxOutputTokens: 10 };
+  await assert.rejects(model.generate({ ...input, signal: controller.signal }), { name: 'CancelledError' });
+  assert.equal(costBudget?.spentUsd, 0.01);
+  await model.generate(input);
+  assert.equal(call.mock.calls.length, 2);
+});
+
+test('额度充足时各次已知用量只结算一次，包括失败后成功', async () => {
+  const call = vi.fn<() => Promise<ModelOutput>>().mockRejectedValueOnce(paidFailure())
+    .mockResolvedValue({ text: 'ok', usage: { promptTokens: 1, completionTokens: 3, totalTokens: 4 } });
+  const { model, costBudget } = meteredRetry(call, 0.02);
+  const result = await model.generate({ ...request(), maxOutputTokens: 10 });
+  assert.equal(result.usage?.completionTokens, 13);
+  assert.equal(result.usage?.estimated, undefined);
+  assert.equal(costBudget?.totalCompletionTokens, 13);
+  assert.equal(costBudget?.spentUsd.toFixed(6), '0.013000');
+});
+
+for (const streaming of [false, true]) {
+  const run = (model: ModelPort): Promise<ModelOutput> => {
+    const input = { ...request(), maxOutputTokens: 10 };
+    return streaming ? model.stream!(input, { onText: () => undefined }) : model.generate(input);
+  };
+
+  test(`硬预算在每次模型调用前生效，额度耗尽不再重试（stream=${streaming}）`, async () => {
+    const call = vi.fn<() => Promise<ModelOutput>>().mockRejectedValueOnce(paidFailure())
+      .mockResolvedValue({ text: 'must not run' });
+    const { model, costBudget } = meteredRetry(call, 0.01);
+    await assert.rejects(run(model), BudgetExceededError);
+    assert.equal(call.mock.calls.length, 1);
+    assert.equal(costBudget?.spentUsd, 0.01);
+    assert.equal(costBudget?.totalCompletionTokens, 10);
+  });
+
+  test(`普通异常不能丢失先前已结算用量（stream=${streaming}）`, async () => {
+    const failure = new TypeError('terminal');
+    const call = vi.fn<() => Promise<ModelOutput>>().mockRejectedValueOnce(paidFailure()).mockRejectedValue(failure);
+    const { model, costBudget } = meteredRetry(call);
+    await assert.rejects(run(model), (error) => error === failure);
+    assert.equal(call.mock.calls.length, 2);
+    assert.equal(costBudget?.spentUsd, 0.01);
+  });
+
+  test(`重试成功缺用量时单独估算本次，并保留前次用量（stream=${streaming}）`, async () => {
+    const reply = { text: 'local reply' };
+    const control = await run(meteredRetry(async () => reply).model);
+    assert.ok(control.usage?.estimated && control.usage.completionTokens > 0);
+    const call = vi.fn<() => Promise<ModelOutput>>().mockRejectedValueOnce(paidFailure()).mockResolvedValue(reply);
+    const { model, costBudget } = meteredRetry(call);
+    const result = await run(model);
+    const tokens = 10 + control.usage.completionTokens;
+    assert.equal(result.usage?.estimated, true);
+    assert.equal(result.usage?.completionTokens, tokens);
+    assert.equal(result.attempts, 2);
+    assert.equal(costBudget?.totalCompletionTokens, tokens);
+    assert.equal(costBudget?.spentUsd.toFixed(6), (tokens / 1_000).toFixed(6));
+  });
+}
+
 test('装配链分别按路由实际单价收费，重试层不重复计算前序用量', async () => {
   const unavailable: ModelPort = {
     name: 'adapter',

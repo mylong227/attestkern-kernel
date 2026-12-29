@@ -19,8 +19,7 @@ import type { CostBudget } from './costBudget.ts';
  *   `usage.estimated=true`（2026-10-21）。旧行为是直接不记账——预算显示 $0、硬熔断永不触发，
  *   比“估算”更危险；估算误差由该标记显式暴露，读方不得把它当精确值。
  *
- * 与 `RetryingModel` 串联时置于**外层**（先判预算再重试），确保重试不致重复记账，
- * 且预算熔断优先于重试退避（熔断后不再发起任何网络调用）。
+ * 在重试器内部按次结算。失败时已有的用量即刻入账，缺少用量的成功响应在合并前单独估算。
  */
 export class BudgetedModel implements ModelPort {
   /**

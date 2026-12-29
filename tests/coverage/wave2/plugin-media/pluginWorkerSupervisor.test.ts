@@ -450,6 +450,8 @@ test('invoke：调用超时 ⇒ fail(CALL_TIMEOUT)、state=failed、失败结果
 test('stop：先 deactivate（成功）再进程树终止并等待退出 ⇒ stopped', async () => {
   const supervisor = supervisorOf();
   const { cursor } = await startReady(supervisor);
+  await assert.rejects(supervisor.start(() => undefined), /尚未停止/u);
+  const pending = supervisor.invoke('echo', callOf(), contextOf());
   const stopping = supervisor.stop();
   assert.equal(supervisor.state, 'stopping');
   const request = await nextOf(
@@ -468,6 +470,9 @@ test('stop：先 deactivate（成功）再进程树终止并等待退出 ⇒ sto
   await vi.waitFor(() => assert.equal(killer.kill.mock.calls.length, 1));
   childOf().exit(0);
   await stopping;
+  const result = await pending;
+  assert.equal(result.ok, false);
+  assert.match(result.error ?? '', /Worker 已停止/u);
   assert.equal(supervisor.state, 'stopped');
   // 已停止后再次 stop 是幂等空操作。
   await supervisor.stop();
@@ -575,6 +580,80 @@ test('cap：无 broker ⇒ capres ok:false UNAUTHORIZED_CAPABILITY', async () =>
     ok: false,
     error: { code: 'UNAUTHORIZED_CAPABILITY', message: '未配置能力 broker' },
   });
+});
+
+test('重启后重用请求编号，旧进程的能力成功与失败都不得发给新进程', async () => {
+  const previous = Promise.withResolvers<string>();
+  const rejected = Promise.withResolvers<string>();
+  const current = Promise.withResolvers<string>();
+  const broker = { call: vi.fn().mockReturnValueOnce(previous.promise)
+    .mockReturnValueOnce(rejected.promise).mockReturnValueOnce(current.promise) };
+  const supervisor = supervisorOf({ broker });
+  const { hello } = await startReady(supervisor);
+  const request = { v: 1, kind: 'cap', capability: 'fs', method: 'read', params: {}, id: 1 };
+  childOf().send({ ...request, session: hello.session });
+  childOf().send({ ...request, id: 2, session: hello.session });
+  childOf().exit(1);
+  await supervisor.stop();
+  const second = await startReady(supervisor);
+  const active = children[1]!;
+  active.send({ ...request, session: second.hello.session });
+  assert.equal(broker.call.mock.calls.length, 3);
+  previous.resolve('previous');
+  rejected.reject(new Error('previous failure'));
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.deepEqual(active.sent.filter((msg) => msg.kind === 'capres'), []);
+  assert.notEqual(hello.session, second.hello.session);
+  assert.notEqual(hello.nonce, second.hello.nonce);
+  current.resolve('current');
+  const response = await nextOf(active, (msg) => msg.kind === 'capres', second.cursor);
+  assert.equal(response.session, second.hello.session);
+  assert.equal(response.result, 'current');
+  active.exit(0);
+  await supervisor.stop();
+});
+
+test('每次停机独立等待退出，超过宽限期的旧进程事件不改变第三代状态', async () => {
+  const supervisor = supervisorOf();
+  await startReady(supervisor);
+  childOf().exit(1);
+  await supervisor.stop();
+  const registering = Promise.withResolvers<void>();
+  const { hello } = await startReady(supervisor, () => registering.promise);
+  const old = children[1]!;
+  old.send({ v: 1, session: hello.session, kind: 'evt', method: 'tool.register', params: {} });
+  old.send({ v: 1, session: hello.session, kind: 'evt', method: 'fault', params: { message: 'offline' } });
+  assert.equal(supervisor.state, 'failed');
+  vi.useFakeTimers();
+  try {
+    let finished = false;
+    const stopping = supervisor.stop().then(() => { finished = true; });
+    await vi.advanceTimersByTimeAsync(PluginWorkerLimits.SHUTDOWN_GRACE_MS - 1);
+    assert.equal(finished, false);
+    await vi.advanceTimersByTimeAsync(1);
+    await stopping;
+  } finally {
+    vi.useRealTimers();
+  }
+  const registrations: unknown[] = [];
+  const third = await startReady(supervisor, (tool) => registrations.push(tool));
+  const kills = killer.kill.mock.calls.length;
+  registering.reject(new Error('late registration'));
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  old.stderr.write('late stderr');
+  old.send({ v: 1, session: hello.session, kind: 'evt', method: 'tool.register', params: {} });
+  old.emit('error', new Error('late'));
+  old.exit(1);
+  assert.equal(supervisor.state, 'ready');
+  assert.deepEqual(registrations, []);
+  assert.equal(killer.kill.mock.calls.length, kills);
+  const invoking = supervisor.invoke('echo', callOf(), contextOf());
+  const active = children[2]!;
+  const req = await nextOf(active, (msg) => msg.method === 'tool.invoke', third.cursor);
+  active.send({ v: 1, session: third.hello.session, kind: 'res', id: req.id, ok: true, result: { ok: true } });
+  assert.equal((await invoking).ok, true);
+  active.exit(0);
+  await supervisor.stop();
 });
 
 test('cap：broker 成功/失败分别回 capres（错误文本来自 ErrorMessage）', async () => {

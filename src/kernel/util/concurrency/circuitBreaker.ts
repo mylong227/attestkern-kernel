@@ -1,4 +1,5 @@
 import { CircuitOpenError } from '../../../contracts/errors/circuitOpenError.ts';
+import { BudgetExceededError } from '../../../contracts/errors/budgetExceededError.ts';
 import type { CircuitState } from "./circuitBreaker/circuitState.ts";
 export type { CircuitBreakerOptions } from "./circuitBreaker/circuitBreakerOptions.ts";
 export type { CircuitSnapshot } from "./circuitBreaker/circuitSnapshot.ts";
@@ -181,10 +182,8 @@ export class CircuitBreaker {
       }
       return result;
     } catch (error) {
-      // 用户取消不是模型健康度信号（2026-10-03 修，审计 D6）：AbortError 是调用方取消/
-      // 超时守卫主动中断，把它计入失败会让交互式会话里连按几次「停止」就把熔断器打成一整段
-      // 冷却期的全拒绝——取消语义与故障语义在此必须分离。
-      if (!CircuitBreaker.isCancellation(error)) {
+      // 调用方取消与本地预算拒绝都不代表下游故障，半开探测名额仍需归还。
+      if (!(error instanceof BudgetExceededError) && !CircuitBreaker.isCancellation(error)) {
         this.recordFailure();
       } else {
         // 2026-11-11 审计 P1：取消不计失败，但**半开探测名额必须归还**——否则默认

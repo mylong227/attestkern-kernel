@@ -16,7 +16,7 @@
 
 - [ConfigBuilder.buildRouterAdapter](../../src/kernel/config/configBuilder.ts) 按路由条目、`providerPresets`、`endpointDefaults` 的顺序选择端点。预设与缺省端点分别读取 `defaults/providers.json` 和 `defaults/endpoints.json`。
 - [RouterEntryPricing](../../src/kernel/adapters/model/routerEntryPricing.ts)归一化每千或每百万 token 的价格。路由与预算都调用它，随包价格表也复用其有限数和非负检查。`RoutePricing` 选费率，`BudgetedModel` 和 `CostBudget` 管理预留与结算。
-- [ModelTransportStack](../../src/kernel/adapters/model/modelTransportStack.ts)按已解析选项先包装重试，再包装熔断。预算在两者之外结算。取消走 `CancelledModelCallError`。缺省适配器标识沿用模型注册表的 `MOCK_ADAPTER_ID`。
+- [ModelTransportStack](../../src/kernel/adapters/model/modelTransportStack.ts)在单次计费层外依次包装重试和熔断。每次调用独立预占额度，失败时已知用量立即入账，成功时缺失的用量先估算再合并。预算拒绝不计入下游故障。取消走 `CancelledModelCallError`。缺省适配器标识沿用模型注册表的 `MOCK_ADAPTER_ID`。
 - `ModelRequestGuard`、`RequestStallGuard` 管请求与停滞。调用方取消与空闲超时以先发生者为准，取消后到达的计时回调不能触发重试。`ModelHttpErrors` 归类 HTTP 错误，`SseParser`、`SseFrames` 解析事件流。聊天补全、Responses、Anthropic、Gemini 和 llama.cpp 各自保留请求格式、工具增量、结束标识与用量解码。
 
 ## 配置

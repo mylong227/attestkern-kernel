@@ -125,7 +125,7 @@ export class KeyedReadWriteLock {
                 `等待 ${String(mode)} 锁超时（${String(options.timeoutMs)}ms）: ${String(key)}`,
               ),
             );
-            this.cleanup(key, entry);
+            this.advance(key, entry);
           }
         }, options.timeoutMs);
       }
@@ -138,7 +138,7 @@ export class KeyedReadWriteLock {
           this.clearWaiter(waiter);
           if (removed) {
             waiter.reject(new LockError('aborted', `等待 ${String(mode)} 锁已取消: ${String(key)}`));
-            this.cleanup(key, entry);
+            this.advance(key, entry);
           }
         };
         options.signal.addEventListener('abort', waiter.onAbort, { once: true });
@@ -206,12 +206,17 @@ export class KeyedReadWriteLock {
         entry.writer = false;
         this.heldWriters = Math.max(0, this.heldWriters - 1);
       }
-      entry.drain((next) => {
-        this.grant(entry, next);
-        return this.releaseOf(key, entry, next);
-      });
-      this.cleanup(key, entry);
+      this.advance(key, entry);
     };
+  }
+
+  /** 持有者释放或队首等待者离队时，都要重新判断哪些请求可以并行。 */
+  private advance(key: string, entry: LockEntry): void {
+    entry.drain((next) => {
+      this.grant(entry, next);
+      return this.releaseOf(key, entry, next);
+    });
+    this.cleanup(key, entry);
   }
 
   /**

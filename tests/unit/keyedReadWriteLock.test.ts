@@ -142,6 +142,30 @@ test('⑥ 超时：排队等待超时即拒绝 timeout，等待者摘出队列�
   assert.equal(lock.stats().keys, 0);
 });
 
+for (const mode of ['aborted', 'timeout']) {
+  test(`队首写者退出（${mode}）立即放行兼容读者，后续写者保持顺序`, async () => {
+    const lock = new KeyedReadWriteLock();
+    const first = await lock.acquireRead('k');
+    const controller = new AbortController();
+    const head = lock.acquireWrite('k', mode === 'aborted' ? { signal: controller.signal } : { timeoutMs: 1 });
+    const readers = [lock.acquireRead('k'), lock.acquireRead('k')];
+    const writer = lock.acquireWrite('k');
+    const last = lock.acquireRead('k');
+    controller.abort();
+    await assert.rejects(head, (error: unknown) => codeOf(error) === mode);
+    assert.equal(lock.stats().readers, 3);
+    assert.equal(lock.stats().waiters, 2);
+    for (const release of await Promise.all(readers)) release();
+    assert.equal(lock.stats().writers, 0);
+    first();
+    const releaseWriter = await writer;
+    assert.equal(lock.stats().waiters, 1);
+    releaseWriter();
+    (await last)();
+    assert.equal(lock.stats().keys, 0);
+  });
+}
+
 test('写锁未释放时暂停调度，释放后跳过已结束的读写等待者', () => {
   const entry = new LockEntry();
   entry.writer = true;

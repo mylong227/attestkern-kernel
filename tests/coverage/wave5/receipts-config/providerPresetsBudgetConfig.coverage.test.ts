@@ -254,7 +254,7 @@ test('ConfigBuilder.buildModel：重试/熔断默认开，显式 false 才回到
   assert.equal(retrying.name, inner.name);
 });
 
-test('ConfigBuilder.buildModel：有正预算时最外层包 BudgetedModel', () => {
+test('ConfigBuilder.buildModel：关闭重试和熔断后仍保留预算检查', () => {
   const builder = new ConfigBuilder();
   const budget = new CostBudget(1, new Map(), undefined);
   const wrapped = builder.buildModel(
@@ -678,18 +678,27 @@ test('BudgetModelAssembler：预算端口可被 ConfigBuilder 包成最外层模
 
 
 
-test('BudgetModelAssembler：独立审查模型与主模型走同一预算/重试/熔断装饰链', () => {
+test('BudgetModelAssembler：独立审查模型与主模型共享实际费用和用量', async () => {
   const key = 'ATTESTKERN_REVIEW_MODEL';
   const previous = process.env[key];
   process.env[key] = 'review-mock';
   try {
     const assembled = BudgetModelAssembler.assemble(
       configOf({
-        costBudgetUsd: 1,
+        costBudgetUsd: 1, routePricing: { mock: { inputPer1M: 1, outputPer1M: 1 } },
         modelRouter: { strategy: 'round-robin', entries: [{ model: 'review-mock', adapter: 'mock' }] },
       }),
     );
-    assert.ok(assembled.reviewerModel instanceof BudgetedModel, '审查请求必须进成本预算');
+    assert.ok(assembled.reviewerModel && assembled.costBudget);
+    const request = { messages: [{ role: 'user', content: 'review' }], tools: [], maxOutputTokens: 100 } as const;
+    const review = await assembled.reviewerModel.generate(request);
+    assert.ok(review.usage && review.usage.completionTokens > 0);
+    assert.equal(assembled.costBudget.totalCompletionTokens, review.usage.completionTokens);
+    assert.ok(assembled.costBudget.spentUsd > 0);
+    const primary = await assembled.model.generate(request);
+    assert.ok(primary.usage);
+    assert.equal(assembled.costBudget.totalCompletionTokens,
+      review.usage.completionTokens + primary.usage.completionTokens);
   } finally {
     if (previous === undefined) delete process.env[key];
     else process.env[key] = previous;
