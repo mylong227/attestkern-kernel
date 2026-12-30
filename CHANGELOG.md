@@ -1,5 +1,7 @@
 ## Unreleased
 
+## 0.1.0-alpha.67 — 2026-12-30
+
 ### Added
 
 - **P1 第四批（R44、R45）** 新增[逐方法兼容表](docs/PROTOCOL_COMPATIBILITY.md)和运行证据。宿主可预览插件内容、权限与数据变化，批准后切换并在重启时处理未完成的操作。旧安装和自动恢复的限制见[第四批实施记录](docs/P1_BATCH4_RESULTS.md)。
@@ -46,7 +48,7 @@
 
 - 依用户明确要求立即移除四个旧公开子路径 `./contracts`、`./adapters`、`./runtime`、`./protocols` 及 `package.json#exports` 条目（`949202e5`）。保留的公开入口为顶层与十二个具名子路径，共 14 条 exports。旧 import 将解析失败，不再保留兼容转发、过渡期或完整 minor 版本。
 - 删除旧配置键别名映射（`ConfigKeyAliases`）及 `ResolvedConfig.crispr` 未消费的可选类型（`9e37aa20`）。配置解析、bundle 补丁与工作区信任过滤只接受规范键，旧 snake_case/kebab-case 键按未知键报错；SDK 拒绝传入已删除的 `crispr` 字段。
-- 同步更新 API/配置文档、包外配置测试与 API 金丝雀快照。上述变更未发布新版本；已正式发布的 `0.1.0-alpha.66` 历史说明保留原文，其弃用兼容承诺被本次明确指示的破坏性移除取代。
+- 同步更新 API/配置文档、包外配置测试与 API 金丝雀快照。上述破坏性变更随 `0.1.0-alpha.67` 发布；已正式发布的 `0.1.0-alpha.66` 历史说明保留原文，其弃用兼容承诺被本次明确指示的破坏性移除取代。
 
 ### Changed
 
