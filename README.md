@@ -142,6 +142,7 @@ npm run sandbox:canary  # 真实沙箱 canary（无 docker 时明确 SKIP）
 | [WIRING](docs/WIRING.md) | 零入边处置台账 |
 | [CONVERGENCE](docs/CONVERGENCE.md) | 防漂移预算、结构规则、迁移顺序 |
 | [RELEASE](docs/RELEASE.md) | 版本与发布流程 |
+| [CR 2026-12-31](docs/CR_2026-12-31.md) | alpha.67 发布后 P1 批次代码审查发现与复查清单 |
 
 ## 与宿主应用的关系
 
