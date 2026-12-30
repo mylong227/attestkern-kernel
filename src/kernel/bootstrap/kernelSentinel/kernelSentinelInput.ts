@@ -15,7 +15,12 @@ export interface KernelSentinelInput {
     readonly runtime: Pick<AttestRuntime, 'sandbox' | 'embedding'>;
   };
   /** 预算快照注入缝（M57 回合信封装配后提供；缺省只报配置面）。 */
-  readonly budgetSnapshot?: { readonly spentUsd: number | undefined; readonly remainingUsd: number | undefined; readonly exceeded: boolean | undefined } | undefined;
+  readonly budgetSnapshot?: {
+    readonly limitUsd?: number | undefined;
+    readonly spentUsd: number | undefined;
+    readonly remainingUsd: number | undefined;
+    readonly exceeded: boolean | undefined;
+  } | undefined;
   /** 上下文缓存读数注入缝（M64；缺省 context 分区不呈现缓存读数——absent）。 */
   readonly cacheReadout?: (() => ContextCacheReadout | undefined) | undefined;
   /** 工具结果预算读数注入缝（M94；缺省 context 分区不呈现预算读数——absent）。 */

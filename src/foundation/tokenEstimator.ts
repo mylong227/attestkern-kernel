@@ -126,9 +126,11 @@ export class TokenEstimator {
   public reserveInput<T extends {
     readonly messages: readonly TokenAccountableMessage[];
     readonly tools?: readonly unknown[] | undefined;
+    readonly responseFormat?: object | undefined;
   }>(request: T): number {
     return Math.max(this.estimateMessages(request.messages), this.wireBytesOf(request.messages))
-      + this.wireBytesOf(request.tools ?? []);
+      + this.wireBytesOf(request.tools ?? [])
+      + (request.responseFormat === undefined ? 0 : TokenEstimator.jsonBytes(request.responseFormat));
   }
 
   /**

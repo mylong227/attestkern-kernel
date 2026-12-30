@@ -62,7 +62,7 @@ const explicitValues = <Key extends keyof AttestConfig>(input: AttestConfig, sha
 
 // 供已解析配置及工作区重基保留的声明值。装配产物、凭据和独立生命周期的资源禁止整包展开。
 const declarationKeys = [
-  'allowWorkspaceSkills', 'providerPresets', 'turnCostEnvelopeUsd', 'reasoning', 'fallbackModel',
+  'allowWorkspaceSkills', 'providerPresets', 'turnCostEnvelopeUsd', 'reasoning',
   'runtimeTelemetry', 'selfVerify', 'mcpTasks', 'mcpCta', 'compactionMaxTokens', 'compactionKeepRecent',
   'compactionDeterministicShrink', 'fragments', 'native', 'evolution', 'evolutionRlvr', 'ssrfPolicy',
   'rbac', 'decisionEngine', 'media', 'plugin', 'capability', 'limits', 'mcpServers', 'interjection',

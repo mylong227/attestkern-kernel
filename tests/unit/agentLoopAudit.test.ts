@@ -7,7 +7,7 @@ import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapCo
 //  B. 模型返回空输出（既无文本也无工具调用）时回合一步即终止，无重试、无兜底；
 //  C. native（FFI）路径下 pre 钩子在工具**执行之后**才跑，失去拦截/审计语义；
 //  D. 模型抛异常时整个回合的事件不落盘，会话历史丢失。
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -30,7 +30,7 @@ import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts'
 import { ToolHookRunner } from '../../src/kernel/core/toolHookRunner.ts';
 import { HarnessTexts } from '../../src/kernel/core/harnessTexts/harnessTexts.ts';
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
-import type { ModelPort, ModelOutput, ModelRequest } from '../../src/contracts/ports/model/model.ts';
+import { BudgetExceededError, type ModelPort, type ModelOutput, type ModelRequest } from '../../src/contracts/ports/model/model.ts';
 import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';
 import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
@@ -413,6 +413,54 @@ const notesOf = (
     .filter((t) => t.includes(marker));
 }
 
+test('R30：路由预占失败按美元预算停机，事件保留前一次派发的用量', async () => {
+  const usage = { promptTokens: 2, completionTokens: 6, totalTokens: 8 };
+  const agent = await buildAgent(new MemoryStorage(), {
+    name: 'metered',
+    generate: async () => {
+      throw new BudgetExceededError('reserve blocked', {
+        limitUsd: 15, spentUsd: 6, model: 'B', usage, attempts: 1,
+      });
+    },
+  });
+  const result = await agent.runTask('run');
+  assert.equal(result.stopReason, 'usd_budget');
+  assert.equal(result.usageTokens, 8);
+  assert.equal(result.truncated, true);
+  assert.equal(result.finalText, HarnessTexts.runtime('incompleteTurnHandoff'));
+  const events = result.events.filter(event => event.type === 'model');
+  assert.equal(events.length, 1);
+  expect(events[0]?.payload).toMatchObject({ usage, timing: { attempts: 1, outcome: 'error' } });
+});
+
+test('R31：已交付文本或工具参数后，过载、限流和上下文报错均不得触发外层重发', async () => {
+  for (const status of [503, 400, 429]) {
+    let calls = 0;
+    let backups = 0;
+    const model: ModelPort = {
+      name: 'interrupted',
+      generate: async () => ({ text: 'unexpected' }),
+      stream: async (_request, callbacks) => {
+        if (++calls > 1) return { text: 'duplicated' };
+        if (status === 503) callbacks.onToolInput?.({ id: 'x', partialJson: '{"path":' });
+        else callbacks.onText('partial');
+        throw new ModelCallError('prompt too long', { status, retryable: status === 429 });
+      },
+    };
+    const agent = await buildAgent(new MemoryStorage(), model, 3, {
+      modelRetry: status !== 429,
+      live: { onTextDelta: () => {}, onToolInput: () => {} }, compactionMaxTokens: 2000,
+      fallbackModel: { name: 'backup', capabilities: ['tools'], generate: async () => {
+        backups++;
+        return { text: 'unexpected' };
+      } },
+    });
+    await assert.rejects(agent.runTask('run'), { status });
+    assert.equal(calls, 1);
+    assert.equal(backups, 0);
+  }
+});
+
 test('H. M19-c：主模型过载（529）自动切换备用模型（LR-04 死代码首次接通装配）', async () => {
   const storage = new MemoryStorage();
   let primaryCalls = 0;
@@ -429,7 +477,7 @@ test('H. M19-c：主模型过载（529）自动切换备用模型（LR-04 死代
   };
   const agent = await buildAgent(storage, overloaded, 4, {
     modelRetry: false,
-    fallbackModel: backup,
+    fallbackModel: { ...backup, capabilities: ['tools'] },
   });
 
   const result = await agent.runTask('过载降级任务');

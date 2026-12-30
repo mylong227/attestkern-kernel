@@ -701,7 +701,7 @@
   },
   {
     "file": "src/kernel/adapters/storage/effectJournal.ts",
-    "line": 360,
+    "line": 372,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (oldest === undefined) break;",
     "owner": "src/kernel/adapters/storage",
@@ -1531,7 +1531,7 @@
   },
   {
     "file": "src/kernel/core/agent.ts",
-    "line": 581,
+    "line": 597,
     "directive": "/* v8 ignore next 3 */",
     "target": "if (persistenceError === undefined && input.eventLog.size() !== persistedAt) {\n      persistenceError = await this.sessions.save(input.sessionId, input.eventLog.all(), persistedAt);\n    }",
     "owner": "src/kernel/core",

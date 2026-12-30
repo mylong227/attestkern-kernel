@@ -13,7 +13,10 @@ import { ConfigSlice } from '../schema/configSlice.ts';
  *
  * 未知键 fail-closed；本切片不读 env、不读文件，纯解析。
  */
-export const costBudgetOnExceedSchema = z.enum(['fail', 'warn']);
+export const costBudgetOnExceedSchema = z.union([
+  z.enum(['fail', 'warn']),
+  z.strictObject({ mode: z.literal('fail'), pendingLimit: z.int().min(1).max(65_536) }),
+]);
 
 /** 成本预算切片 schema（strictObject：未知键直接拒绝）。 */
 export const costBudgetSchema = z.strictObject({

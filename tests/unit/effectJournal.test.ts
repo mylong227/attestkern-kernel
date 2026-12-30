@@ -20,6 +20,28 @@ const call = (name: string, args: Record<string, unknown>): ToolCall => ({
   arguments: args,
 });
 
+test('R31 旧记录缺参数摘要时不能猜测重放，仅阻断对应副作用，历史字节不变', async () => {
+  const path = EffectJournal.pathFor(await workspace(), 'legacy');
+  const original = call('shell', { command: 'print' });
+  const journal = EffectJournal.open(path);
+  journal.recordIntent({
+    sessionId: 'legacy', toolCallId: original.id, toolName: original.name, effectClass: 'at_most_once',
+    effectId: 'legacy:' + original.id, at: '2026-01-01T00:00:00Z',
+  });
+  const initial = await readFile(path, 'utf8');
+  const restored = EffectJournal.open(path);
+  assert.equal(restored.dispatchStatus(original, 'legacy'), 'conflict');
+  assert.equal(restored.dispatchStatus({ ...original, id: 'other' }, 'legacy'), 'pending');
+  assert.equal(restored.dispatchStatus(call('write_file', { path: 'a' }), 'legacy'), 'fresh');
+  assert.equal(restored.dispatchStatus(original, 'new-session'), 'fresh');
+  assert.deepEqual(restored.pending('legacy'), journal.pending('legacy'));
+  assert.match(restored.pending('legacy')[0]!.digest, /^[0-9a-f]{64}$/u);
+  assert.equal(await readFile(path, 'utf8'), initial);
+  journal.recordResult('legacy:' + original.id, false);
+  assert.throws(() => restored.recordResult('legacy:' + original.id, true), EffectJournalError);
+  assert.equal(EffectJournal.open(path).reconcile(original.id, 'legacy').result?.ok, false);
+});
+
 test('EffectJournal：intent/result 跨重启对账；幂等类可重试', async () => {
   const root = await workspace();
   const path = EffectJournal.pathFor(root, 'sess-1');

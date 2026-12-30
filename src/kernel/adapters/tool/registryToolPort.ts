@@ -2,7 +2,7 @@ import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
-import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
+import { TOOL_ERROR_CODE, type ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolHandler } from '../../../contracts/ports/tool/toolHandler.ts';
 import type { ToolRegistryPort } from '../../../contracts/ports/tool/toolRegistryPort.ts';
 import { ApprovalSuspendedError } from '../../../contracts/errors/approvalSuspendedError.ts';
@@ -98,7 +98,7 @@ export class RegistryToolPort implements ToolPort, ToolRegistryPort {
       return { ...result, callId: call.id };
     } catch (error) {
       if (ApprovalSuspendedError.is(error) || CancellationClassifier.isCancelled(error, context.signal)) throw error;
-      return this.failure(call.id, ErrorMessage.of(error));
+      return { ...this.failure(call.id, ErrorMessage.of(error)), errorCode: TOOL_ERROR_CODE.executionError };
     }
   }
 

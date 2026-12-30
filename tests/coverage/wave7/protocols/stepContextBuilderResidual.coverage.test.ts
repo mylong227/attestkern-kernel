@@ -93,6 +93,8 @@ test('StepContextBuilder：压缩游标从事件日志恢复；状态内容未�
   const log = new AppendOnlyEventLog();
   const recorder = new SessionRecorder(log, new SilentEventPort(), 'sess-cov-x');
   recorder.system(CompactionStateCodec.encode(state));
+  // 压缩器返回的用户消息必须来自历史，不能凭空添加一个新请求。
+  recorder.user('最近一条');
   let compactCalls = 0;
   const compactor = {
     compact: async () => {

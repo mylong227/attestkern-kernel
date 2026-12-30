@@ -56,14 +56,15 @@ export class BudgetStatusTool {
           exceeded: snap.exceeded,
           unpricedModels: snap.unpricedModels,
           unmeasuredModels,
+          pendingUsageCount: snap.pendingUsage?.length ?? 0,
           pricingNote:
             snap.unpricedModels.length === 0
               ? `全部调用命中价目表，花费按已知单价累计。`
-              : `这些模型没有价目，花费按兜底价（1.0/3.0 USD per 1M）估算，可能与真实账单差数倍：${String(snap.unpricedModels.join(', '))}`,
+              : `这些模型没有价目，未核对的花费采用兜底价估算，可能与真实账单不同：${String(snap.unpricedModels.join(', '))}`,
           usageNote:
             unmeasuredModels.length === 0
               ? `全部调用的 token 用量均来自端点回传。`
-              : `这些模型的用量字段缺失/非法，已按 0 记账（花费可能被低估，不要据此认为预算充裕）：${String(unmeasuredModels.join(', '))}`,
+              : `以下模型的用量曾需估算或有缺失字段按 0 记账，花费可能被低估。硬预算余额已扣除在途和未决保留额：${String(unmeasuredModels.join(', '))}`,
         },
         null,
         2,

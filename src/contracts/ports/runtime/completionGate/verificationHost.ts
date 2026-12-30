@@ -4,6 +4,8 @@ import type { VerificationSummary } from './verificationSummary.ts';
 
 /** 受信宿主能力。计划声明、每项派发和对账是分开的权限。 */
 export interface VerificationHost {
+  /** 分发前由受信宿主提供接收方已验证的最高摘要版本。 */
+  forReader(summary: VerificationSummary, version: number | undefined): VerificationSummary;
   inspectWorkspace(signal?: AbortSignal): Promise<
     | { readonly revision: string; readonly scope: 'git-manifest' | 'workspace'; readonly reason: string }
     | { readonly revision: undefined; readonly scope: 'unavailable'; readonly reason: string }

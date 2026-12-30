@@ -30,10 +30,12 @@ test('只配 costBudgetUsd：缺省输出上界让调用可执行并记账', asy
   const seen: ModelRequest[] = [];
   const budget = new CostBudget(5, new Map());
   const model = new BudgetedModel(recordingModel(seen), budget);
-  const output = await model.generate(request());
+  const original = Object.freeze(request());
+  const output = await model.generate(original);
   assert.equal(output.text, 'done');
   assert.equal(seen.length, 1);
-  assert.equal(seen[0]?.maxOutputTokens, undefined, '不得改写调用方请求');
+  assert.equal(original.maxOutputTokens, undefined, '不得改写调用方请求');
+  assert.equal(seen[0]?.maxOutputTokens, BudgetedModel.DEFAULT_OUTPUT_TOKEN_CAP, '底层请求必须落实预占上限');
   assert.ok(budget.spentUsd > 0, '成功后必须按 usage 记账');
 });
 

@@ -1,4 +1,5 @@
 import type { RoutePrice } from '../model/routePrice.ts';
+import type { RouterEntry } from '../model/routerEntry.ts';
 import type { LegacyEntryPricing } from "./modelRouterEntryConfig/legacyEntryPricing.ts";
 
 /**
@@ -10,6 +11,8 @@ import type { LegacyEntryPricing } from "./modelRouterEntryConfig/legacyEntryPri
  */
 export interface ModelRouterEntryConfig {
   readonly model: string;
+  /** 仅声明该部署已验证的能力，变更部署时重新确认。 */
+  readonly capabilities?: RouterEntry['capabilities'];
   /** 底层适配器类型（缺省 mock）；构造时复用既有的模型适配器逻辑。 */
   readonly adapter?: import('../model/modelAdapterId/modelAdapterId.ts').ModelAdapterId;
   /**

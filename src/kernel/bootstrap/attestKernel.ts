@@ -111,7 +111,8 @@ export class AttestKernel {
     this.runtime = parts.runtime;
     this.agent = parts.agent;
     this.a2aHost = new A2aHost(this.agent, this.runtime.host ?? new DefaultHostFacade());
-    this.model = parts.model;
+    // parts.model 是启动时解析的原始适配器。宿主直调也必须经实际生效的路由和计费链。
+    this.model = parts.config.model;
     this.storage = parts.storage;
     const options = this.config.selfVerify;
     this.shutdown = new KernelShutdown(parts, this.a2aHost, {
@@ -591,19 +592,20 @@ export class AttestKernel {
    */
   public diagnostics(): KernelHealthReport {
     // 哨兵实例随内核构造一次（uptimeMs = 内核存活时长，而非本次调用瞬间——二轮自查）；
-    // budgetSnapshot 从 budgetDegrade 只读端口桥出（有 costBudget 计量才有 spentUsd 读数；
-    // remaining/exceeded 由 limitUsd 推导——端口不重复暴露）。读取器用箭头函数捕获
-    // runtime 引用（对象字面量 getter 的 this 不指向内核实例）。
+    // 余额以账本为准，包含在途及待核对金额。仅有降级信号的外部运行时仍按原方式估算。
     const runtime = this.runtime;
+    const billing = this.config.budgetDegrade?.billing;
     this.sentinel ??= new KernelSentinel({
       kernel: this,
       ...(runtime.budgetDegrade !== undefined
         ? {
             budgetSnapshot: {
+              limitUsd: runtime.budgetDegrade.limitUsd,
               get spentUsd(): number | undefined {
                 return runtime.budgetDegrade?.spentUsd;
               },
               get remainingUsd(): number | undefined {
+                if (billing) return billing.snapshot().remainingUsd;
                 const spent = runtime.budgetDegrade?.spentUsd;
                 const limit = runtime.budgetDegrade?.limitUsd;
                 return spent === undefined || limit === undefined ? undefined : limit - spent;

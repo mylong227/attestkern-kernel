@@ -1,4 +1,5 @@
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
+import { InterruptedToolCalls } from './interruptedToolCalls.ts';
 import type { FileAttachment, ImageContent } from '../../contracts/ports/model/model.ts';
 import type { DelegationUsage } from '../../contracts/ports/runtime/delegation/delegationUsage.ts';
 import type { RuntimeFlagsPort } from '../../contracts/ports/runtime/runtimeFlagsPort.ts';
@@ -166,6 +167,18 @@ export class Agent implements AgentPort {
    */
   public reservedSessionIds(): string[] {
     return this.sessions.reservedIds();
+  }
+
+  /** 补报与回合共用存储租约。已登记的挂起项只允许通过认证恢复处理。 */
+  public async reconcileEffect(sessionId: string, callId: string, settle: () => void): Promise<void> {
+    await this.sessions.withExecution(sessionId, async () => {
+      const history = await this.sessions.loadHistory(sessionId);
+      this.sessions.checkReservation(sessionId);
+      if (InterruptedToolCalls.suspendedRequestsOf(history).some(item => item.requestId === callId)) {
+        throw new AttestError(ErrorCode.CONFLICT, '挂起调用须经 resumeSuspended 裁决');
+      }
+      settle();
+    });
   }
 
   /**
@@ -493,6 +506,7 @@ export class Agent implements AgentPort {
           requirePlanning: (text, rec) => this.maybeRequirePlanning(text, rec),
           beginLongHorizon: (text, rec, id) => this.bindings.longHorizon.begin(text, rec, id),
           resolveInterrupted: (call) => effectJournal?.explain(call.callId),
+          closeSuspended: (callId, successor) => effectJournal?.closeSuspended(sessionId, callId, successor),
           approvals: this.runtime.approvals,
         },
         { mode, prompt, sessionId, eventLog, recorder, images, files, resumes },
@@ -520,10 +534,12 @@ export class Agent implements AgentPort {
       // 的一次失败若被收尾保存恢复，数据是完整的，不得再用 persister 的历史失败标记
       // 误报 persisted:false（mid-turn 失败可见性由 persist.failed 告警承担）。
       const persistenceFailure = persistenceError;
-      return AgentResultMapper.resultOf(sessionId, outcome, eventLog.all(), {
+      const pendingEffects = effectJournal?.pending(sessionId);
+      const result = AgentResultMapper.resultOf(sessionId, outcome, eventLog.all(), {
         persisted: persistenceFailure === undefined,
         ...(persistenceFailure === undefined ? {} : { error: persistenceFailure }),
       });
+      return pendingEffects?.length ? { ...result, pendingEffects } : result;
     }));
     return input.history ? run() : this.sessions.withExecution(sessionId, run);
   }

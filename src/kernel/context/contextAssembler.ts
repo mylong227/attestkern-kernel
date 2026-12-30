@@ -19,6 +19,13 @@ import { SyntheticUserMessages } from './syntheticUserMessages.ts';
 
 /** 上下文组装器：固定碎片（world_state）+ 事件日志投影 → 模型消息（model-visible means logged）。 */
 export class ContextAssembler {
+  private readonly requests = new WeakSet<ModelMessage>();
+
+  /** 按事件来源区分真实请求与以 user 角色传输的 diff、附件和回滚说明。 */
+  public isRequest(message: ModelMessage): boolean {
+    return this.requests.has(message);
+  }
+
   /**
    * 回灌给模型的回合 diff 上限（字符）：8000。
    *
@@ -135,7 +142,9 @@ export class ContextAssembler {
     // 会话不完整（中途崩溃）的异常日志里，此时丢弃比发出"无配对 tool 消息的 assistant(tool_calls)"
     // 更安全（后者发给模型会触发 HTTP 400）。
     this.flushPendingAttachments(messages);
-    ContextImageBudget.retainRecent(messages, this.windowTokens);
+    ContextImageBudget.retainRecent(messages, this.windowTokens, (original, retained) => {
+      if (this.requests.has(original)) this.requests.add(retained);
+    });
     // 2026-12-11 去拷贝：messages 直接入缓存（不再 `[...messages]`）。返回数组与缓存同一
     // 引用，投影语义/顺序不变；下一轮复用时会先浅拷贝再追加，故返回数组不会被后续步骤改写。
     this.projectionCache = {
@@ -212,6 +221,7 @@ export class ContextAssembler {
           ...(images !== undefined ? { images } : {}),
           ...(files !== undefined ? { files } : {}),
         };
+        if ((event.payload as { synthetic?: boolean }).synthetic !== true) this.requests.add(message);
         messages.push(message);
         break;
       }

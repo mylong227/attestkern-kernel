@@ -70,7 +70,7 @@ if (observed.revision && plan.planId && plan.gaps.length === 0) {
   const verification = await kernel.verification.execute(result.sessionId, {
     paths, revision: observed.revision, planId: plan.planId,
   }, signal)
-  const report = kernel.deliveryReport({ ...result, verification }, { review: true, verification: true })
+  const report = kernel.deliveryReport({ ...result, verification }, { review: true, verification: true, plan })
   // 在宿主内消费 report.deliverable 与 report.reasons，保留原始 result 供审计。
 }
 ```
@@ -81,6 +81,34 @@ if (observed.revision && plan.planId && plan.gaps.length === 0) {
 - `kernel.verification.pending(sessionId, actor?)` 读取原预占。主会话默认以自己为执行者，额外检查和候选执行分别用会话编号追加 `:checklist` 和 `:candidate`。子代理使用自己的编号。核对原运行已结束后，调用 `kernel.verification.reconcile(sessionId, { actor, run, attemptId, targetId, disposition })`。结论限于 `not-dispatched`、`confirmed-failed`、`ended-unverified`。对账不退额度、不制造通过、不解除先前失败。没有可信结论时保留原记录，不能因超时直接重发。旧记录缺少原编号时不要猜测或填补编号。
 - 替换整套 `tools` 或提供扩展时，即使工具与内置只读工具同名也需要独立观测。宿主沙箱可实现 `observeExtensionWrites`，调用前限定候选路径，调用后返回本次实际写入的路径和前后内容摘要，文件不存在用 `null` 表示。后端须能区分外部并发改动。观测失败、遗漏、越界或与磁盘不符会使本回合审查范围失效。扩展自报的 `writtenPaths` 只能辅助比对。
 - 过程奖励新样本的 `scope` 区分 `command` 与 `verified-paths`，缺字段的旧记录保留原义。命令完成、完整路径验证和最终业务交付是三个不同结论。
+
+**读取与回退**　`deliveryReport` 的外层版本仍是 1。内层验证摘要的版本单独判断。传入可信的原始 `plan` 会自动要求验证，核对计划编号、项数、命令、目录和覆盖范围。若只传 `verification: true`，读取端只能检查结果自身的一致性，无法知道宿主另有几个待验目录。取回旧记录后应使用当时独立保存的计划。使用当前计划时，变更了要求就必须重新验证。
+
+| 产生结果的一方 | 接收方和要求 | 宿主处理 |
+| --- | --- | --- |
+| 已发布的 `@attestkern/kernel@0.1.0-alpha.66` | 只提供 `verificationState`，无结构化摘要和 `deliveryReport` | 保留原始字节。新版要求验证时拒绝，不能把普通回答转换成已验证交付 |
+| 历史实现 `b402a482` 的单项 v1 | 已确认支持 1 或 2 的读取端 | 单项仍须符合当时的证据要求。新增第二项目标后须重新执行 |
+| 当前多目录汇总 v2 | 已确认支持 2 的读取端 | 整份校验和分发。禁止截取 `host-check` 独立交付 |
+| 未知接收方、未识别版本或 v2 发给 v1 | 不能证明可读 | 分发前拒绝，保留原件，交给支持原版本的读取端 |
+
+宿主应从自己的部署登记表取得读取版本，调用 `kernel.verification.forReader(verification, readerVersion)` 后才发送返回值。版本为空、未来版本、局部报告或不完整的成功证据抛出 `NOT_SUPPORTED`。这个函数不会查询远端，也不会拦截宿主自行序列化的对象。通过分发检查只代表该读取端能解释结果，仍须检查交付报告。先升级读取端和宿主分发入口，再启用多目录计划。回退时停止生产 v2，保留原始签证及计划，旧读取端只接收经确认可读的单项。
+
+#### 工具执行中断后的处理
+
+`AttestKernel.create` 默认开启 `effectJournal`。自行装配运行时时要显式开启，并让恢复进程使用原工作区和同一份日志。工具参数流尚未完成时不会派发。原生写操作一旦派发，异常或结果无法确认时保留待核对记录，禁止再用 JavaScript 自动执行一次。已投递增量后，不允许路由器再次输出另一条流。只有可撤回预览明确允许重试时，重试层才能重置预览。
+
+1. 遇到 `pendingRequests` 时先通过 `resumeSuspended` 处理已知挂起请求，禁止把它当作不明执行手工补报。经过令牌和参数校验后，接续调用仍需正常审批。其他中断先看 `result.pendingEffects` 或调用 `kernel.agent.pendingEffects(sessionId)`。同一调用已有完整事件对时复用原记录。换编号重发相同的未决副作用也会被阻止。收到 `CONFLICT` 时保留会话。
+2. 用 `kernel.agent.effectStatus(sessionId, callId)` 区分 `pending`、`unknown`、`succeeded` 和 `failed`。向原执行器核对原调用。不能证实终态时保留待核对状态，不能仅凭超时再次执行。
+3. 确认会话已停止执行后，可信宿主将待核对项返回的 `callId`、`digest` 与原执行器证实的 `outcome` 一起传给 `await kernel.agent.reconcileEffect(sessionId, { callId, digest, outcome })`。补报和执行使用同一会话锁，共享存储的其他内核也要遵守这把锁。只接受 `succeeded` 或 `failed`。活动会话、重复报送或摘要不符会拒绝。该操作只追加执行终态，不重写原失败事件，也不生成缺失的工具输出。
+4. 之后有意再次执行相同动作时，使用新调用编号并重新审批。停用日志后无法保证跨编号、跨进程去重。旧日志缺少参数摘要时，对相同工具的未决操作保守阻断。回退旧运行时前应先核对全部未决条目。
+
+#### 模型路由、费用和长任务
+
+- 使用 `modelRouter.entries` 或显式备用端口 `fallbackModel` 时，按实际部署为每个条目或端口设置 `capabilities`。合法项为 `tools`、`images`、`files`、`json-object`、`json-schema`。发送工具清单或历史工具消息都要求 `tools`。省略列表表示未知，空列表表示不支持这些能力。普通纯文本仍可使用未声明能力的条目。流式要求由适配器实际接口确认。变更模型或部署后重新核对声明，路由不会隐式发起付费探测。若已知窗口，设置 `maxContextTokens`。未设置时没有该部署的长度保证。
+- 主模型在输出前遇到 503 或 529 时可调用显式备用端口。按端口的 `name` 配置 `routePricing`，主、备模型共用同一账本。文本或工具参数已交付后，外层不再切换端口或重新压缩请求。
+- 硬预算为每次实际调用预占费用，未给输出上限时把预占采用的上限传给底层。配置文件中的 `cost.costBudgetOnExceed` 或 SDK 的 `config.costBudgetOnExceed` 支持原来的 `'fail'`、`'warn'` 和 `{ mode: 'fail', pendingLimit: 256 }`。硬预算默认最多同时保留 256 个在途和未决请求，可设为 1 到 65536 的整数。未决条目不按时间自动释放。重试或切换被预算阻止时，`BudgetExceededError.usage` 保留已知用量，`attempts` 只计已发请求。回合返回 `usd_budget` 或 `cost_envelope` 时，用本地未完成提示交接，无需额外的模型总结请求。
+- 可信宿主通过 `const billing = kernel.config.budgetDegrade?.billing` 读取 `billing?.snapshot()`。余额已扣在途和未决预留。按 `pendingUsage` 中的 `attemptId` 向供应方核实，调用 `billing.reconcileUsage(attemptId, usage)`。仅有兜底价时第三个参数必须提供实际美元金额，未核实前阻断后续付费请求。已有可信价格时不能另传金额。仅首次接受真实用量返回 `true`。软预算继续披露未知用量和价格，不阻断派发。账本属于本运行时，进程替换前由宿主核对并留存，重启不会接续原账本。
+- 压缩后保留原始用户文本、角色和先后顺序。重建摘要按助手历史呈现，不授予权限。审批、预算、当前策略按本次请求重新检查。自然语言“只改 A”要配合真实的路径策略或审批。窗口不足先移除可选摘要，仍放不下则以 `BUDGET_EXCEEDED` 停止，不能依靠截断授权或拆散工具对继续。
 
 #### 宿主调度
 
@@ -374,7 +402,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `compactionKeepRecent` | 可选 | `number \| undefined` |
 | `compactionMaxTokens` | 可选 | `number \| undefined` |
 | `contextPolicy` | 可选 | `ContextPolicyConfig \| undefined` |
-| `costBudgetOnExceed` | 可选 | `'fail' \| 'warn' \| undefined` |
+| `costBudgetOnExceed` | 可选 | `'fail' \| 'warn' \| { readonly mode: 'fail'; readonly pendingLimit: number } \| undefined` |
 | `costBudgetSoftRatio` | 可选 | `number \| undefined` |
 | `costBudgetUsd` | 可选 | `number \| undefined` |
 | `ctaMode` | 可选 | `CtaMode \| undefined` |
@@ -395,7 +423,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `evolution` | 可选 | `EvolutionController \| undefined` |
 | `evolutionRlvr` | 可选 | `EvolutionRlvrConfig \| undefined` |
 | `extraTools` | 可选 | `readonly ExtraTool[] \| undefined` |
-| `fallbackModel` | 可选 | `ModelPort \| undefined` |
+| `fallbackModel` | 可选 | `(ModelPort & Pick<RouterEntry, 'capabilities' \| 'maxContextTokens'>) \| undefined` |
 | `fragments` | 可选 | `readonly string[] \| undefined` |
 | `goalMaxIterations` | 可选 | `number \| undefined` |
 | `interjection` | 可选 | `InterjectionConfig \| undefined` |
@@ -475,7 +503,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | --- | --- | --- |
 | `attachmentSpiller` | 可选 | `AttachmentSpillPort \| undefined` |
 | `authZenEvaluator` | 可选 | `AuthZenPolicyEvaluator \| undefined` |
-| `budgetDegrade` | 可选 | `BudgetDegradeSignal \| undefined` |
+| `budgetDegrade` | 可选 | `(BudgetDegradeSignal & { /** 仅可信宿主按原尝试核对迟到用量。核心消费者只接收 BudgetDegradeSignal。 */ readonly billing?: { readonly snapshot: () => BudgetSnapshot; readonly reconcileUsage: (attemptId: string, usage: ModelUsage, billedUsd?: number) => boolean; } \| undefined; }) \| undefined` |
 | `calibratedApproval` | 可选 | `CalibratedAutonomyPort \| undefined` |
 | `capabilityStack` | 可选 | `CapabilityStack \| undefined` |
 | `capflowAssessor` | 可选 | `CapFlowPort \| undefined` |
@@ -497,7 +525,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 
 **合计 131 个字段（110 个用户可写 + 21 个仅解析后存在）。**
 
-**已迁移配置切片（83 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
+**已迁移配置切片（85 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
 
 | 切片 | owner | 字段 | 基类型 | 约束 | 默认值 | 整个切片的文件键 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -530,6 +558,8 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `costBudget` | `model-access` | `costBudgetOnExceed` | `costBudgetOnExceedSchema` | `` | `'fail'` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
 | `costBudget` | `model-access` | `costBudgetSoftRatio` | `number` | `gt=0 max=1` | `DEFAULT_SOFT_RATIO` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
 | `costBudget` | `model-access` | `costBudgetUsd` | `number` | `positive` | `` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
+| `costBudget` | `model-access` | `mode` | `literal` | `` | `` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
+| `costBudget` | `model-access` | `pendingLimit` | `int` | `min=1 max=65536` | `` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
 | `costBudget` | `model-access` | `turnCostEnvelopeUsd` | `number` | `positive` | `` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
 | `extensionSettings` | `extensions-autonomy` | `capability` | `capabilitySchema` | `` | `` | `plugin, evolutionRlvr, capability` |
 | `extensionSettings` | `extensions-autonomy` | `evolutionRlvr` | `evolutionRlvrSchema` | `` | `` | `plugin, evolutionRlvr, capability` |

@@ -2,6 +2,10 @@
 
 ### Fixed
 
+- 第一批交付检查按验证计划和读取版本逐项核对。工具执行结果不明时，宿主通过 `pendingEffects`、`effectStatus` 和 `await kernel.agent.reconcileEffect(...)` 对账。补报与执行共用会话锁，已知挂起请求仍须经 `resumeSuspended` 处理。压缩保留原始用户约束，窗口不足时停止。
+- 模型路由和显式 `fallbackModel` 共用预算，对工具、图片、文件和结构化输出要求显式能力声明。硬预算计入已派发未结算费用，可信宿主可用 `kernel.config.budgetDegrade?.billing` 查询和补报。原有 `costBudgetOnExceed` 字符串继续有效，硬预算可用对象指定未决容量。
+- 费用拦截继续抛出 `BudgetExceededError`，通过 `usage` 和 `attempts` 报告此前已发请求。全局费用或回合费用触顶后，交接使用本地文案。`ModelCallError.withoutRetry()` 让已经对外输出的失败不再触发上层重试。
+
 - 写后验证累计核对本回合真实改动。自定义工具与同名替换工具需要可信宿主独立证明写集。自定义验证执行器应回显分配的 `attemptId`，错号或缺号只保留待核对记录。原有 `planVerification` 只读语义保持，新增 `kernel.verification` 用于显式执行多目录计划、查询和对账。只识别 v1 的调用方应在遇到 v2 时拒绝放行。
 - 新增按需加载的 `openRoutines`。调度重试只复用同一定义同一周期的幂等键，关闭时取消未完成任务。替换存储须支持同一调用链内的会话锁重入。
 - 新增 `shutdownReport()` 和强制审计关闭选项。CI 需要将本轮签证、交付报告和关闭状态一起核对。配对评估的第一轮统计保留，自动发布应使用 `releaseEligible`。

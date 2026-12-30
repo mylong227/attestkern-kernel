@@ -5,7 +5,7 @@ ModelRequest,
 ModelUsage,
 StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
-import { ModelCallError } from '../../../contracts/ports/model/model.ts';
+import { BudgetExceededError, ModelCallError } from '../../../contracts/ports/model/model.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { TokenCount } from '../../core/api/tokens.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
@@ -90,7 +90,7 @@ export class RetryingModel implements ModelPort {
           request.signal,
           // 只有调用方**显式声明**可撤回已投递增量时才允许重放；`onReset` 仅负责撤回展示，
           // 不再作为「可再次计费」的凭证（否则生产主链路永远允许整条重放）。
-          () => delivered && callbacks.allowReplayAfterDelivery !== true,
+          () => delivered && (callbacks.allowReplayAfterDelivery !== true || callbacks.onReset === undefined),
         );
       };
     }
@@ -122,6 +122,10 @@ export class RetryingModel implements ModelPort {
         return { ...output, ...(knownUsage === undefined ? {} : { usage: TokenCount.mergeUsage(knownUsage, output.usage) }),
           attempts: physicalAttempts + (output.attempts ?? 1) };
       } catch (err) {
+        // 下一次预占在本地失败时，此前已发送的物理请求仍有费用和用量。
+        if (err instanceof BudgetExceededError) {
+          throw err.withUsage(TokenCount.mergeUsage(knownUsage, err.usage), physicalAttempts + err.attempts);
+        }
         physicalAttempts += err instanceof ModelCallError ? err.attempts ?? 1 : 1;
         if (err instanceof ModelCallError) knownUsage = TokenCount.mergeUsage(knownUsage, err.usage);
         // R4/p21-2：取消路径**先合并用量再上抛**。旧实现直接 `signal.throwIfAborted()`，
@@ -227,13 +231,7 @@ export class RetryingModel implements ModelPort {
    * @returns 不可重试的 ModelCallError。
    */
   private static frozen(err: unknown): ModelCallError {
-    if (err instanceof ModelCallError) {
-      return new ModelCallError(err.message, {
-        ...(err.status === undefined ? {} : { status: err.status }), retryable: false,
-        attemptsExhausted: err.attemptsExhausted, attempts: err.attempts,
-        retryAfterMs: err.retryAfterMs, responseBody: err.responseBody, usage: err.usage, cause: err.cause,
-      });
-    }
+    if (err instanceof ModelCallError) return err.withoutRetry();
     return new ModelCallError(ErrorMessage.of(err), { retryable: false, cause: err });
   }
 

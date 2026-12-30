@@ -36,6 +36,13 @@ export class VerificationPlanRunner {
     this.budget = new VerificationBudget(Date.now, storage);
   }
 
+  public forReader(summary: VerificationSummary, version: number | undefined): VerificationSummary {
+    if (!CompletionEvidence.canDistribute(summary, version)) {
+      throw new AttestError(ErrorCode.NOT_SUPPORTED, '读取端不兼容或验证证据不完整，拒绝分发');
+    }
+    return summary;
+  }
+
   public inspectWorkspace(signal?: AbortSignal) {
     this.inputs.guardOpen();
     return this.inputs.revision.inspect(this.root, signal);
@@ -90,12 +97,7 @@ export class VerificationPlanRunner {
     const plan = selfVerifyCommandDetector.boundPlan(this.root, paths, this.inputs.configuredCommand);
     const checks: NonNullable<VerificationSummary['checks']>[number][] = [];
     const environmentId = this.environmentId(environment);
-    const frozen = plan.checks.flatMap(check => check.paths);
-    const coverageId = VerificationScope.paths(frozen);
-    const checkSetId = VerificationScope.checks(plan.planId!, coverageId, plan.checks.map(check => ({
-      directory: check.directory, commandId: TestEvidenceVerdict.commandId(check.command),
-      coverageId: VerificationScope.paths(check.paths),
-    })));
+    const { paths: frozen, coverageId, checkSetId } = VerificationScope.planned(plan.planId!, plan.checks);
     const result = (reason: string, state: VerificationSummary['state'] = 'inconclusive'): VerificationSummary => ({
       schemaVersion: 2, source: 'host-plan', state, reason, planId: plan.planId!,
       ...(environmentId && { environmentId }),

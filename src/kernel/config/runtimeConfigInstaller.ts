@@ -45,7 +45,7 @@ export class RuntimeConfigInstaller {
     });
     const core = CorePortsAssembler.assembleCorePorts(partial, snapshot.execution, snapshot.minimumIsolation);
     // 预算与模型族：成本预算 → 降档桥 → 模型 → 独立审查模型（装配见 {@link budgetModelParts}）。
-    const { costBudget, budgetDegrade, model, reviewerModel } =
+    const { costBudget, budgetDegrade, model, fallbackModel, reviewerModel } =
       BudgetModelAssembler.assemble(partial, configBuilder, snapshot.costBudget);
     const memory = MemoryStackAssembler.assembleMemoryStack(partial, model);
     const skills = new SkillStackAssembler(new SkillMdDiscovery(startup.envSnapshot[ENV.agentsSkills] === '1')).assemble(partial);
@@ -77,6 +77,7 @@ export class RuntimeConfigInstaller {
       ...ConfigSnapshotComposer.declarations(partial),
       ...policies.resolved,
       model,
+      fallbackModel,
       // M19-e：工具看门狗透传（缺省 600000；0 = 关闭）。
       toolCallTimeoutMs: startup.toolCallTimeoutMs,
       nativeTokenAccounting: startup.nativeTokenAccounting,

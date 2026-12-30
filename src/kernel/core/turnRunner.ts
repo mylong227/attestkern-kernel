@@ -275,7 +275,7 @@ export class TurnRunner {
     // 中断后生成交接；自然收敛时复用结论，不增加模型调用。
     let finalText: string | undefined;
     try {
-      finalText = await this.finalTextOf(converged);
+      finalText = await this.finalTextOf(stopReason);
     } finally {
       // M92 二轮 P2-1：finalize 兜底请求（含两段式回退）的读数经闸门补捕获——
       // finalize 完成后已写 lastContext/lastUsage/gap（completedRequests 推进）；
@@ -462,14 +462,16 @@ export class TurnRunner {
    * 取本回合的最终文本（从 `run` 外移：铁律函数体上限，且这段是自洽的一件事）。
    *
    * 自然收敛时复用结论；中断时生成交接，避免把工具执行前的计划当成最终答复。
-   * @param converged 是否已经由完成判定收敛。
+   * @param reason 停止原因。费用已触顶时只生成本地交接，不再调用模型。
    * @returns 结论或交接；中断且无法生成交接时明确说明未完成。
    */
-  private async finalTextOf(converged: boolean): Promise<string | undefined> {
+  private async finalTextOf(reason: TurnExit['reason']): Promise<string | undefined> {
+    const converged = reason === TurnStopReason.converged;
+    const costStopped = reason === TurnStopReason.usdBudget || reason === TurnStopReason.costEnvelope;
     const existing = this.recorder.lastAssistantText();
     const fallback = converged ? undefined : HarnessTexts.runtime('incompleteTurnHandoff');
     if (converged && existing !== undefined && existing.trim() !== '') return existing;
-    const summary = typeof this.stepRunner.finalize === 'function' ? await this.stepRunner.finalize() : undefined;
+    const summary = !costStopped && typeof this.stepRunner.finalize === 'function' ? await this.stepRunner.finalize() : undefined;
     if (summary !== undefined && summary.trim() !== '') return summary;
     if (fallback !== undefined) this.recorder.assistant(fallback);
     return fallback;

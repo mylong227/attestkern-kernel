@@ -11,6 +11,8 @@ import {
   SessionScopedState, RetrievalSupplyFormat, ToolExposurePlanner, type ContextProjectionDeps, type StepContextPort,
 } from '../core/api/projection.ts';
 import { CompactionStateCodec } from './compaction/compactionStateCodec.ts';
+import { TaskRequestProjection } from './compaction/taskRequestProjection.ts';
+import { TokenEstimator } from '../../foundation/tokenEstimator.ts';
 import { ContextAssembler } from './contextAssembler.ts';
 import { ContextShapers } from './contextShapers.ts';
 import { toolExposureLexicon } from './toolExposureLexicon/toolExposureLexicon.ts';
@@ -36,6 +38,7 @@ export class StepContextBuilder implements StepContextPort {
   private static readonly TOOL_SCHEMA_BUDGET_TOKENS = 12_000;
   /** 消息投影器：把事件日志按角色投影为模型消息列表（注入额外 system 片段）。 */
   private readonly assembler: ContextAssembler;
+  private readonly requests: TaskRequestProjection;
   /**
    * 压缩状态游标（V2）：内存持有跨步复用，写回事件日志供崩溃恢复。
    * 消灭旧缺陷「压缩结果瞬态、每步重复调摘要 LLM」（审计 P0-1）。
@@ -81,6 +84,8 @@ export class StepContextBuilder implements StepContextPort {
       deps.attachmentRoot,
       deps.contextWindowTokens,
     );
+    this.requests = new TaskRequestProjection(deps.compactor?.estimatorOf?.() ?? new TokenEstimator(),
+      deps.contextWindowTokens, message => this.assembler.isRequest(message));
     // 阶段4-d-3-c（ADR-007 第 2 类）：注入器由组合根工厂构造、随 deps 注入（core 不现场 new）；
     // 未注入 = 注入关闭（与 enabled:false / 无工作区根同语义，零行为变更）。
     this.repoMap = deps.repoMap;
@@ -170,6 +175,7 @@ export class StepContextBuilder implements StepContextPort {
     const projectedForModel = this.shapeIfEnabled(projected, aggressive);
     const compactor = this.deps.compactor;
     let messages: ModelMessage[];
+    let summary: string | undefined;
     if (compactor === undefined) {
       messages = [...projectedForModel];
     } else {
@@ -227,11 +233,14 @@ export class StepContextBuilder implements StepContextPort {
       // 注：原先还有一支 `compacted && 游标已存在` 的「复用既有摘要」提示——它每步都写一条
       // 内容相同的 system 事件，是纯粹的逐步骤增噪声（压缩是否发生已由游标事件与 model 快照体现），
       // 故删除该分支。
-      messages = [...result.messages];
+      summary = result.summary;
+      messages = result.compacted || projectedForModel !== projected
+        ? this.requests.restore(projected, result.messages, summary) : [...result.messages];
     }
     // 动态段合并为**一条** system 尾消息：repo-map / 检索供给 / 延迟工具清单若各占一条，
     // 会让“上一条请求的尾部”有多个可变元素，前缀复用判据/真实缓存都多断几次。
     this.appendDynamicTail(messages, repoMap, retrievalText, overhead?.tools !== undefined, notices);
+    if (compactor) messages = this.requests.fit(messages, overhead, summary);
     // M88：tools 也进前缀测量（provider 前缀以 tools 开头——tools 抖动会让消息复用率
     // 照样报高值而 provider 真实命中坍塌，旧口径看不见这类失效）。
     this.prefixMeter.measure(messages, overhead?.tools, this.deps.recorder.diagnostics);

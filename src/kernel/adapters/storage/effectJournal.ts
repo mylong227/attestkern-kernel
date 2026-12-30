@@ -15,7 +15,7 @@ import { ToolIntentClassifier } from '../../util/api/intents.ts';
 import { JsonlLines } from '../../util/api/lines.ts';
 import { DurableJsonlAppender } from '../../util/api/jsonl.ts';
 import { FileLock } from '../../util/api/locks.ts';
-import { Shape } from '../../../foundation/shape/shape.ts';
+import { EffectEntryCodec } from './effectJournal/effectEntryCodec.ts';
 import { log } from '../../util/api/logging.ts';
 import { EffectJournalError } from "./effectJournal/effectJournalError.ts";
 import { EffectIdFilter } from "./effectJournal/effectIdFilter.ts";
@@ -40,6 +40,10 @@ export class EffectJournal implements EffectJournalPort {
     if (effectClass === 'pure') return undefined;
     const effectId = `${sessionId}:${call.id}`;
     if (this.hasIntent(effectId)) return effectId;
+    // 批次预检之后，前项可能刚刚超时。写入前再次核对，不让换号重发跨过未决意图。
+    if (this.dispatchStatus(call, sessionId) !== 'fresh') {
+      throw new EffectJournalError('已有相同操作的执行记录，请先对账');
+    }
     this.recordIntent({
       effectId,
       sessionId,
@@ -48,7 +52,7 @@ export class EffectJournal implements EffectJournalPort {
       effectClass,
       ...(effectClass === 'idempotent'
         ? { idempotencyKey: EffectJournal.idempotencyKeyOf(call) }
-        : {}),
+        : { argumentDigest: EffectJournal.idempotencyKeyOf(call) }),
       at: new Date().toISOString(),
     });
     return effectId;
@@ -78,25 +82,6 @@ export class EffectJournal implements EffectJournalPort {
    * 写侧自限是把「读侧上限可达」变成不变式的最小改动：正常条目 ≈ 8 KiB 上限的 1/10。
    */
   public static readonly MAX_DETAIL_CHARS = 8 * 1024;
-
-  /** 效果条目形状（外部 JSON 必须先过守卫再进入内存表）。 */
-  private static readonly INTENT_SHAPE = Shape.objectOf({
-    kind: Shape.literal('intent'),
-    effectId: Shape.matching(/\S/u),
-    sessionId: Shape.matching(/\S/u),
-    toolCallId: Shape.matching(/\S/u),
-    toolName: Shape.matching(/\S/u),
-    effectClass: Shape.literal('pure', 'idempotent', 'at_most_once', 'compensable'),
-    idempotencyKey: Shape.optional(Shape.matching(/\S/u)),
-    at: Shape.matching(/\S/u),
-  });
-  private static readonly RESULT_SHAPE = Shape.objectOf({
-    kind: Shape.literal('result'),
-    effectId: Shape.matching(/\S/u),
-    ok: Shape.isBoolean,
-    at: Shape.matching(/\S/u),
-    detail: Shape.optional(Shape.isString),
-  });
 
   private readonly intents = new Map<string, EffectIntent>();
   private readonly results = new Map<string, EffectResult>();
@@ -136,7 +121,7 @@ export class EffectJournal implements EffectJournalPort {
         this.path,
         (line) => {
           if (line.trim() === '' || DurableJsonlAppender.isTombstone(line)) return;
-          const entry = EffectJournal.parseEntry(line, this.path);
+          const entry = EffectEntryCodec.parseEntry(line, this.path);
           if (entry.kind === 'intent') {
             if (this.intents.has(entry.effectId)) {
               EffectJournal.warnDuplicate(this.path, entry.effectId, 'intent');
@@ -210,7 +195,7 @@ export class EffectJournal implements EffectJournalPort {
       throw new EffectJournalError(`duplicate effectId: ${intent.effectId}`);
     }
     const entry: EffectEntry = { kind: 'intent', ...intent };
-    if (!EffectJournal.INTENT_SHAPE(entry)) {
+    if (!EffectEntryCodec.intent(entry)) {
       throw new EffectJournalError(`invalid effect intent: ${String(intent.effectId)}`);
     }
     this.appendUnique(entry, { verifyDisk: this.intentFilter.mayContain(intent.effectId) });
@@ -233,7 +218,7 @@ export class EffectJournal implements EffectJournalPort {
       effectId,
       ok,
       at: new Date().toISOString(),
-      ...(detail !== undefined ? { detail: EffectJournal.boundedDetail(detail) } : {}),
+      ...(detail !== undefined ? { detail: EffectEntryCodec.boundedDetail(detail, EffectJournal.MAX_DETAIL_CHARS) } : {}),
     };
     const cachedIntent = this.intents.get(effectId);
     const intent = cachedIntent ?? this.intentOnDisk(effectId);
@@ -245,18 +230,14 @@ export class EffectJournal implements EffectJournalPort {
     this.registerResult(result);
   }
 
-  /**
-   * 结果摘要写侧设界（超限截断 + 显式标注，不静默丢上下文）。
-   * @param detail 原始摘要。
-   * @returns 有界摘要（≤ `MAX_DETAIL_CHARS` 字符 + 标注）。
-   */
-  private static boundedDetail(detail: string): string {
-    if (detail.length <= EffectJournal.MAX_DETAIL_CHARS) return detail;
-    const head = detail.slice(0, EffectJournal.MAX_DETAIL_CHARS);
-    // 半截代理对会让 UTF-8 编码产生替换字符——退一个码元，保证行内容仍是合法文本。
-    const safe = /[\uD800-\uDBFF]$/u.test(head) ? head.slice(0, -1) : head;
-    const dropped = detail.length - safe.length;
-    return `${safe}…[effect-journal:truncated ${String(dropped)} chars]`;
+  /** 仅已鉴权的协议恢复可关闭原挂起调用。普通审批在派发前挂起，无意图可关闭。 */
+  public closeSuspended(sessionId: string, callId: string, successor: string): void {
+    const { intent, result } = this.reconcile(callId, sessionId);
+    if (!intent) return;
+    if (intent.sessionId !== sessionId || intent.toolCallId !== callId || result) {
+      throw new EffectJournalError('挂起调用与日志不一致，拒绝重新派发');
+    }
+    this.recordResult(intent.effectId, false, `挂起调用已由 ${successor} 接续执行`);
   }
 
   /**
@@ -264,10 +245,12 @@ export class EffectJournal implements EffectJournalPort {
    * @param toolCallId 工具调用 ID。
    * @returns 对账状态（intent/result 附带）。
    */
-  public reconcile(toolCallId: string): EffectReconciliation {
-    const intent = this.byToolCallId.get(toolCallId);
+  public reconcile(toolCallId: string, sessionId?: string): EffectReconciliation {
+    const intent = this.byToolCallId.get(toolCallId)
+      ?? (sessionId === undefined ? undefined : this.intentOnDisk(`${sessionId}:${toolCallId}`));
     if (intent === undefined) return { state: 'none' };
-    const result = this.results.get(intent.effectId);
+    const result = this.results.get(intent.effectId)
+      ?? (sessionId === undefined ? undefined : this.resultOnDisk(intent.effectId));
     if (result !== undefined) return { state: 'completed', intent, result };
     if (intent.effectClass === 'idempotent' && intent.idempotencyKey !== undefined) {
       return { state: 'retry_safe', intent };
@@ -286,6 +269,35 @@ export class EffectJournal implements EffectJournalPort {
     if (state === 'completed') return 'completed-without-result';
     if (state === 'retry_safe') return 'retry-safe-idempotent';
     return 'unknown-side-effect';
+  }
+
+  /** 已完成条目可从内存淘汰，命中过滤器后仍须回查磁盘，不能误当新调用。 */
+  public dispatchStatus(call: ToolCall, sessionId: string): 'fresh' | 'pending' | 'completed' | 'conflict' {
+    const id = `${sessionId}:${call.id}`;
+    const previous = this.intents.get(id) ?? (this.intentFilter.mayContain(id) ? this.intentOnDisk(id) : undefined);
+    if (previous) {
+      const digest = previous.argumentDigest ?? previous.idempotencyKey;
+      if (previous.toolName !== call.name || previous.sessionId !== sessionId
+          || digest !== EffectJournal.idempotencyKeyOf(call)) return 'conflict';
+      return this.hasResult(id) || this.resultOnDisk(id) ? 'completed' : 'pending';
+    }
+    for (const intent of this.intents.values()) {
+      if (intent.sessionId !== sessionId || intent.toolName !== call.name || this.hasResult(intent.effectId)) continue;
+      const digest = intent.argumentDigest ?? intent.idempotencyKey;
+      if (!digest || digest === EffectJournal.idempotencyKeyOf(call)) return 'pending';
+    }
+    return 'fresh';
+  }
+
+  /** 宿主按原执行器回执核对，不暴露原始工具参数。 */
+  public pending(sessionId: string) {
+    return [...this.intents.values()]
+      .filter(intent => intent.sessionId === sessionId && !this.results.has(intent.effectId))
+      .map(intent => ({ callId: intent.toolCallId, tool: intent.toolName,
+        digest: createHash('sha256').update(Jcs.serialize([
+          intent.sessionId, intent.effectId, intent.toolCallId, intent.toolName, intent.at,
+          intent.argumentDigest ?? intent.idempotencyKey ?? null,
+        ])).digest('hex') }));
   }
 
   /** 全部条目（只读副本）。 */
@@ -376,7 +388,7 @@ export class EffectJournal implements EffectJournalPort {
       if (options.verifyDisk === true || sizeNow !== this.observedSize) {
         const duplicate = entry.kind === 'intent'
           ? this.intentOnDisk(entry.effectId) !== undefined
-          : this.resultOnDisk(entry.effectId);
+          : this.resultOnDisk(entry.effectId) !== undefined;
         if (duplicate) throw new EffectJournalError(`duplicate effect ${entry.kind}: ${entry.effectId}`);
       }
       guard();
@@ -398,14 +410,16 @@ export class EffectJournal implements EffectJournalPort {
       toolCallId: entry.toolCallId,
       toolName: entry.toolName,
       effectClass: entry.effectClass,
+      argumentDigest: entry.argumentDigest,
       ...(entry.idempotencyKey !== undefined ? { idempotencyKey: entry.idempotencyKey } : {}),
       at: entry.at,
     };
   }
 
   /** 从磁盘读取指定 result。 */
-  private resultOnDisk(effectId: string): boolean {
-    return this.scanDisk((entry) => entry.kind === 'result' && entry.effectId === effectId) !== undefined;
+  private resultOnDisk(effectId: string): EffectResult | undefined {
+    const entry = this.scanDisk(item => item.kind === 'result' && item.effectId === effectId);
+    return entry?.kind === 'result' ? entry : undefined;
   }
 
   /** 在磁盘上查找第一条匹配条目；坏行仍 fail-closed。 */
@@ -414,26 +428,9 @@ export class EffectJournal implements EffectJournalPort {
     let found: EffectEntry | undefined;
     this.lines.forEach(this.path, (line) => {
       if (found !== undefined || line.trim() === '' || DurableJsonlAppender.isTombstone(line)) return;
-      const entry = EffectJournal.parseEntry(line, this.path);
+      const entry = EffectEntryCodec.parseEntry(line, this.path);
       if (match(entry)) found = entry;
     }, EffectJournal.MAX_LINE_BYTES);
     return found;
-  }
-
-  /** 解析并校验单行效果日志。 */
-  private static parseEntry(line: string, path: string): EffectEntry {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(line);
-    } catch {
-      throw new EffectJournalError(`malformed effect journal line in ${path}`);
-    }
-    if (Shape.isObject(parsed) && typeof parsed['kind'] === 'string' &&
-        parsed['kind'] !== 'intent' && parsed['kind'] !== 'result') {
-      throw new EffectJournalError(`unknown effect entry kind in ${path}`);
-    }
-    if (EffectJournal.INTENT_SHAPE(parsed)) return parsed as EffectEntry;
-    if (EffectJournal.RESULT_SHAPE(parsed)) return parsed as EffectEntry;
-    throw new EffectJournalError(`invalid effect journal entry in ${path}`);
   }
 }

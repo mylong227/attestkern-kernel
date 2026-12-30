@@ -25,14 +25,16 @@ export class Ucb1Bandit {
    * 选择下一个臂下标（冷启动按顺序探索；之后取 UCB 最大，平局取小下标）。
    * @returns 臂下标。
    */
-  public select(): number {
+  public select(eligible?: ReadonlySet<number>): number {
     for (let index = 0; index < this.armCount; index += 1) {
+      if (eligible && !eligible.has(index)) continue;
       if (this.pulls[index] === 0) return index;
     }
     const logTotal = Math.log(Math.max(1, this.total));
-    let best = 0;
+    let best = -1;
     let bestScore = -Infinity;
     for (let index = 0; index < this.armCount; index += 1) {
+      if (eligible && !eligible.has(index)) continue;
       const pulls = this.pulls[index]!;
       const mean = this.rewards[index]! / pulls;
       const score = mean + Math.sqrt((2 * logTotal) / pulls);
@@ -41,6 +43,7 @@ export class Ucb1Bandit {
         best = index;
       }
     }
+    if (best < 0) throw new AttestError(ErrorCode.NOT_SUPPORTED, '无可用的模型候选');
     return best;
   }
 

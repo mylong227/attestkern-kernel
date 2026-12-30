@@ -14,6 +14,7 @@ import { ProvenanceTracker } from './session/provenanceTracker.ts';
 import { SupervisorHealthSignal } from '../../foundation/supervisorHealthSignal.ts';
 import { CancellationClassifier } from '../../foundation/cancellationClassifier.ts';
 import { ApprovalSuspendedError } from '../../contracts/errors/approvalSuspendedError.ts';
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { HarnessTexts } from './harnessTexts/harnessTexts.ts';
 import { CancelledError } from '../../foundation/cancelledError.ts';
@@ -119,9 +120,11 @@ export class StepToolExecutor {
 
   /** 每批独立绑定上下文与审批观察者。读类可并行，结果始终按模型调用顺序提交。 */
   public async run(calls: readonly ToolCall[], context: ToolContext): Promise<void> {
+    const events = this.deps.access.recorder.allEvents();
+    const fresh = this.effects.fresh(calls, events, context.sessionId);
+    if (!fresh.length) return;
     const batch = new ToolBatch(context, this.deps.access);
     this.auditTrail.beginBatch(context.sessionId);
-    const events = this.deps.access.recorder.allEvents();
     const provenance = EnforcementModeResolver.observes(this.provenanceMode)
       ? ProvenanceTracker.fromEvents(events)
       : undefined;
@@ -134,7 +137,7 @@ export class StepToolExecutor {
       this.auditTrail.approvalObserver(),
     );
     try {
-      await this.dispatchBatch(calls, batch, provenance);
+      await this.dispatchBatch(fresh, batch, provenance);
     } finally {
       this.pairing.clear();
       unbindApprovalObserver?.();
@@ -385,14 +388,6 @@ export class StepToolExecutor {
       // pre 可以异步等待。取消后不得开启副作用日志或进入原生执行路径。
       StepCancellation.throwIfCancelled(context.signal);
       effectId = this.effects.begin(call, context.sessionId);
-      // FFI 热路径（#66）：pre 之后才真正执行；只接管 supports() 声明的语义等价工具。
-      const nativeOutcome = await this.runNativeIfEquivalent(call, batch, hookContext);
-      if (nativeOutcome !== undefined) {
-        this.effects.finish(effectId, nativeOutcome);
-        // M59：native 路径成功同样回授来源能力（与 JS 路径同锚点语义）。
-        this.capflow?.observe(call.name);
-        return nativeOutcome;
-      }
       const writes: ReadonlySet<string> = FILE_WRITE_TOOL_NAMES;
       const tracker = this.deps.turnDiff;
       let executionContext = attested;
@@ -401,8 +396,12 @@ export class StepToolExecutor {
         const empty = tracker.isValid?.(context.sessionId) && tracker.changedCount(context.sessionId) === 0;
         executionContext = { ...attested, priorWritePaths: prior ? Object.freeze([...prior.keys()]) : empty ? [] : null };
       }
-      const result = await AgentResumeGate.withTool(call, context.sessionId, () => this.execution.execute(call, executionContext));
-      this.effects.finish(effectId, result.ok, result.error);
+      // 原生和 JS 路径共用终态判定、配对、计数和审计，超时不能解除未决意图。
+      const result = this.runNativeIfEquivalent(call, context)
+        ?? await AgentResumeGate.withTool(call, context.sessionId, () => this.execution.execute(call, executionContext));
+      if (result.ok || (result.errorCode !== TOOL_ERROR_CODE.timeout && result.errorCode !== TOOL_ERROR_CODE.executionError)) {
+        this.effects.finish(effectId, result.ok, result.error);
+      }
       // M45 校准观测：真实执行结果入校准集（parse-error / 门禁拒绝 / 委托拒绝等
       // 结构性路径在更早分支返回，不经过这里——口径与 AutonomyCalibrator 头注一致）。
       this.deps.calibration?.observeCall(call, result.ok ? 0 : 1);
@@ -436,14 +435,18 @@ export class StepToolExecutor {
     } catch (error) {
       // pre 与 post 之间异常时无法证明工具没有部分写入。
       this.deps.turnDiff?.invalidate(context.sessionId);
-      // 取消不是工具失败：不得补录 failed tool_result（那会把「用户停止」伪装成「工具出错」，
-      // 且回合会继续下一轮）。直接穿透给 TurnRunner/Agent 走取消收尾。
-      if (ToolExecutionGuard.isCancellation(error)) throw error;
+      if (ToolExecutionGuard.isCancellation(error)) {
+        // 只有已登记派发意图的副作用需要保留中断配对。不能据此向日志写入失败终态。
+        if (effectId !== undefined && !this.pairing.hasResult(call.id)) {
+          this.pairing.stageFailure(call, HarnessTexts.runtime('interruptedToolMessage'));
+        }
+        throw error;
+      }
       if (ApprovalSuspendedError.is(error)) {
         this.deps.access.recorder.toolCall(call.id, call.name, call.arguments);
         throw error;
       }
-      this.effects.finish(effectId, false, ErrorMessage.of(error));
+      // 没有收到执行器终态时，只补齐会话失败事件，保留未决意图供宿主核对。
       if (!recorded) {
         // 2026-11-07 审计 P1-23：`record` 可能**已暂存 toolResult 之后**才抛错
         // （例如附件外置/监督上报阶段）。此时再补录会落下同 callId 的第二条 tool_result。
@@ -517,18 +520,6 @@ export class StepToolExecutor {
   }
 
   /**
-   * 原生执行（仅当后端声明该工具语义等价时）。
-   *
-   * 2026-10-21：`--native` 默认开，而内核 fs.* 与 JS 工具语义不等价（offset/limit、行号、
-   * 64 MiB 上限、.bak、mkdir -p、内容账本）。真实后端的 `supports()` 恒 false；
-   * 未实现 `supports()` 的 stub 按「支持」处理，保持既有测试/嵌入方行为。
-   * 根对账失败与内部失败都抛回调用方 → 回退 JS（其根恒正确）。
-   * @param call 工具调用。
-   * @param context 工具上下文。
-   * @param hookContext 钩子上下文。
-   * @returns 原生已处理时为 `ok`；未接管（不支持/内部失败）时 undefined。
-   */
-  /**
    * 失败自纠（R32）：ENOENT 族失败结果注入工作区近似路径候选——在**结果记录前**统一执行，
    * JS 与 native 两条路径同锚（工具内文案保持原样 ⇒ 原生对等不被打破）。成功结果原样返回。
    * @param call 原始调用。
@@ -558,35 +549,28 @@ export class StepToolExecutor {
     return { ...result, error: annotated };
   }
 
-  private async runNativeIfEquivalent(
-    call: ToolCall,
-    batch: ToolBatch,
-    hookContext: ToolHookContext,
-  ): Promise<boolean | undefined> {
-    const { context } = batch;
+  /** 仅未派发或明确只读的原生调用允许回退。写入失败时无法从异常推断副作用未生效。 */
+  private runNativeIfEquivalent(call: ToolCall, context: ToolContext): ToolResult | undefined {
     const native = this.deps.native;
     if (native === undefined || call.name === TOOL_NAMES.shell) return undefined;
     // 回滚走会话侧 CheckpointManager（截断语义），native FFI 不接管——被接管的话
     // native 路径会在截断后的日志上落悬空 tool_result（2026-11-03 盘点 BLOCKER 修复）。
     if (call.name === TOOL_NAMES.rollback) return undefined;
     if (native.supports?.(call.name) === false) return undefined;
-    let nativeResult: ToolResult | undefined;
+    let dispatched = false;
     try {
       native.syncWorkspaceRoot?.(context.workspaceRoot);
-      nativeResult = native.runTool(call, context.sessionId);
-    } catch {
+      dispatched = true;
+      const result = native.runTool(call, context.sessionId);
+      if (result?.callId !== call.id || typeof result.ok !== 'boolean') {
+        throw new AttestError(ErrorCode.CONFLICT, '原生工具缺少对应调用的结果');
+      }
+      return result;
+    } catch (error) {
+      if (ToolExecutionGuard.isCancellation(error)
+          || (dispatched && call.name !== TOOL_NAMES.readFile && call.name !== TOOL_NAMES.listDir)) throw error;
       this.deps.access.recorder.diagnostics?.debug('tool.native.fallback', { tool: call.name, callId: call.id });
+      return undefined;
     }
-    if (nativeResult === undefined) return undefined;
-    batch.noteOutput(nativeResult);
-    await this.resultRecorder.record(call.name, this.enrichFailure(call, nativeResult, context), context.sessionId);
-    await this.resultRecorder.postHook(hookContext, call, nativeResult);
-    this.resultRecorder.invalidateRepoMap(call, nativeResult);
-    // 2026-11-11 审计 P2：native 路径与 JS 路径同为真实执行，毒工具连败口径必须一致
-    // （此前 native 失败不计数——接管路径的连败永远触发不了改道提示）。
-    this.poison.note(call.name, nativeResult.ok, nativeResult.error);
-    // M45 校准观测：native 执行结果同样入校准集（口径与 JS 路径一致）。
-    this.deps.calibration?.observeCall(call, nativeResult.ok ? 0 : 1);
-    return nativeResult.ok;
   }
 }

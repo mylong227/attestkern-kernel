@@ -3,6 +3,7 @@ import type { FileConfig } from '../../../contracts/ports/config/fileConfig.ts';
 import { ConfigError } from '../../../contracts/errors/configError.ts';
 import { MODEL_ADAPTER_IDS } from '../../../contracts/ports/model/modelAdapterId/modelAdapterIds.ts';
 import { ROUTER_STRATEGIES } from '../../../contracts/ports/model/routerStrategy.ts';
+import { ROUTE_CAPABILITIES } from '../../../contracts/ports/model/routerEntry.ts';
 import { RouterEntryPricing } from '../../adapters/model/install/pricing.ts';
 import { ConfigSectionGuard } from '../configSectionGuard.ts';
 
@@ -20,8 +21,10 @@ const perThousand = price.max(Number.MAX_VALUE / 1_000);
 const legacyPrice = z.strictObject({ inputPer1k: perThousand, outputPer1k: perThousand }).readonly();
 const urlError = '必须是 http(s) 地址';
 const contextError = '必须是正整数';
-const entry = z.strictObject({
+export const modelRouterEntrySchema = z.strictObject({
   model: nonBlank,
+  capabilities: z.array(z.enum(ROUTE_CAPABILITIES))
+    .refine(items => new Set(items).size === items.length, '能力不能重复').readonly().exactOptional(),
   adapter: nonBlank.pipe(z.enum(MODEL_ADAPTER_IDS, { error: '适配器非法' })).exactOptional(),
   provider: nonBlank.exactOptional(),
   apiKey: nonBlank.exactOptional(),
@@ -34,7 +37,7 @@ const entry = z.strictObject({
 const shapeError = '需含字符串 strategy 与数组 entries';
 const routerShape = z.strictObject({
   strategy: z.string({ error: shapeError }),
-  entries: z.array(entry, { error: shapeError }),
+  entries: z.array(modelRouterEntrySchema, { error: shapeError }),
   taskField: nonBlank.exactOptional(),
   roles: z.record(nonBlank, nonBlank, { error: '必须是「角色 → 模型名」对象' }).readonly().exactOptional(),
 }, { error: shapeError });

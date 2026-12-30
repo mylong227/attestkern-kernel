@@ -949,7 +949,8 @@ test('ModelRouter：轮询/最低成本/任务/上下文/角色/UCB1 策略与�
     strategy: 'by-context',
     entries: [entryOf('a', outputOf('A'), { maxContextTokens: 1 })],
   });
-  assert.equal((await noFit.generate(request('x'.repeat(400)))).text, 'A');
+  // R30：即使只有一个候选也必须遵守声明的窗口。
+  await assert.rejects(noFit.generate(request('x'.repeat(400))), /无可用模型候选.*context/u);
 
   const byRole = routerOf({
     strategy: 'by-role',

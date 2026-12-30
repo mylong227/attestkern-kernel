@@ -119,9 +119,15 @@ it.each([{ mode: 'task', invalid: false }, { mode: 'mrtr', invalid: false }, { m
   const pending = suspended.pendingRequests![0]!;
   expect(pending.kind).toBe(mode === 'task' ? 'task_input' : 'question');
   await first.close(); const second = await create();
+  const [unresolved] = second.kernel.agent.pendingEffects(suspended.sessionId);
+  expect(unresolved?.callId).toBe(pending.requestId);
+  await expect(second.kernel.agent.reconcileEffect(suspended.sessionId, {
+    ...unresolved!, outcome: 'succeeded',
+  })).rejects.toMatchObject({ code: 'CONFLICT' });
   const inputResponses = mode === 'task' ? { answer: 'yes' } : { consent: { accept: true, content: 'reviewed' } };
   const result = await second.kernel.resumeSuspended(suspended.sessionId, [{ requestId: pending.requestId, resumeToken: pending.resumeToken, action: 'override', overrideArgs: { inputResponses } }]);
   expect(result.interrupted).not.toBe(true);
+  expect(second.kernel.agent.pendingEffects(suspended.sessionId)).toEqual([]);
   expect(result.events.some((event) => event.type === 'tool_result' && JSON.stringify(event.payload).includes(invalid ? 'outputSchema' : 'remote-done'))).toBe(true);
   expect(transport.calls).toBe(mode === 'task' ? 1 : 2);
   if (mode === 'task') { expect(transport.gets).toBeGreaterThanOrEqual(2); expect(transport.updates).toBe(1); }

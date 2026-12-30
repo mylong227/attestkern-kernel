@@ -60,6 +60,8 @@ export interface AgentResult {
   readonly interrupted?: boolean | undefined;
   /** 挂起时的待裁决项（`interrupted:true` 时非空；其余情形缺省 undefined）。 */
   readonly pendingRequests?: readonly PendingRequest[] | undefined;
+  /** 已派发但未收到可信终态的副作用。底层执行器确认之前不可重发。 */
+  readonly pendingEffects?: readonly { readonly tool: string; readonly callId: string; readonly digest: string }[];
   /**
    * 回合**结构化停止原因**（评测回执/运维诊断的机读读面）：`converged`（模型产出结论）/
    * `max_steps` / `token_budget` / `usd_budget`（全局 USD 预算熔断）/ `cost_envelope` /

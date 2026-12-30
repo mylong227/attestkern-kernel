@@ -495,7 +495,7 @@ test('turn-runner-cost-envelope：成本信封超限停止并写事件', async (
     },
   };
   const envelope = new TurnCostEnvelope(signal, 5);
-  const { runner } = stepRunnerOf({ outcomes: ['empty'] });
+  const { runner, state } = stepRunnerOf({ outcomes: ['empty'] });
   const outcome = await runnerOf(runner, recorder, {
     maxSteps: 0,
     turnCostEnvelope: envelope,
@@ -503,6 +503,7 @@ test('turn-runner-cost-envelope：成本信封超限停止并写事件', async (
   assert.equal(outcome.truncated, true);
   // 2026-12-12 CR P2-2：成本信封熔断必须归因为 cost_envelope（旧实现记成 token_budget）。
   assert.equal(outcome.stopReason, 'cost_envelope');
+  assert.equal(state.finalizes, 0);
   assert.ok(log.byType('system').length > 0);
 });
 

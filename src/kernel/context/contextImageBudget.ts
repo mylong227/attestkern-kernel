@@ -39,7 +39,8 @@ export class ContextImageBudget {
    *   避免小窗口仍塞两张截图、大窗口又过于保守。
    * @returns 无返回值。
    */
-  public static retainRecent(messages: ModelMessage[], windowTokens?: number): void {
+  public static retainRecent(messages: ModelMessage[], windowTokens?: number,
+    onReplace?: (original: ModelMessage, retained: ModelMessage) => void): void {
     const window =
       windowTokens !== undefined && windowTokens > 0
         ? windowTokens
@@ -85,7 +86,7 @@ export class ContextImageBudget {
       const { files: _droppedFiles, images: _droppedImages, ...rest } = message;
       const keptFileNote =
         retainedFiles.length === 0 ? '' : `；另有 ${String(retainedFiles.length)} 个文件附件完整保留`;
-      messages[i] = {
+      const retained: ModelMessage = {
         ...rest,
         ...(retainedFiles.length === 0 ? {} : { files: retainedFiles }),
         content:
@@ -93,6 +94,8 @@ export class ContextImageBudget {
           `${String(names === '' ? '' : `：${String(names)}`)}；图片仍在工作区，需要时用 view_image 重新查看` +
           `${String(keptFileNote)}）`,
       };
+      messages[i] = retained;
+      onReplace?.(message, retained);
     }
   }
 

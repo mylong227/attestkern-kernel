@@ -1,4 +1,5 @@
 import { AttestError, ErrorCode } from './attestError.ts';
+import type { ModelUsage } from '../ports/model/modelUsage.ts';
 
 /**
  * 成本预算耗尽错误（#S29）：硬预算熔断时抛出，fail-closed 阻止后续模型调用。
@@ -13,6 +14,10 @@ export class BudgetExceededError extends AttestError {
   public readonly spentUsd: number;
   /** 被阻断的模型名。 */
   public readonly model: string;
+  /** 预占被拒本身不算请求，之前已经派发的请求仍需报告。 */
+  public readonly attempts: number;
+  public readonly usage: ModelUsage | undefined;
+  public readonly retryable = false;
 
   /**
    * @param message 错误信息（透传给 `AttestError`）。
@@ -20,11 +25,24 @@ export class BudgetExceededError extends AttestError {
    */
   public constructor(
     message: string,
-    info: { readonly limitUsd: number; readonly spentUsd: number; readonly model: string },
+    info: {
+      readonly limitUsd: number; readonly spentUsd: number; readonly model: string;
+      readonly attempts?: number; readonly usage?: ModelUsage | undefined;
+    },
   ) {
     super(ErrorCode.BUDGET_EXCEEDED, message);
     this.limitUsd = info.limitUsd;
     this.spentUsd = info.spentUsd;
     this.model = info.model;
+    this.attempts = info.attempts ?? 0;
+    this.usage = info.usage;
+  }
+
+  /** 路由和重试只补充已发生的用量，保留预算终止语义。 */
+  public withUsage(usage: ModelUsage | undefined, attempts: number): BudgetExceededError {
+    if (usage === this.usage && attempts === this.attempts) return this;
+    return new BudgetExceededError(this.message, {
+      limitUsd: this.limitUsd, spentUsd: this.spentUsd, model: this.model, usage, attempts,
+    });
   }
 }

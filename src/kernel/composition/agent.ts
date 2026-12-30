@@ -22,6 +22,7 @@ import { Agent as AgentLoop } from '../core/agent.ts';
 import { AgentStepAssembler } from './agentStepAssembler.ts';
 import { hostLogger } from '../util/logger.ts';
 import { hostIds } from '../util/id.ts';
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 
 export type { AgentResult };
 
@@ -30,6 +31,7 @@ export class Agent implements AgentPort {
   public readonly steering: SteeringQueue;
   private readonly loop: AgentLoop;
   private readonly checkpoints: CheckpointManager;
+  private readonly openEffects: (sessionId: string) => EffectJournal;
 
   public constructor(runtime: AttestRuntime, skills?: SkillRegistryPort) {
     const environment = runtime.envSnapshot ?? Object.freeze({ ...(runtime.host?.env.current() ?? {}) });
@@ -86,6 +88,7 @@ export class Agent implements AgentPort {
       env: environment,
     });
     const root = sections.workspace.workspaceRoot;
+    this.openEffects = sessionId => new EffectJournal(EffectJournal.pathFor(root, sessionId)).load();
     this.loop = new AgentLoop(runtime, {
       log: runtime.host?.log ?? hostLogger,
       ids: runtime.host?.ids ?? hostIds,
@@ -94,7 +97,7 @@ export class Agent implements AgentPort {
       injector,
       checkpoints: autoCheckpoints,
       longHorizon,
-      openEffects: (sessionId) => new EffectJournal(EffectJournal.pathFor(root, sessionId)).load(),
+      openEffects: this.openEffects,
       assemble: AgentStepAssembler.assemble,
     });
     this.steering = this.loop.steering;
@@ -118,6 +121,36 @@ export class Agent implements AgentPort {
 
   public reservedSessionIds(): string[] {
     return this.loop.reservedSessionIds();
+  }
+
+  /** 只展示待核对身份，结果未知不能当作失败后可重试。 */
+  public pendingEffects(sessionId: string) {
+    return this.openEffects(sessionId).pending(sessionId);
+  }
+
+  /** 单独读取核对后的真实终态；会话中的原始失败事件不可追改，日志不保存工具输出。 */
+  public effectStatus(sessionId: string, callId: string) {
+    const { intent, result } = this.openEffects(sessionId).reconcile(callId, sessionId);
+    if (intent?.sessionId !== sessionId || intent.toolCallId !== callId) return 'unknown' as const;
+    if (!result) return 'pending' as const;
+    return result.ok ? 'succeeded' as const : 'failed' as const;
+  }
+
+  /** 只供可信宿主在原执行器查询终态后调用，不派发、不修改历史事件。 */
+  public async reconcileEffect(sessionId: string, decision: {
+    readonly callId: string; readonly digest: string; readonly outcome: 'succeeded' | 'failed';
+  }): Promise<void> {
+    const { callId, digest, outcome } = decision;
+    await this.loop.reconcileEffect(sessionId, callId, () => {
+      const journal = this.openEffects(sessionId);
+      const match = journal.pending(sessionId).find(item => item.callId === callId);
+      const { intent } = journal.reconcile(callId, sessionId);
+      if (intent?.sessionId !== sessionId || intent.toolCallId !== callId
+          || !match?.digest || digest !== match.digest || (outcome !== 'succeeded' && outcome !== 'failed')) {
+        throw new AttestError(ErrorCode.CONFLICT, '缺少匹配的未决工具调用或可信终态');
+      }
+      journal.recordResult(intent.effectId, outcome === 'succeeded');
+    });
   }
 
   public classifyInterjection(sessionId: string, text: string): Promise<InterjectionDecision | undefined> {

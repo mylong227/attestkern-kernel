@@ -185,6 +185,24 @@ for (const mode of ['confirmed', 'stdout-only', 'changed-during-review', 'header
         const report = kernel.deliveryReport(result, requirements);
         const detail = JSON.stringify({ report, verification: result.verification, review: result.review, approvals, wrapped });
         assert.equal(result.persisted, true, detail);
+        if (report.deliverable && result.verification?.state === 'passed') {
+          const summary = result.verification;
+          const before = JSON.stringify(summary);
+          assert.equal(kernel.verification.forReader(summary, 1), summary);
+          assert.equal(kernel.verification.forReader(summary, 2), summary);
+          const plan = kernel.planVerification(pair || extension || split ? [file, 'sibling.cjs'] : [file]);
+          assert.equal(kernel.deliveryReport(result, { plan }).deliverable, true, detail);
+          const noPatch = { schemaVersion: 1, state: 'not-needed', reason: 'no-tracked-changes',
+            coverage: 'complete', required: true } as const;
+          for (const review of [noPatch, { ...noPatch, coverageId: summary.coverageId! }]) {
+            const forged = kernel.deliveryReport({ ...result, review }, { plan, review: true });
+            assert.equal(forged.deliverable, false);
+            assert.ok(forged.reasons.includes('review-required'));
+          }
+          const extra = { ...plan.checks[0]!, directory: 'second' };
+          assert.equal(kernel.deliveryReport(result, { plan: { ...plan, checks: [...plan.checks, extra] } }).deliverable, false);
+          assert.equal(JSON.stringify(summary), before);
+        }
         if (extension) {
           assert.equal(await readFile(sibling, 'utf8'), body, detail);
           if (mode !== 'extension-only') assert.equal(await readFile(output, 'utf8'), body);

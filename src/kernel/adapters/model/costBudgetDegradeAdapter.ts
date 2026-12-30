@@ -13,12 +13,17 @@ import type { BudgetDegradeSignal } from '../../../contracts/ports/model/budgetD
 export class CostBudgetDegradeAdapter implements BudgetDegradeSignal {
   /** 被桥接的预算计量；undefined 时降级信号恒为假。 */
   private readonly budget: CostBudget | undefined;
+  public readonly billing;
 
   /**
    * @param budget 成本预算计量（#S29）；undefined（未配置 `costBudgetUsd`）时降级信号恒为假。
    */
   public constructor(budget: CostBudget | undefined) {
     this.budget = budget;
+    this.billing = budget && Object.freeze({
+      snapshot: budget.snapshot.bind(budget),
+      reconcileUsage: budget.reconcileUsage.bind(budget),
+    });
   }
 
   /**

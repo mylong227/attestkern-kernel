@@ -138,7 +138,7 @@ export class KernelSentinel {
   /** budget 分区：未配置硬预算 ⇒ absent；已配置 ⇒ 花费/剩余（BudgetedModel 经哨兵输入注入，缺则只报配置）。 */
   private budgetSection(): SectionResult {
     const snapshot = this.input.budgetSnapshot;
-    const limitUsd = this.input.kernel.config.costBudgetUsd;
+    const limitUsd = snapshot?.limitUsd ?? this.input.kernel.config.costBudgetUsd;
     if (limitUsd === undefined && snapshot === undefined) {
       return { status: 'absent', problems: [] };
     }

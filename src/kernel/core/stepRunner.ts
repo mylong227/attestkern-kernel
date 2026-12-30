@@ -17,11 +17,13 @@ import type {
 } from '../../contracts/ports/model/model.ts';
 import { ModelFinishReasons } from '../../foundation/modelFinishReasons.ts';
 import { ModelCallError } from '../../contracts/errors/modelCallError.ts';
+import { BudgetExceededError } from '../../contracts/errors/budgetExceededError.ts';
 import { ContextBreakdownEstimator } from './turn/contextBreakdownEstimator.ts';
 import { TokenEstimator } from '../../foundation/tokenEstimator.ts';
 import type { StepContextPort } from './stepTypes/stepContextPort.ts';
 import { TurnTokenBudget, type TurnCallKind } from './turn/turnTokenBudget.ts';
 import { TokenBudgetExceededError } from './turn/tokenBudgetExceededError.ts';
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { StepToolExecutor } from './stepToolExecutor.ts';
 import type { ModelInvocationDeps } from './stepTypes/modelInvocationDeps.ts';
 import type { StepOutcome } from './stepTypes/stepOutcome.ts';
@@ -73,6 +75,8 @@ export class StepRunner {
   private lastToolResults: readonly LoopResultObservation[] = [];
   /** 本步模型用量（V2.1 token 预算终止用；模型未上报时为 undefined）。 */
   private lastUsage: ModelUsage | undefined;
+  /** 当前主请求已向界面投递增量，此后不能在回合层再作透明重试。 */
+  private stepStreamDelivered = false;
   /** 本步实际送出上下文的占用快照（随 model 事件落日志，UI 容量面板读实测值）。 */
   private lastContext: ModelContextSnapshot | undefined;
   /**
@@ -418,9 +422,11 @@ export class StepRunner {
     messages: readonly ModelMessage[],
     tools: readonly ToolDefinition[],
   ): Promise<ModelOutput> {
+    this.stepStreamDelivered = false;
     try {
       return await this.invoke(this.deps.model, messages, tools);
     } catch (error) {
+      if (this.stepStreamDelivered) throw error;
       const budgetBlocked = error instanceof TokenBudgetExceededError;
       if (StepRunner.isPromptTooLong(error) && this.deps.compactor !== undefined) {
         this.deps.recorder.diagnostics?.warn('model.context_overflow.recovering', { messageCount: messages.length });
@@ -435,7 +441,11 @@ export class StepRunner {
         const maxTokens = this.tokenBudget.contextLimit(this.deps.maxOutputTokens);
         if (maxTokens === undefined || maxTokens <= 0) throw error;
         this.deps.recorder.diagnostics?.warn('model.budget_exhausted.recovering', { messageCount: messages.length, maxTokens });
-        const forced = await this.contextBuilder.buildEphemeralMessages({ tools, maxTokens });
+        // 临时投影也放不下时，保留原回合错误和额度读数，供上层按预算耗尽正常收口。
+        const forced = await this.contextBuilder.buildEphemeralMessages({ tools, maxTokens }).catch((cause: unknown) => {
+          if (cause instanceof AttestError && cause.code === ErrorCode.BUDGET_EXCEEDED) throw error;
+          throw cause;
+        });
         return await this.invoke(this.deps.model, forced, tools);
       }
       if (StepRunner.isOverload(error) && this.deps.fallbackModel !== undefined) {
@@ -500,9 +510,16 @@ export class StepRunner {
           // V2.1：文本增量转发给 live sink（--stream-text 时打到 stdout）；无消费方即丢弃，行为不变。
           onText: (text) => {
             if (text !== '' && firstChunkMs === undefined) firstChunkMs = performance.now() - started;
-            if (kind === 'step') this.deps.live?.onTextDelta?.(text, this.deps.sessionId);
+            if (kind === 'step') {
+              if (text !== '') this.stepStreamDelivered = true;
+              this.deps.live?.onTextDelta?.(text, this.deps.sessionId);
+            }
           },
-          onToolInput: (delta) => { if (kind === 'step') this.deps.live?.onToolInput({ ...delta, sessionId: this.deps.sessionId }); },
+          onToolInput: delta => {
+            if (kind !== 'step') return;
+            this.stepStreamDelivered = true;
+            this.deps.live?.onToolInput({ ...delta, sessionId: this.deps.sessionId });
+          },
           onReset: (attempt) => {
             attempts = attempt;
             if (kind === 'step') this.deps.live?.onStreamReset?.(this.deps.sessionId, attempt);
@@ -513,11 +530,14 @@ export class StepRunner {
       StepCancellation.throwIfCancelled(request.signal);
       return result;
     } catch (error) {
-      if (error instanceof ModelCallError && error.usage !== undefined) {
-        failedUsage = error.usage;
-        this.tokenBudget.record(request, { usage: failedUsage, attempts: error.attempts ?? 1 }, kind);
+      if (error instanceof ModelCallError || error instanceof BudgetExceededError) {
+        attempts = error.attempts ?? attempts;
+        if (error.usage !== undefined) {
+          failedUsage = error.usage;
+          this.tokenBudget.record(request, { usage: failedUsage, attempts: error.attempts ?? 1 }, kind);
+        }
       }
-      if (error instanceof ModelCallError) attempts = error.attempts ?? attempts;
+      if (kind === 'step' && this.stepStreamDelivered && error instanceof ModelCallError) throw error.withoutRetry();
       // AbortSignal.throwIfAborted() 直接抛出 reason。仅转换该原值，保留适配器的结构化错误与用量。
       if (request.signal?.aborted && error === request.signal.reason) StepCancellation.throwIfCancelled(request.signal);
       throw error;

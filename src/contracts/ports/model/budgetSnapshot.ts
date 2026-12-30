@@ -41,9 +41,14 @@ export interface BudgetSnapshot {
    * 本次记账里 **usage 不可计量**（计数字段缺失 / null / NaN / 负数）的模型名，升序去重
    * （2026-11-08 审计 P0-3）。
    *
-   * 判读方式：非空即表示 `spentUsd` / token 累计对这些模型**偏低**——畸形字段按 0 累计
-   * （绝不把 NaN 写进快照），但「少记」这件事必须可见；调用方应据此把成本数字标注为
-   * 下界，或修复上游 usage 上报。空数组 = 本次记账全部字段可计量。
+   * 表示曾收到缺失或需要估算的用量。未结算的请求另见 pendingUsage。
    */
   readonly unmeasuredModels?: readonly string[];
+  /** 硬预算中缺少用量或单价的请求。reservedUsd 为已计估算之外的保留额，null 表示无法证明上界。 */
+  readonly pendingUsage?: readonly {
+    readonly attemptId: string;
+    readonly model: string;
+    readonly reservedUsd: number | null;
+    readonly priceSource: 'exact' | 'prefix' | 'fallback';
+  }[];
 }

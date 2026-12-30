@@ -639,7 +639,7 @@ test('WorkspaceTrust.resolve：全部权威键（数组/对象形态）都能产
     costBudgetUsd: 1,
     turnCostEnvelopeUsd: 0.5,
     costBudgetSoftRatio: 0.8,
-    costBudgetOnExceed: 'fail',
+    costBudgetOnExceed: { mode: 'fail', pendingLimit: 32 },
     modelRetry: true,
     modelRetryMaxAttempts: 3,
     modelRetryBaseDelayMs: 500,
@@ -663,6 +663,7 @@ test('WorkspaceTrust.resolve：全部权威键（数组/对象形态）都能产
     assert.notEqual(entry.summary.trim(), '', `权威键 ${entry.key} 的摘要不得为空`);
   }
   const apiKeyEntry = decision.requested.find((entry) => entry.key === 'apiKey');
+  assert.ok(decision.ignored.some(entry => entry.key === 'costBudgetOnExceed' && entry.summary.includes('32')));
   assert.equal(apiKeyEntry?.summary, '<redacted>', '凭据类摘要必须脱敏，不得回显明文');
   assert.ok(
     decision.requested.some((entry) => entry.key === 'mcpServers' && entry.summary.length > 0),

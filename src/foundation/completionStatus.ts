@@ -4,6 +4,7 @@ export interface CompletionStatus {
   readonly truncated?: boolean | undefined;
   readonly aborted?: boolean | undefined;
   readonly pendingRequests?: readonly object[] | undefined;
+  readonly pendingEffects?: readonly object[];
   readonly verification?: {
     readonly schemaVersion?: number;
     readonly coverageId?: string;

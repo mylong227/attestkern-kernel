@@ -1,9 +1,29 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
 import type { AgentResult } from '../../src/contracts/ports/runtime/agent/agentResult.ts';
 import { DeliveryReport } from '../../src/kernel/bootstrap/deliveryReport.ts';
 
 const result: AgentResult = { sessionId: 's', events: [], steps: 1, persisted: true, verificationState: 'not-run' };
+
+test('R04 真实 v1 历史夹具保持原判定，不能满足额外的目录要求', () => {
+  const fixture = JSON.parse(readFileSync(new URL('../fixtures/verification/history-v1.json', import.meta.url), 'utf8')) as {
+    samples: readonly (Pick<AgentResult, 'review' | 'verification' | 'verificationState' | 'persisted'> & {
+      readonly report: boolean; readonly mode: string;
+    })[];
+  };
+  assert.deepEqual(fixture.samples.map(sample => sample.report), [true, false, false]);
+  for (const { report, mode, ...evidence } of fixture.samples) {
+    const input = { ...result, ...evidence };
+    assert.equal(DeliveryReport.of(input, { verification: true, review: true }).deliverable, report, mode);
+    const check = { directory: '.', paths: ['answer.cjs'], source: 'configured',
+      authorization: 'required', command: 'node --test verify.cjs' } as const;
+    assert.equal(DeliveryReport.of(input, { plan: {
+      schemaVersion: 1, planId: evidence.verification!.planId!, gaps: [],
+      checks: [check, { ...check, directory: 'extra' }],
+    } }).deliverable, false);
+  }
+});
 const revision = 'b'.repeat(64);
 const check = {
   schemaVersion: 1, source: 'turn-end', reason: 'confirmed-tests', state: 'passed',
@@ -16,6 +36,20 @@ const review = {
   schemaVersion: 1, state: 'completed', coverage: 'complete', required: true,
   reason: 'reviewed-patch', revision, patchId: 'a'.repeat(64), blocking: 0, findings: 0,
 } as const;
+
+test('R04：历史粗粒度结果不能满足验证要求，未知版本和冒充单项的子报告不能静默放行', () => {
+  assert.equal(DeliveryReport.of(result, { verification: true }).deliverable, false);
+  for (const invalid of [
+    { ...check, schemaVersion: 3 }, { ...check, schemaVersion: undefined },
+    { ...check, state: 'future' }, { ...check, state: undefined }, { ...check, reason: ' ' },
+    { ...check, source: 'external' },
+    { ...check, source: 'host-check' }, { ...check, checks: [] }, { ...check, checkSetId: revision },
+  ]) {
+    const report = DeliveryReport.of({ ...result, verification: invalid as typeof check });
+    assert.equal(report.deliverable, false, JSON.stringify(invalid));
+    assert.ok(report.reasons.includes('verification-required'));
+  }
+});
 
 test('只读问答可以交付，严格任务要求同版验证与完整审查', () => {
   assert.equal(DeliveryReport.of(result).exitCode, 0);

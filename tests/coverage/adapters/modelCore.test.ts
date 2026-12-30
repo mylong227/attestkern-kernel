@@ -168,7 +168,8 @@ test('ModelRouter：by-context 排除装不下的窗口并取最小窗口；by-r
       entryOf('b', { output: outputOf('B') }, { maxContextTokens: 2 }),
     ],
   });
-  assert.equal((await tooBig.generate(requestOf([userMessage('x'.repeat(100))]))).text, 'A');
+  // R30：所有窗口均不足时禁止把请求发送给第一个不合格的模型。
+  await assert.rejects(tooBig.generate(requestOf([userMessage('x'.repeat(100))])), /无可用模型候选.*context/u);
 
   const roleRouter = routerOf({
     strategy: 'by-role',

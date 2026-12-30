@@ -15,6 +15,7 @@ import { ModelAccessProjection } from './slices/modelAccessProjection.ts';
 import { BudgetedModel, RouterEntryPricing } from '../adapters/model/install/pricing.ts';
 import { CostBudget } from '../adapters/model/api/budget.ts';
 import { ConfigError } from './configError.ts';
+import { modelRouterEntrySchema } from './configError/modelRouterValidation.ts';
 import { providerPresets } from './providerPresets.ts';
 import { KernelEnv } from './kernelEnv.ts';
 import type { UnconfiguredModelInfo } from '../../contracts/ports/config/unconfiguredModelInfo.ts';
@@ -158,6 +159,26 @@ export class ConfigBuilder {
     return this.decorateModel(inner, partial, partial.modelRouter ? undefined : budget);
   }
 
+  /** 显式备用端口也走候选过滤和同一账本。只暴露端口实际提供的流式能力。 */
+  public buildFallback(port: AttestConfig['fallbackModel'], budget: CostBudget | undefined): AttestConfig['fallbackModel'] {
+    if (!port) return undefined;
+    const validated = modelRouterEntrySchema.safeParse({
+      model: port.name,
+      ...(port.capabilities === undefined ? {} : { capabilities: port.capabilities }),
+      ...(port.maxContextTokens === undefined ? {} : { maxContextTokens: port.maxContextTokens }),
+    });
+    if (!validated.success) throw new ConfigError('fallbackModel 名称、能力或上下文上限非法');
+    const { model, capabilities, maxContextTokens } = validated.data;
+    const adapter = budget && budget.limitUsd > 0 ? new BudgetedModel(port, budget) : port;
+    const router = new ModelRouter({
+      strategy: 'round-robin', entries: [{ model, capabilities, maxContextTokens, adapter }],
+    });
+    return {
+      name: model, capabilities, maxContextTokens, generate: router.generate.bind(router),
+      ...(port.stream ? { stream: router.stream.bind(router) } : {}),
+    };
+  }
+
   /**
    * 给模型端口套上重试 / 熔断 / 预算装饰链（主模型与独立审查模型共用同一口径）。
    *
@@ -215,7 +236,7 @@ export class ConfigBuilder {
       const adapter = this.buildRouterAdapter(entry, unconfigured, providerPresetOverrides);
       return {
         adapter: budget ? new BudgetedModel(adapter, budget, undefined, entry.model) : adapter,
-        model: entry.model, maxContextTokens: entry.maxContextTokens,
+        model: entry.model, maxContextTokens: entry.maxContextTokens, capabilities: entry.capabilities,
         ...(entry.pricing === undefined ? {} : { pricing: RouterEntryPricing.normalize(entry.pricing) }),
       };
     });

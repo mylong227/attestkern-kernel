@@ -23,6 +23,7 @@ export class CompletionEvidence {
     }),
   });
   private static readonly patch = Shape.objectOf({
+    coverageId: Shape.optional(CompletionEvidence.digest),
     schemaVersion: Shape.literal(1), state: Shape.literal('completed', 'findings'),
     required: Shape.isBoolean, coverage: Shape.literal('complete'), reason: Shape.literal('reviewed-patch'),
     patchId: CompletionEvidence.digest, revision: CompletionEvidence.digest,
@@ -46,6 +47,18 @@ export class CompletionEvidence {
     })),
   });
 
+  /** 宿主分发与交付读取共用版本判定，不给局部证据降级。 */
+  public static canDistribute(value: unknown, version: number | undefined): boolean {
+    if (!Shape.isObject(value) || (version !== 1 && version !== 2)
+        || typeof value['reason'] !== 'string' || !value['reason'].trim()
+        || !Shape.literal('not-run', 'inconclusive', 'failed', 'passed', 'stale', 'cancelled')(value['state'])) return false;
+    if (value['schemaVersion'] === 1) {
+      if (!Shape.literal('after-write', 'turn-end', 'legacy', 'checklist', 'none')(value['source'])
+          || value['checks'] !== undefined || value['checkSetId'] !== undefined) return false;
+    } else if (value['schemaVersion'] !== 2 || version !== 2 || value['source'] !== 'host-plan') return false;
+    return value['state'] !== 'passed' || this.confirmed(value);
+  }
+
   public static confirmed(value: unknown): boolean {
     if (!this.plan(value)) return this.confirmedRun(value);
     if (value.before !== value.revision || value.completedChecks !== value.requiredChecks
@@ -66,7 +79,8 @@ export class CompletionEvidence {
   }
 
   private static confirmedRun(value: unknown, nested = false): boolean {
-    if (!this.testRun(value) || (value.source === 'host-check') !== nested) return false;
+    if (!this.testRun(value) || (value.source === 'host-check') !== nested
+        || 'checks' in value || 'checkSetId' in value) return false;
     if (!value.planId || !value.attemptId || !value.coverageId ||
         value.completedChecks !== 1 || value.requiredChecks !== 1) return false;
     return value.before === value.revision
@@ -84,6 +98,7 @@ export class CompletionEvidence {
 
   public static noChanges(value: unknown): boolean {
     return Shape.isObject(value) && value['schemaVersion'] === 1 && value['state'] === 'not-needed'
+      && value['coverageId'] === undefined
       && value['coverage'] === 'complete' && value['reason'] === 'no-tracked-changes'
       && typeof value['required'] === 'boolean' && value['patchId'] === undefined && value['revision'] === undefined
       && value['blocking'] === undefined && value['findings'] === undefined

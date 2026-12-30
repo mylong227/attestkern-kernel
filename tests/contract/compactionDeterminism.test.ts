@@ -11,8 +11,7 @@
  *  - `m6-compaction-deterministic`：同一会话脚本跑两次，模型看到的投影逐字节相同，
  *    且压缩过程**零模型调用**（全部请求都带工具 spec——压缩摘要请求带 role:'compactor'
  *    且不带工具，用该特征证明它不再发生）；
- *  - `m6-compaction-never-drops-user`：user 请求被折叠进 head 后，其原文仍经重建摘要
- *    存活于后续每一轮投影。
+ *  - `m6-compaction-never-drops-user`：user 请求被折叠进 head 后，仍按原角色保留请求。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -131,8 +130,7 @@ test('m6-compaction-deterministic：压缩过程零模型调用', async () => {
 
 test('m6-compaction-never-drops-user：user 请求被折叠后原文仍存活于投影', async () => {
   const outcome = await runOnce();
-  // 压缩触发后：重建摘要以【任务目标（用户原始请求）】前缀注入投影，此后 user 请求
-  // 不再以独立消息存在也永不消失。断言两层：
+  // 用重建摘要识别已触发的压缩，用户原文另以独立消息保留。断言两层：
   //  1) 存在带重建摘要标记的投影（压缩真实发生过，不是 mock）；
   //  2) 最后一条主循环投影含 user 原文（修复前：可产出零 user 消息的压缩结果）。
   const withRebuiltSummary = outcome.projections.filter((projection) =>

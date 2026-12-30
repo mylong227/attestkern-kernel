@@ -12,6 +12,18 @@ export class VerificationScope {
     return this.digest(JSON.stringify([...new Set(paths.map(path => path.replaceAll('\\', '/')))].sort()));
   }
 
+  /** 从宿主保存的原计划独立计算范围，避免只信任报告的自报计数。 */
+  public static planned(planId: string, checks: readonly {
+    readonly directory: string; readonly command: string; readonly paths: readonly string[];
+  }[]) {
+    const paths = checks.flatMap(check => check.paths);
+    const coverageId = this.paths(paths);
+    const items = checks.map(check => ({
+      directory: check.directory, commandId: this.digest(check.command), coverageId: this.paths(check.paths),
+    }));
+    return { paths, coverageId, checkSetId: this.checks(planId, coverageId, items) };
+  }
+
   public static checks(planId: string, coverageId: string, checks: readonly {
     readonly directory: string; readonly commandId: string; readonly coverageId: string;
   }[]): string {

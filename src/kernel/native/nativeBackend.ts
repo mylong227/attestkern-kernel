@@ -1,6 +1,6 @@
 // 原生后端（FFI 接入真实 agent 循环 #66）：把**语义等价**的工具执行（含审批→沙箱→执行
-// 全链）路由到 Rust 内核 in-process，TS 侧 recorder 仍为事件源。内核不可用或内部失败时，
-// 调用方（StepRunner）自动回退 JS 路径——fail-closed，绝不静默丢弃工具调用。
+// 全链）路由到 Rust 内核 in-process，TS 侧 recorder 仍为事件源。未派发或只读时允许回退，
+// 写入派发后丢失确认则先对账。
 // 2026-11-28（PLAN-2026-11-M R10-R12）：fs 三工具已达成**逐字节对等**——差分基座
 // `npm run native:parity` 14 条用例（含错误文案、行号脚注、[d]/[f] 行格式、.bak/无变化
 // 跳写）全部 PARITY，据此放行；差分用例进入放行 enforce（声明对等的工具行为漂移即红）。
@@ -146,7 +146,7 @@ export class NativeBackend implements NativeToolRunner {
 
   /** 经 Rust 内核走 审批→沙箱→执行 全链。
    * - 业务拒绝（rejected）：返回 ok:false + 拒绝原因，不抛错（合法结果）。
-   * - 内核内部失败（ok:false 且未 rejected）：抛错，交由调用方回退 JS 路径。
+   * - 内核内部失败（ok:false 且未 rejected）：抛错，调用方按派发状态及操作性质处理。
    * - 账本（可选注入）：`write_file` 写前全局基线预检（外部改动 ⇒ 拒绝，镜像 TS 写冲突
    *   保护）；读写成功后 observe/remember 补记，让后续 TS 写类工具的冲突检测不失真。
    * @param call 工具调用（名称经别名桥翻译，参数与调用 id 原样透传）。

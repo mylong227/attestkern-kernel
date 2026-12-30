@@ -19,6 +19,7 @@ export class BudgetModelAssembler {
     readonly costBudget: CostBudget | undefined;
     readonly budgetDegrade: BudgetDegradeSignal | undefined;
     readonly model: ModelPort;
+    readonly fallbackModel: AttestConfig['fallbackModel'];
     readonly reviewerModel: ModelPort | undefined;
   } {
     const costBudget = BudgetModelAssembler.buildCostBudget(partial, policy);
@@ -31,7 +32,8 @@ export class BudgetModelAssembler {
     // 单独构造一个 ModelPort，让 reviewer 与主模型**不同源**；未配置/未命中则返回 undefined，
     // Runtime 回退到主模型（仍保持干净上下文，只是不独立）。
     const reviewerModel = BudgetModelAssembler.buildReviewerModel(partial, costBudget, builder);
-    return { costBudget, budgetDegrade, model, reviewerModel };
+    const fallbackModel = builder.buildFallback(partial.fallbackModel, costBudget);
+    return { costBudget, budgetDegrade, model, fallbackModel, reviewerModel };
   }
 
   private static buildCostBudget(
@@ -68,10 +70,11 @@ export class BudgetModelAssembler {
           spentUsd: Number(snapshot.spentUsd.toFixed(6)),
         });
       },
+      typeof budget.costBudgetOnExceed === 'object' ? budget.costBudgetOnExceed.pendingLimit : undefined,
     );
   }
 
-private static buildReviewerModel(
+  private static buildReviewerModel(
     partial: AttestConfig,
     budget: CostBudget | undefined,
     builder: ConfigBuilder,

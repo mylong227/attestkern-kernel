@@ -87,6 +87,15 @@ test('全部命中价目表且用量可计量 ⇒ 两条乐观说明', async () 
   assert.deepEqual(output['unmeasuredModels'], []);
 });
 
+test('预算工具只展示待核对数，不泄露宿主对账凭据', async () => {
+  const output = await outputOf(snapshot({ unmeasuredModels: ['m'], pendingUsage: [
+    { attemptId: 'host-claim', model: 'm', priceSource: 'exact', reservedUsd: 0.2 },
+  ] }));
+  assert.equal(output['pendingUsageCount'], 1);
+  assert.match(String(output['usageNote']), /未决保留额/u);
+  assert.doesNotMatch(JSON.stringify(output), /host-claim/u);
+});
+
 test('存在未定价模型 ⇒ 明示兜底价估算与偏差风险，并列出模型名', async () => {
   const output = await outputOf(snapshot({ unpricedModels: ['local-model', 'cheap-model'] }));
   assert.match(String(output['pricingNote']), /没有价目/);

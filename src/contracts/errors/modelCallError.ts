@@ -51,13 +51,23 @@ export class ModelCallError extends AttestError {
     this.usage = opts.usage;
   }
 
+  /** 已向外投递不可撤回的增量后，所有上层都必须停止重试。 */
+  public withoutRetry(): ModelCallError {
+    if (!this.retryable) return this;
+    return this.copy(false, this.usage, this.attempts);
+  }
+
+  private copy(retryable: boolean, usage: ModelUsage | undefined, attempts: number | undefined): ModelCallError {
+    return new ModelCallError(this.message, {
+      ...(this.status === undefined ? {} : { status: this.status }), retryable,
+      attemptsExhausted: this.attemptsExhausted, attempts,
+      retryAfterMs: this.retryAfterMs, responseBody: this.responseBody, usage, cause: this.cause,
+    });
+  }
+
   /** Retain request metadata when late usage completes an already failed response. */
   public static withUsage(error: ModelCallError, usage: ModelUsage | undefined, attempts: number | undefined = error.attempts): ModelCallError {
     if (usage === undefined && attempts === error.attempts) return error;
-    return new ModelCallError(error.message, {
-      ...(error.status === undefined ? {} : { status: error.status }), retryable: error.retryable,
-      attemptsExhausted: error.attemptsExhausted, attempts, retryAfterMs: error.retryAfterMs,
-      responseBody: error.responseBody, usage, cause: error.cause,
-    });
+    return error.copy(error.retryable, usage, attempts);
   }
 }

@@ -1,4 +1,6 @@
 import type { ModelPort } from '../model/model.ts';
+import type { BudgetSnapshot } from '../model/budgetSnapshot.ts';
+import type { ModelUsage } from '../model/modelUsage.ts';
 import type { AttachmentSpillPort } from '../context/attachmentSpillPort.ts';
 import type { RepoMapContextEnginePort } from '../context/repoMapContextEnginePort.ts';
 import type { ToolResultSpillerPort } from '../context/toolResultSpillerPort.ts';
@@ -74,7 +76,13 @@ export interface ResolvedConfig extends RequiredConfig {
    * 消费点（`StepContextBuilder`）在软阈值越过后收敛检索预算。缺省（无预算）为 undefined
    * ⇒ 消费点 `?.shouldDegrade` 恒 false，零行为变更。建模为端口是为守住 `core → adapters` 架构红线。
    */
-  readonly budgetDegrade?: BudgetDegradeSignal | undefined;
+  readonly budgetDegrade?: (BudgetDegradeSignal & {
+    /** 仅可信宿主按原尝试核对迟到用量。核心消费者只接收 BudgetDegradeSignal。 */
+    readonly billing?: {
+      readonly snapshot: () => BudgetSnapshot;
+      readonly reconcileUsage: (attemptId: string, usage: ModelUsage, billedUsd?: number) => boolean;
+    } | undefined;
+  }) | undefined;
   /** LSP 代码导航端口（#S32，可选）：配置了 lsp 服务器时构造 LspProcessAdapter，否则 undefined（LSP 工具不注册）。 */
   readonly lsp?: LspPort | undefined;
   /** Agent 密码学身份端口（#S33，可选）：配置了 agentIdentity 时构造 Ed25519AgentIdentity，否则 undefined（agent_identity 工具不注册）。 */

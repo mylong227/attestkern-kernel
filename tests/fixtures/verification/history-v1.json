@@ -1,0 +1,155 @@
+{
+  "commit": "b402a482dfcce0ab53dfbf3667b8cefca18a58aa",
+  "test": "tests/contract/verifiedDelivery.test.ts",
+  "samples": [
+    {
+      "mode": "confirmed",
+      "verification": {
+        "schemaVersion": 1,
+        "source": "after-write",
+        "commandId": "4023d4cf1d08d1254556623a5b6377c9004f7c3c668932071d06f91fee1b73d0",
+        "attemptId": "160d5e17-fcb6-4ade-8446-4d592654ad83",
+        "coverageId": "7c303554f432beb3bdce124f2eefeb503298537ab4272763b62ad34d35f02400",
+        "scope": "workspace-command",
+        "directory": ".",
+        "before": "bc23de28c69cf220d8d1b863a7add28d54bf56c5657b5c813639f844a8ca039f",
+        "revision": "bc23de28c69cf220d8d1b863a7add28d54bf56c5657b5c813639f844a8ca039f",
+        "exitCode": 0,
+        "truncated": false,
+        "counts": {
+          "runner": "node-test",
+          "total": 1,
+          "passed": 1,
+          "failed": 0
+        },
+        "state": "passed",
+        "reason": "confirmed-tests",
+        "planId": "62c3ac5546e21c44b2f884c3e6d45f3e4d99eba3d9c061cf8431f56db40be357",
+        "remainingRuns": 1,
+        "requiredChecks": 1,
+        "completedChecks": 1,
+        "isolationPolicyVersion": "fixture-v1"
+      },
+      "review": {
+        "schemaVersion": 1,
+        "required": false,
+        "patchId": "1f7bd3716ec721660e567ec8d96289d8da97d436fe475fd06734333f9c99c09f",
+        "reviewer": "shared-port",
+        "findings": 0,
+        "blocking": 0,
+        "severities": {
+          "blocker": 0,
+          "major": 0,
+          "minor": 0,
+          "nit": 0
+        },
+        "revision": "bc23de28c69cf220d8d1b863a7add28d54bf56c5657b5c813639f844a8ca039f",
+        "state": "completed",
+        "coverage": "complete",
+        "reason": "reviewed-patch"
+      },
+      "verificationState": "not-run",
+      "persisted": true,
+      "report": true
+    },
+    {
+      "mode": "stdout-only",
+      "verification": {
+        "schemaVersion": 1,
+        "source": "after-write",
+        "commandId": "4023d4cf1d08d1254556623a5b6377c9004f7c3c668932071d06f91fee1b73d0",
+        "attemptId": "de6fe052-79bc-49f3-b008-31c89cc61d1c",
+        "scope": "workspace-command",
+        "directory": ".",
+        "before": "cbceacefc40940ca5626fdf9039807ac6ba7b1414f451b8c462af13f620a192f",
+        "revision": "cbceacefc40940ca5626fdf9039807ac6ba7b1414f451b8c462af13f620a192f",
+        "exitCode": 0,
+        "truncated": false,
+        "counts": {
+          "runner": "node-test",
+          "total": 1,
+          "passed": 1,
+          "failed": 0
+        },
+        "state": "inconclusive",
+        "reason": "unconfirmed-output",
+        "planId": "62c3ac5546e21c44b2f884c3e6d45f3e4d99eba3d9c061cf8431f56db40be357",
+        "remainingRuns": 1,
+        "requiredChecks": 1,
+        "completedChecks": 0,
+        "isolationPolicyVersion": "fixture-v1"
+      },
+      "review": {
+        "schemaVersion": 1,
+        "required": false,
+        "patchId": "1f7bd3716ec721660e567ec8d96289d8da97d436fe475fd06734333f9c99c09f",
+        "reviewer": "shared-port",
+        "findings": 0,
+        "blocking": 0,
+        "severities": {
+          "blocker": 0,
+          "major": 0,
+          "minor": 0,
+          "nit": 0
+        },
+        "revision": "cbceacefc40940ca5626fdf9039807ac6ba7b1414f451b8c462af13f620a192f",
+        "state": "completed",
+        "coverage": "complete",
+        "reason": "reviewed-patch"
+      },
+      "verificationState": "not-run",
+      "persisted": true,
+      "report": false
+    },
+    {
+      "mode": "changed-during-review",
+      "verification": {
+        "schemaVersion": 1,
+        "source": "after-write",
+        "commandId": "4023d4cf1d08d1254556623a5b6377c9004f7c3c668932071d06f91fee1b73d0",
+        "attemptId": "5cc31cb5-accf-4286-b794-3721080667b8",
+        "coverageId": "7c303554f432beb3bdce124f2eefeb503298537ab4272763b62ad34d35f02400",
+        "scope": "workspace-command",
+        "directory": ".",
+        "before": "47a73fb1a31a6a9fb2af97ff0d036d01feca40b6a5e6678ff4d1a21c4cb0ca7e",
+        "revision": "47a73fb1a31a6a9fb2af97ff0d036d01feca40b6a5e6678ff4d1a21c4cb0ca7e",
+        "exitCode": 0,
+        "truncated": false,
+        "counts": {
+          "runner": "node-test",
+          "total": 1,
+          "passed": 1,
+          "failed": 0
+        },
+        "state": "stale",
+        "reason": "final-revision-unconfirmed",
+        "planId": "62c3ac5546e21c44b2f884c3e6d45f3e4d99eba3d9c061cf8431f56db40be357",
+        "remainingRuns": 1,
+        "requiredChecks": 1,
+        "completedChecks": 0,
+        "isolationPolicyVersion": "fixture-v1"
+      },
+      "review": {
+        "schemaVersion": 1,
+        "required": false,
+        "patchId": "1f7bd3716ec721660e567ec8d96289d8da97d436fe475fd06734333f9c99c09f",
+        "reviewer": "shared-port",
+        "findings": 0,
+        "blocking": 0,
+        "severities": {
+          "blocker": 0,
+          "major": 0,
+          "minor": 0,
+          "nit": 0
+        },
+        "revision": "47a73fb1a31a6a9fb2af97ff0d036d01feca40b6a5e6678ff4d1a21c4cb0ca7e",
+        "state": "stale",
+        "coverage": "unknown",
+        "reason": "revision-changed"
+      },
+      "verificationState": "unverified",
+      "persisted": true,
+      "report": false
+    }
+  ]
+}

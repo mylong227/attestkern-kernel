@@ -1,4 +1,5 @@
 import type { ModelPort, RoutePrice } from '../model/model.ts';
+import type { RouterEntry } from '../model/routerEntry.ts';
 import type { StoragePort } from '../memory/storage/storagePort.ts';
 import type { ApprovalPort } from '../runtime/approval/approvalPort.ts';
 import type { SandboxPort } from '../runtime/sandbox/sandboxPort.ts';
@@ -78,8 +79,8 @@ export interface AttestConfig {
    */
   readonly toolCallTimeoutMs?: number | undefined;
   readonly model: ModelPort;
-  /** 备用模型（M19，可选）：主模型 529/503 过载时自动切换重试一次；不配则过载走重试/熔断路径。 */
-  readonly fallbackModel?: ModelPort | undefined;
+  /** 主模型尚未投递增量即过载时可切换一次。能力、窗口和预算检查沿用路由规则。 */
+  readonly fallbackModel?: (ModelPort & Pick<RouterEntry, 'capabilities' | 'maxContextTokens'>) | undefined;
   /**
    * `modelRouter` 某条目缺凭据时的**宿主占位端口工厂**（可选）。
    *
@@ -314,7 +315,7 @@ export interface AttestConfig {
   /** 自定义路由定价表（#S29，USD / 百万 token）：键为模型名（精确或前缀匹配），叠在默认表之上。 */
   readonly routePricing?: Record<string, RoutePrice> | undefined;
   /** 预算耗尽行为（#S29，默认 'fail'）：'fail' 抛错阻断；'warn' 仅回调不阻断（软预算，仅观测）。 */
-  readonly costBudgetOnExceed?: 'fail' | 'warn' | undefined;
+  readonly costBudgetOnExceed?: 'fail' | 'warn' | { readonly mode: 'fail'; readonly pendingLimit: number } | undefined;
   /** 软阈值比例（P5，相对硬预算，默认 {@link DEFAULT_SOFT_RATIO}）：达该比例即置位「建议降级」信号。 */
   readonly costBudgetSoftRatio?: number | undefined;
   /** 自主目标循环最大迭代次数（#S30，默认 10）：run_goal 工具与 CLI goal 子命令的默认上限。 */

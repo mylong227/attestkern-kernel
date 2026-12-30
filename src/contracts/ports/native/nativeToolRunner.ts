@@ -15,7 +15,7 @@ export interface NativeToolRunner {
    * 真实后端应显式实现——语义不等价却接管，会把参数/输出悄悄改成另一套契约。
    */
   supports?(toolName: string): boolean;
-  /** 经 Rust 内核执行工具。内部失败（非业务拒绝）应抛错以触发 JS 回退。 */
+  /** 经 Rust 内核执行工具。派发后内部异常只允许已知只读操作回退，写入须保留未决状态。 */
   runTool(call: ToolCall, owner?: string): ToolResult;
   /** 经 Rust 内核批量估算消息 token 数（单次 FFI 往返）。可选，缺省回退 JS。 */
   estimateTokens?(messages: readonly { content: string }[]): number;

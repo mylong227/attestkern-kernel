@@ -7,6 +7,31 @@ import { RetryingModel } from '../../src/kernel/adapters/model/retryingModel.ts'
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
 import type { ModelPort } from '../../src/contracts/ports/model/model.ts';
 
+test('R31 首个增量前可重试，文本或半截工具入参已投递时必须有可撤销视图才能重放', async () => {
+  for (const point of ['before', 'text', 'tool', 'missing-reset']) {
+    let attempts = 0;
+    const provider: ModelPort = {
+      name: 'interrupted', generate: async () => ({}),
+      stream: async (_request, callbacks) => {
+        attempts++;
+        if (attempts > 1) return { text: 'complete' };
+        if (point === 'text') callbacks.onText('partial');
+        if (point === 'tool' || point === 'missing-reset') callbacks.onToolInput?.({ id: 'one', partialJson: '{"path":' });
+        throw new ModelCallError('interrupted', { retryable: true, status: 503,
+          usage: { promptTokens: 2, completionTokens: 1, totalTokens: 3 } });
+      },
+    };
+    const model = new RetryingModel(provider, { maxAttempts: 2, baseDelayMs: 0, maxDelayMs: 0, jitter: 0 });
+    const result = model.stream!({ messages: [], tools: [] }, {
+      onText: () => {}, onToolInput: () => {}, allowReplayAfterDelivery: point === 'missing-reset',
+    });
+    if (point === 'before') assert.equal((await result).usage?.promptTokens, 2);
+    else await assert.rejects(result, (error: unknown) =>
+      error instanceof ModelCallError && !error.retryable && error.usage?.completionTokens === 1);
+    assert.equal(attempts, point === 'before' ? 2 : 1);
+  }
+});
+
 test('budget summary distinguishes measured budget compliance from unknown usage', () => {
   const result = LongTaskMetrics.budgetSummary([{ maxTokens: 10, runs: [
     { ok: true, tokens: 9, wallMs: 10 }, { ok: true, tokens: 12, wallMs: 20 },

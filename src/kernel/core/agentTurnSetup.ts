@@ -62,13 +62,15 @@ export class AgentTurnSetup {
         toolCall: (callId: string, name: string, args: Record<string, unknown>): unknown =>
           AgentResumeGate.schedule({ id: callId, name, arguments: args }),
       };
-      await ResumeCommandResolver.apply(
+      const resolution = await ResumeCommandResolver.apply(
         recorderAdapter,
         deps.approvals,
         events,
         command,
         digests.get(command.requestId) ?? '',
       );
+      // 仅消费已认证、已核对原参数且确有接续调用的挂起项。普通重试无权关闭未决意图。
+      if (resolution.newCallId) deps.closeSuspended?.(command.requestId, resolution.newCallId);
       // 审计锚在落账之后（payload 里 overrideApplied 只标已应用，不重复入参正文）。
       input.recorder.turnResumed(command.requestId, command.action, command.overrideArgs);
     }

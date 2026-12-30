@@ -1,5 +1,6 @@
 /** 阶段3步骤3.4-c3-a：工作流完成判定（纯判定，零运行时依赖）归位 foundation。 */
 import { CompletionEvidence } from './completionEvidence.ts';
+import { VerificationScope } from './verificationScope.ts';
 import type { CompletionStatus } from './completionStatus.ts';
 
 /**
@@ -38,7 +39,9 @@ export class WorkflowCompletion {
     if (result.persisted !== true && (requireSave || 'persisted' in result || 'sessionId' in result)) {
       reasons.push({ code: 50, reason: result.persisted === false ? 'not-saved' : 'persistence-unknown' });
     }
-    if (result.interrupted || result.pendingRequests?.length) reasons.push({ code: 40, reason: 'suspended' });
+    if (result.interrupted || result.pendingRequests?.length || result.pendingEffects?.length) {
+      reasons.push({ code: 40, reason: 'suspended' });
+    }
     if (result.aborted || verification?.state === 'cancelled') reasons.push({ code: 40, reason: 'stopped' });
     if (verification?.reason === 'denied') reasons.push({ code: 30, reason: 'verification-denied' });
     if (verification?.state === 'failed') reasons.push({ code: 20, reason: 'tests-failed' });
@@ -50,12 +53,13 @@ export class WorkflowCompletion {
     }
     if (verification?.state === 'stale') reasons.push({ code: 10, reason: 'verification-stale' });
     if (result.truncated) reasons.push({ code: 10, reason: 'truncated' });
-    const detached = verification?.schemaVersion === 2 && (!CompletionEvidence.confirmed(verification) || !review?.coverageId
+    const incompatible = verification !== undefined && !CompletionEvidence.canDistribute(verification, 2);
+    const detached = verification?.schemaVersion === 2 && (verification.state !== 'passed' || !review?.coverageId
       || verification.coverageId !== review.coverageId || verification.revision !== review.revision
       || !CompletionEvidence.reviewed(review) || review.blocking !== 0);
     const differentFiles = review?.coverageId && verification?.state === 'passed'
       && verification.coverageId !== review.coverageId;
-    if (detached || differentFiles || (requirements.verification && !CompletionEvidence.confirmed(verification))) {
+    if (incompatible || detached || differentFiles || (requirements.verification && verification?.state !== 'passed')) {
       reasons.push({ code: 10, reason: 'verification-required' });
     }
     if (mustReview && !WorkflowCompletion.reviewed(result)) reasons.push({ code: 10, reason: 'review-required' });
@@ -65,7 +69,9 @@ export class WorkflowCompletion {
 
   private static reviewed(result: CompletionStatus): boolean {
     const { verification, review } = result;
-    if (CompletionEvidence.noChanges(review)) return true;
+    if (CompletionEvidence.noChanges(review)) {
+      return verification?.state !== 'passed' || verification.coverageId === VerificationScope.paths([]);
+    }
     if (!CompletionEvidence.reviewed(review) || review?.blocking !== 0) return false;
     return verification?.state !== 'passed' || verification.revision === review.revision;
   }

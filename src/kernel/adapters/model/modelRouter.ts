@@ -15,6 +15,9 @@ import { ArrayAt } from '../../../foundation/arrayAt.ts';
 
 import type { ModelRouterOptions } from '../../../contracts/ports/model/modelRouterOptions.ts';
 import { Ucb1Bandit } from './ucb1Bandit.ts';
+import { ModelRouteCandidates } from './modelRouteCandidates.ts';
+import { BudgetedModel } from './budgetedModel.ts';
+import { log } from '../../util/api/logging.ts';
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
@@ -71,30 +74,52 @@ export class ModelRouter implements ModelPort {
   }
 
   private route(request: ModelRequest, callbacks?: StreamCallbacks): Promise<ModelOutput> {
-    if (this.options.strategy === 'health-fallback') return this.generateWithFallback(request, callbacks);
-    const index = this.select(request);
+    if (request.signal?.aborted) throw new CancelledModelCallError('路由前取消模型调用', undefined, 0);
+    if (request.maxOutputTokens !== undefined && (!Number.isSafeInteger(request.maxOutputTokens) || request.maxOutputTokens <= 0)) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, '模型输出上限必须为正整数');
+    }
+    const eligible = new ModelRouteCandidates(this.options.entries, request, {
+      tokens: this.estimator.reserveInput(request), streaming: callbacks !== undefined,
+    });
+    this.lastSelectionReason = '';
+    if (eligible.skipped.length) log.debug('model.route.skipped', { candidates: eligible.skipped });
+    if (!eligible.indices.length) {
+      this.lastSelectionReason = eligible.skipped.join(',');
+      throw new AttestError(ErrorCode.NOT_SUPPORTED, `无可用模型候选：${this.lastSelectionReason}`);
+    }
+    if (this.options.strategy === 'health-fallback') return this.generateWithFallback(request, eligible, callbacks);
+    const index = this.select(request, eligible);
+    if (eligible.skipped.length) {
+      this.lastSelectionReason = [this.lastSelectionReason, `selected=${index}`, ...eligible.skipped].join(' ').trim();
+    }
     const entry = ArrayAt.at(this.options.entries, index);
     const started = Date.now();
-    if (callbacks && !entry.adapter.stream) throw new AttestError(ErrorCode.NOT_SUPPORTED, `${entry.model} 不支持 stream`);
     const call = callbacks ? entry.adapter.stream!(request, callbacks) : entry.adapter.generate(request);
     return call.then((output) => {
       this.recordBandit(index, true, Date.now() - started);
-      this.account(entry.model, output.usage);
+      this.account(index, 'selected', output.usage);
       return output;
     }, (error: unknown) => {
       this.recordBandit(index, false, Date.now() - started);
-      if (error instanceof ModelCallError) this.account(entry.model, error.usage);
+      this.account(index, error instanceof BudgetExceededError ? 'budget' : 'failed',
+        error instanceof ModelCallError || error instanceof BudgetExceededError ? error.usage : undefined);
       throw error;
     });
   }
 
-  private account(model: string, usage?: ModelUsage): void {
+  private account(index: number, result: 'selected' | 'budget' | 'failed', usage?: ModelUsage): void {
+    const { model, adapter, pricing } = this.options.entries[index]!;
     if (usage) this.recordUsage(model, usage.promptTokens, usage.completionTokens);
+    // 下标在启动快照内稳定。诊断不记录端点地址、提示、提供方错误或未经脱敏的模型名。
+    log.debug('model.route.decision', {
+      index, result, priceSource: adapter instanceof BudgetedModel ? adapter.priceSource : pricing ? 'entry' : 'none',
+      promptTokens: usage?.promptTokens, completionTokens: usage?.completionTokens,
+      usageSource: !usage ? 'unknown' : usage.estimated ? 'estimated' : 'reported',
+    });
   }
 
   /**
-   * 最近一次路由理由（OBS-02）：`by-context` 写估算与选中模型，`by-role` 写角色与选中/回退模型；
-   * 其它策略为空串。
+   * 最近一次路由理由，包括原候选下标和被跳过的原因，不包含请求内容。
    * @returns 可读理由。
    */
   public get routeReason(): string {
@@ -105,21 +130,21 @@ export class ModelRouter implements ModelPort {
    * @param request 模型请求（by-task 策略需要读消息内容匹配关键词）。
    * @returns 选中的路由条目下标。
    */
-  private select(request: ModelRequest): number {
+  private select(request: ModelRequest, eligible: ModelRouteCandidates): number {
     switch (this.options.strategy) {
       case 'least-cost':
-        return this.selectLeastCost();
+        return this.selectLeastCost(eligible.indices);
       case 'by-task':
-        return this.selectByTask(request);
+        return this.selectByTask(request, eligible.indices);
       case 'by-context':
-        return this.selectByContext(request);
+        return this.selectByContext(eligible);
       case 'by-role':
-        return this.selectByRole(request);
+        return this.selectByRole(request, eligible);
       case 'ucb1':
-        return this.selectUcb1();
+        return this.selectUcb1(eligible.indices);
       case 'round-robin':
       default:
-        return this.nextRoundRobin();
+        return this.nextRoundRobin(eligible.indices);
     }
   }
 
@@ -127,8 +152,8 @@ export class ModelRouter implements ModelPort {
    * UCB1：选择「平均奖励 + 探索上界」最大的手臂。
    * @returns 选中的 entry 下标。
    */
-  private selectUcb1(): number {
-    const index = this.bandit.select();
+  private selectUcb1(indices: readonly number[]): number {
+    const index = this.bandit.select(new Set(indices));
     const stats = this.bandit.statsOf(index);
     this.lastSelectionReason =
       `ucb1 chosen=${ArrayAt.at(this.options.entries, index).model} ` +
@@ -150,7 +175,7 @@ export class ModelRouter implements ModelPort {
   }
 
   /** 仅在尚未交付增量时切换模型。成功、失败与取消都保留前序用量。 */
-  private async generateWithFallback(request: ModelRequest, callbacks?: StreamCallbacks): Promise<ModelOutput> {
+  private async generateWithFallback(request: ModelRequest, eligible: ModelRouteCandidates, callbacks?: StreamCallbacks): Promise<ModelOutput> {
     let usage: ModelUsage | undefined;
     let attempts = 0;
     let delivered = false;
@@ -163,26 +188,33 @@ export class ModelRouter implements ModelPort {
         callbacks.onToolInput?.(delta);
       },
     };
-    for (const { model, adapter } of this.options.entries) {
+    const decisions = [...eligible.skipped];
+    for (const index of eligible.indices) {
       if (request.signal?.aborted) break;
-      if (stream && !adapter.stream) continue;
+      const { adapter } = ArrayAt.at(this.options.entries, index);
       try {
         const output = await (stream ? adapter.stream!(request, stream) : adapter.generate(request));
-        this.account(model, output.usage);
+        this.account(index, 'selected', output.usage);
+        this.lastSelectionReason = [...decisions, `selected=${index}`].join(' ');
         return { ...output, usage: TokenCount.mergeUsage(usage, output.usage), attempts: attempts + (output.attempts ?? 1) };
       } catch (error) {
         failure = error;
-        const known = error instanceof ModelCallError ? error.usage : undefined;
-        this.account(model, known);
+        const known = error instanceof ModelCallError || error instanceof BudgetExceededError ? error.usage : undefined;
+        this.account(index, error instanceof BudgetExceededError ? 'budget' : 'failed', known);
         usage = TokenCount.mergeUsage(usage, known);
-        attempts += error instanceof ModelCallError ? error.attempts ?? 1 : 1;
+        decisions.push(`${index}:${error instanceof BudgetExceededError ? 'budget' : 'failed'}`);
+        this.lastSelectionReason = decisions.join(' ');
+        attempts += error instanceof ModelCallError || error instanceof BudgetExceededError ? error.attempts ?? 1 : 1;
         if (delivered || error instanceof BudgetExceededError || ModelRouter.isNonRetryable(error)) break;
       }
     }
     if (request.signal?.aborted || failure instanceof CancelledModelCallError) {
       throw new CancelledModelCallError('降级期间取消模型调用', usage, attempts);
     }
-    if (failure instanceof ModelCallError) throw ModelCallError.withUsage(failure, usage, attempts);
+    if (failure instanceof BudgetExceededError) throw failure.withUsage(usage, attempts);
+    if (failure instanceof ModelCallError) {
+      throw ModelCallError.withUsage(delivered ? failure.withoutRetry() : failure, usage, attempts);
+    }
     if (failure instanceof AttestError && !usage) throw failure;
     const status = (failure as { status?: unknown } | null)?.status;
     const message = failure instanceof Error ? failure.message : 'ModelRouter 所有 entry 均失败（fail-closed）';
@@ -225,14 +257,14 @@ export class ModelRouter implements ModelPort {
    * @param request 模型请求（读可选 role）。
    * @returns 选中的 entry 下标。
    */
-  private selectByRole(request: ModelRequest): number {
+  private selectByRole(request: ModelRequest, eligible: ModelRouteCandidates): number {
     const role = request.role;
     const requested = role === undefined ? undefined : this.options.roles?.[role];
     if (requested === undefined) {
       this.lastSelectionReason = `by-role role=${role ?? 'none'} fallback=${
-        ArrayAt.at(this.options.entries, 0).model
+        ArrayAt.at(this.options.entries, eligible.indices[0]!).model
       }`;
-      return 0;
+      return eligible.indices[0]!;
     }
     const index = this.options.entries.findIndex((entry) => entry.model === requested);
     if (index < 0) {
@@ -242,19 +274,19 @@ export class ModelRouter implements ModelPort {
       );
     }
     this.lastSelectionReason = `by-role role=${String(role)} chosen=${requested}`;
-    return index;
+    return eligible.require(index);
   }
 
   /** 选累计成本最低者；无 pricing 则回退轮询。
    * @returns 累计成本最低 entry 的下标（并列取先出现者）。
    */
-  private selectLeastCost(): number {
-    if (!this.options.entries.some((entry) => entry.pricing !== undefined)) {
-      return this.nextRoundRobin();
+  private selectLeastCost(indices: readonly number[]): number {
+    if (!indices.some(i => this.options.entries[i]!.pricing !== undefined)) {
+      return this.nextRoundRobin(indices);
     }
-    let best = 0;
+    let best = indices[0]!;
     let bestCost = Infinity;
-    for (let i = 0; i < this.options.entries.length; i += 1) {
+    for (const i of indices) {
       const cost = this.spend.get(ArrayAt.at(this.options.entries, i).model) ?? 0;
       if (cost < bestCost) {
         bestCost = cost;
@@ -271,18 +303,12 @@ export class ModelRouter implements ModelPort {
    * 2026-12-12 CR P1-4：估算改用 `TokenEstimator`（与全仓记账同一口径，CJK 按字计）。
    * 旧实现 `JSON.stringify(...).length / 4` 把中文请求低估 4 倍 ⇒ `fits` 过滤恒通过，
    * 请求被路由给装不下的模型。
-   * @param request 模型请求。
+   * @param eligible 通过能力检查且窗口充足的候选。
    * @returns 选中的 entry 下标。
    */
-  private selectByContext(request: ModelRequest): number {
-    const estimated = this.estimator.estimateMessages(request.messages);
-    const fits = this.options.entries
-      .map((entry, index) => ({ entry, index }))
-      .filter(
-        ({ entry }) => entry.maxContextTokens === undefined || entry.maxContextTokens >= estimated,
-      );
-    const pool =
-      fits.length > 0 ? fits : this.options.entries.map((entry, index) => ({ entry, index }));
+  private selectByContext(eligible: ModelRouteCandidates): number {
+    const estimated = eligible.requiredTokens;
+    const pool = eligible.indices.map(index => ({ index, entry: this.options.entries[index]! }));
     let best = pool[0]!;
     for (const candidate of pool) {
       const bestLimit = best.entry.maxContextTokens ?? Number.POSITIVE_INFINITY;
@@ -297,11 +323,11 @@ export class ModelRouter implements ModelPort {
    * @param request 模型请求（按 taskField 限定取消息文本做匹配）。
    * @returns 匹配到的 entry 下标；两类关键词都不命中时回退轮询。
    */
-  private selectByTask(request: ModelRequest): number {
+  private selectByTask(request: ModelRequest, indices: readonly number[]): number {
     const messages = this.taskMessages(request);
     const text = messages.map((message) => message.content).join('\n');
     if (BY_TASK_CODE_PATTERN.test(text)) {
-      return 0;
+      return indices[0]!;
     }
     if (BY_TASK_REASON_PATTERN.test(text)) {
       // 2026-11-07 审计 P1-41：单 entry 配置下 `return 1` 会取到 undefined（随后 TypeError）。
@@ -311,9 +337,9 @@ export class ModelRouter implements ModelPort {
           `modelRouter by-task 命中「推理」类但只配置了 1 个 entry：请在 entries 里提供第 2 个模型，或改用 single/by-context 策略`,
         );
       }
-      return 1;
+      return indices.includes(1) ? 1 : indices[0]!;
     }
-    return this.nextRoundRobin();
+    return this.nextRoundRobin(indices);
   }
 
   /** 取供 by-task 匹配的消息（taskField 限定 role，否则全部）。
@@ -330,9 +356,9 @@ export class ModelRouter implements ModelPort {
   /** 轮询取下一个下标并推进游标。
    * @returns 本轮应使用的 entry 下标（对 entries 长度取模）。
    */
-  private nextRoundRobin(): number {
-    const index = this.cursor % this.options.entries.length;
-    this.cursor += 1;
+  private nextRoundRobin(indices: readonly number[]): number {
+    const index = indices.find(i => i >= this.cursor) ?? indices[0]!;
+    this.cursor = (index + 1) % this.options.entries.length;
     return index;
   }
 }

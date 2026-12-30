@@ -10,6 +10,10 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { EffectJournal } from '../../../../src/kernel/adapters/storage/effectJournal.ts';
 
 import type { StepToolExecutor } from '../../../../src/kernel/core/stepToolExecutor.ts';
 import { LegacyStepBindings } from '../../../../src/kernel/composition/legacyStepBindings.ts';
@@ -183,6 +187,7 @@ class Fixture {
   public constructor(options: {
     readonly sessionId: string;
     readonly native?: FakeNative | undefined;
+    readonly effectJournal?: EffectJournal;
     readonly advisor?: FakeAdvisor | undefined;
     readonly capflow?: FakeCapflow | undefined;
     readonly auth?: FakeAuthLedger | undefined;
@@ -220,6 +225,7 @@ class Fixture {
       } as unknown as CalibrationFeed,
       capflow: options.capflow as unknown as CapFlowPort | undefined,
       native: options.native as unknown as NativeToolRunner | undefined,
+      effectJournal: options.effectJournal,
       failureAdvisor: options.advisor as unknown as PathSuggestionPort | undefined,
       ...(options.ctaMode === undefined ? {} : { ctaMode: options.ctaMode }),
       ...(options.auditRecords === undefined ? {} : { auditRecords: options.auditRecords }),
@@ -498,6 +504,32 @@ test('run：资源域闸失败三态（LockError / 普通异常 / 取消）', as
     () => cancelled.executor.run([cancelled.call('c1', TOOL_NAMES.shell, { command: 'ls' })], cancelled.context()),
     (error: unknown) => CancelledError.is(error),
   );
+});
+
+test('R31 原生写入确认丢失不得转派 JS，只有派发前根对齐失败才可回退', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'native-intent-'));
+  try {
+    for (const mode of ['throw', 'timeout', 'execution-error', 'mismatch', 'sync'] as const) {
+      const journal = EffectJournal.open(EffectJournal.pathFor(root, mode));
+      const native = new FakeNative();
+      let writes = 0;
+      if (mode === 'sync') native.syncFailure = new Error('root unavailable');
+      native.runTool = call => {
+        writes++;
+        if (mode === 'throw') throw new Error('reply lost');
+        if (mode === 'mismatch' || mode === 'sync') return { callId: 'wrong', ok: true };
+        return { callId: call.id, ok: false, errorCode: mode };
+      };
+      const fixture = new Fixture({ sessionId: mode, native, effectJournal: journal });
+      await fixture.executor.run([fixture.call('native-write', TOOL_NAMES.writeFile, {
+        path: 'sample.txt', content: 'one',
+      })], fixture.context());
+      assert.equal(writes, mode === 'sync' ? 0 : 1);
+      assert.equal(fixture.tools.started.length, mode === 'sync' ? 1 : 0);
+      assert.equal(journal.pending(mode).length, mode === 'sync' ? 0 : 1);
+      assert.equal(fixture.resultPayload('native-write')?.ok, mode === 'sync');
+    }
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
 
 test('run：native 接管成功 / 失败 / 抛错回退 / 不支持回退 / 特殊工具跳过', async () => {

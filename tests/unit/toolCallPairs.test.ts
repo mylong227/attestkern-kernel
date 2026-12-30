@@ -150,8 +150,11 @@ const collectedOf = async (
   events: readonly SessionEvent[],
   calls: readonly ToolCall[],
 ): Promise<readonly LoopResultObservation[]> => {
-  const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentPort(), SESSION_ID);
-  vi.spyOn(recorder, 'allEvents').mockReturnValue(events);
+  const log = new AppendOnlyEventLog();
+  const recorder = new SessionRecorder(log, new SilentPort(), SESSION_ID);
+  // 夹具模拟本步执行后的配对结果。派发前不能把这些结果当作已执行过的历史。
+  vi.spyOn(recorder, 'allEvents').mockImplementation(() =>
+    log.all().some(event => event.type === 'tool_call') ? events : []);
   const runner = new StepRunner({
     model: { name: 'scenario', generate: async () => ({ toolCalls: calls }) },
     tools: new EmptyTools(),

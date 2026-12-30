@@ -19,6 +19,8 @@ export interface AgentTurnSetupDeps {
    * completed-without-result / retry-safe-idempotent / unknown-side-effect。
    */
   resolveInterrupted?(call: { readonly callId: string; readonly name: string }): string | undefined;
+  /** 已验证的恢复命令关闭原挂起调用，新调用仍走完整审批和执行链。 */
+  closeSuspended?(callId: string, successor: string): void;
   /**
    * 长时程任务开场（可选，2026-10-24）：复杂任务或显式开关时 ensure 状态件，
    * 并把**极简** primer 注入 system（不塞回历史）。

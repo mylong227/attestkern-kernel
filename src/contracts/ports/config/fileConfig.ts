@@ -172,7 +172,7 @@ export interface FileConfig {
    */
   readonly costBudgetUsd?: number;
   /** (P5) 预算耗尽行为（默认 'fail'）：'fail' 抛错阻断；'warn' 仅观测（软预算，不阻断）。 */
-  readonly costBudgetOnExceed?: 'fail' | 'warn';
+  readonly costBudgetOnExceed?: 'fail' | 'warn' | { readonly mode: 'fail'; readonly pendingLimit: number };
   /** (P5) 软阈值比例（相对硬预算，0<r≤1，默认 0.8）：达该比例即置位「建议降级」信号。 */
   readonly costBudgetSoftRatio?: number;
   /**

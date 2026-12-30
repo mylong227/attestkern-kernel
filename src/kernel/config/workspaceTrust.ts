@@ -104,7 +104,10 @@ const AUTHORITY_SUMMARIES: Readonly<Record<string, (value: unknown) => string>> 
   costBudgetSoftRatio: (value) =>
     ReportTexts.workspaceTrust('summaryCostBudgetSoftRatio', { value: String(value) }),
   costBudgetOnExceed: (value) =>
-    ReportTexts.workspaceTrust('summaryCostBudgetOnExceed', { value: String(value) }),
+    ReportTexts.workspaceTrust('summaryCostBudgetOnExceed', {
+      value: typeof value === 'object' && value !== null && 'pendingLimit' in value
+        ? 'fail (pendingLimit=' + String(value.pendingLimit) + ')' : String(value),
+    }),
   // 模型重试旋钮（阶段 1 配置单源）：与熔断同族，未信任工作区不得改重试次数/退避。
   modelRetry: (value) =>
     ReportTexts.workspaceTrust('summaryModelRetry', { value: String(value) }),

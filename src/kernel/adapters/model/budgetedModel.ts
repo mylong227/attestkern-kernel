@@ -9,6 +9,7 @@ import { TokenEstimator } from '../../../foundation/tokenEstimator.ts';
 import { log } from '../../util/api/logging.ts';
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import type { CostBudget } from './costBudget.ts';
+import type { PriceSource } from './routePricing.ts';
 
 /**
  * @beta
@@ -23,7 +24,7 @@ import type { CostBudget } from './costBudget.ts';
  */
 export class BudgetedModel implements ModelPort {
   /**
-   * 缺省输出 token 上界（仅用于硬预算的**预占估算**）。
+   * 缺省输出 token 上界。硬预算预占与发给模型的请求使用同一上限。
    *
    * 启用 `costBudgetUsd` 但既没配 `ATTESTKERN_MAX_OUTPUT_TOKENS` 也没配回合 token 预算时，
    * 请求上没有 `maxOutputTokens` ⇒ `CostBudget` 无法给出费用上界而拒绝**每一次**调用。
@@ -41,10 +42,20 @@ export class BudgetedModel implements ModelPort {
     private readonly inner: ModelPort,
     private readonly budget: CostBudget,
     /** 预占用的输出 token 上界（缺省 {@link DEFAULT_OUTPUT_TOKEN_CAP}）。 */
-    private readonly defaultOutputTokens: number = BudgetedModel.DEFAULT_OUTPUT_TOKEN_CAP,
+    public readonly defaultOutputTokens: number = BudgetedModel.DEFAULT_OUTPUT_TOKEN_CAP,
     billingModel: string = inner.name,
   ) {
     this.name = billingModel;
+  }
+
+  /** 旧的单模型 stream 可回退到 generate，路由选择时只认底层真实能力。 */
+  public get supportsStreaming(): boolean {
+    return this.inner.stream !== undefined;
+  }
+
+  /** 路由诊断与实际扣费使用同一份定价表。 */
+  public get priceSource(): PriceSource {
+    return this.budget.priceSourceFor(this.name);
   }
 
   /**
@@ -53,7 +64,7 @@ export class BudgetedModel implements ModelPort {
    * @returns 模型输出（含 usage 供记账）
    */
   public async generate(request: ModelRequest): Promise<ModelOutput> {
-    return await this.runMetered(request, () => this.inner.generate(request));
+    return await this.runMetered(request, bounded => this.inner.generate(bounded));
   }
 
   /**
@@ -63,24 +74,31 @@ export class BudgetedModel implements ModelPort {
    * @returns 模型输出（含 usage 供记账）
    */
   public async stream(request: ModelRequest, callbacks: StreamCallbacks): Promise<ModelOutput> {
-    return await this.runMetered(request, () =>
-      this.inner.stream?.(request, callbacks) ?? this.inner.generate(request),
+    return await this.runMetered(request, bounded =>
+      this.inner.stream?.(bounded, callbacks) ?? this.inner.generate(bounded),
     );
   }
 
   private async runMetered(
-    request: ModelRequest, execute: () => Promise<ModelOutput>,
+    request: ModelRequest, execute: (bounded: ModelRequest) => Promise<ModelOutput>,
   ): Promise<ModelOutput> {
     const estimatedPrompt = this.estimator.reserveInput(request);
     // 预占必须有输出上界：请求未给时用缺省 cap，避免「只配 costBudgetUsd」让每次调用都失败。
     const outputCap = request.maxOutputTokens ?? this.defaultOutputTokens;
-    return await this.budget.runMetered(this.name, estimatedPrompt, outputCap, async () => {
+    const bounded = this.budget.blocking && request.maxOutputTokens === undefined
+      ? { ...request, maxOutputTokens: outputCap } : request;
+    return await this.budget.runMetered(this.name, estimatedPrompt, outputCap, async reservation => {
       request.signal?.throwIfAborted();
-      try { return this.account(request, await execute()); }
+      let output: ModelOutput;
+      try { output = await execute(bounded); }
       catch (error) {
-        if (error instanceof ModelCallError && error.usage !== undefined) this.budget.record(this.name, error.usage);
+        const usage = error instanceof ModelCallError ? error.usage : undefined;
+        if (!(error instanceof ModelCallError && error.attempts === 0 && !usage)) {
+          this.budget.observe(this.name, usage, reservation);
+        }
         throw error;
       }
+      return this.account(request, output, reservation);
     });
   }
 
@@ -90,9 +108,9 @@ export class BudgetedModel implements ModelPort {
    * @param out 模型输出。
    * @returns 带 usage 的输出（原样 usage 优先）。
    */
-  private account(request: ModelRequest, out: ModelOutput): ModelOutput {
+  private account(request: ModelRequest, out: ModelOutput, reservation: number): ModelOutput {
     const usage = out.usage ?? this.estimate(request, out);
-    this.budget.record(this.name, usage);
+    this.budget.observe(this.name, usage, reservation);
     if (out.usage === undefined) {
       log.warn('model.usage.estimated', {
         model: this.name,

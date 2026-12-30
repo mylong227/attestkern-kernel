@@ -223,7 +223,7 @@ describe('StepRunner 延迟加载闭环（#M1 端到端）', () => {
     recorder.user('start');
     const model = new ScriptedModel([
       { toolCalls: [call('tool_search', { query: 'beta 工具' })] },
-      { toolCalls: [call('beta', {})] },
+      { toolCalls: [{ ...call('beta', {}), id: 'c2' }] },
       { text: 'done' },
     ]);
     const step = new StepRunner({
