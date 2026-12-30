@@ -213,6 +213,7 @@ export class CachedApproval implements ApprovalPort {
       argsDigest,
       this.options.cwd ?? '',
       this.options.policyFingerprint ?? '',
+      request.organization ?? null,
     ]);
   }
 }

@@ -16,6 +16,7 @@ import { WorkflowRunner } from '../../src/kernel/autonomy/workflowRunner.ts';
 import { WorkflowRunLog } from '../../src/kernel/autonomy/workflowRunLog.ts';
 import { WorkflowWriteTargets } from '../../src/kernel/autonomy/workflowRunner/workflowWriteTargets.ts';
 import { RunWorkflowTool } from '../../src/kernel/autonomy/tools/workflow/runWorkflowTool.ts';
+import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 
 const workspace = () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'workflow-boundary-')));
@@ -148,7 +149,7 @@ test.each([true, false])('挂起写步骤恢复时重新确认上游输入，缺
   if (partial) assert.equal(write?.recovery?.sessionId, 'old-child');
 });
 
-test.each([true, false])('隔离子任务完成后仍需核对父树，公开工具提示保留补丁和实际状态 dirty=%s', async dirty => {
+const gitWorkspace = () => {
   const parent = workspace();
   const root = join(parent, 'repo');
   mkdirSync(root);
@@ -162,6 +163,45 @@ test.each([true, false])('隔离子任务完成后仍需核对父树，公开工
   writeFileSync(join(root, 'file'), 'base\n');
   git('add', '-A');
   git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--quiet', '--no-gpg-sign', '-m', 'base');
+  return root;
+};
+
+test.each(['complete', 'unrecoverable', 'not-saved', 'empty'] as const)(
+  '隔离工作流通过宿主交接补丁，活动父会话不会直接写入或交付 %s', async scenario => {
+  const root = gitWorkspace();
+  const storage = new MemoryStorage();
+  if (scenario === 'unrecoverable') writeFileSync(join(root, '.attestkern'), 'occupied');
+  if (scenario === 'not-saved') vi.spyOn(storage, 'append').mockRejectedValue(new Error('offline'));
+  const ports = portsFor(root, async directory => {
+    assert.notEqual(directory, root);
+    if (scenario !== 'empty') writeFileSync(join(directory, 'file'), 'candidate\n');
+    return result();
+  });
+  const response = await new RunWorkflowTool({
+    ...ports, storage, requireParentVerification: true,
+    sandbox: { ...ports.sandbox, rescope: () => ports.sandbox },
+  }).handle({
+    id: 'call', name: 'run_workflow', arguments: { isolate: true, spec: {
+      steps: [{ id: 'a', prompt: 'edit' }],
+    } },
+  }, { sessionId: 'parent', workspaceRoot: root });
+  assert.equal(readFileSync(join(root, 'file'), 'utf8'), 'base\n');
+  assert.equal(response.ok, scenario === 'empty', response.error);
+  if (scenario === 'empty') return;
+  assert.match(response.error ?? '', /requires-verification/);
+  assert.ok(response.error?.includes('（' + scenario + '）'), response.error);
+  if (scenario !== 'complete') return;
+  const id = /任务 ([\w-]+)（complete）/u.exec(response.error ?? '')?.[1];
+  assert.ok(id, response.error);
+  const events = await storage.load(id);
+  const saved = events.at(-1)?.payload as { handoff: { release: string; parentSessionId: string; changes: { paths: string[] } } };
+  assert.equal(saved.handoff.parentSessionId, 'parent');
+  assert.equal(saved.handoff.release, 'released');
+  assert.deepEqual(saved.handoff.changes.paths, ['file']);
+}, 45_000);
+
+test.each([true, false])('隔离子任务完成后仍需核对父树，公开工具提示保留补丁和实际状态 dirty=%s', async dirty => {
+  const root = gitWorkspace();
   if (dirty) writeFileSync(join(root, 'external'), 'user edit');
   const ports = portsFor(root, async directory => {
     assert.notEqual(directory, root);

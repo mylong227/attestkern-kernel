@@ -6,6 +6,8 @@ import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import { ResumeCommandResolver } from '../resumeCommandResolver.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { InterruptedToolCalls } from '../interruptedToolCalls.ts';
+import { RunManifestBuilder } from '../runManifestBuilder.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 import { PendingRequestFactory } from '../pendingRequestFactory.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
@@ -65,6 +67,29 @@ export class AgentResumeGate {
   public static takeApproval(sessionId: string, callId: string, kind: PendingRequestKind = 'approval'): boolean {
     const scope = AgentResumeGate.scope.getStore();
     return scope?.sessionId === sessionId && scope.approvals.delete(`${callId}:${kind}`);
+  }
+
+  /** 按挂起时点核对版本，不能误用接续时刚追加的策略或中间回合的快照。 */
+  public static assertPolicy(
+    events: readonly SessionEvent[], commands: readonly ResumeCommand[],
+    current: { readonly hash: string; readonly managed: boolean },
+  ): void {
+    const approved = new Set(commands.filter(command => command.action === 'approve').map(command => command.requestId));
+    if (!approved.size) return;
+    for (let index = events.length - 1; index >= 0 && approved.size; index--) {
+      const event = events[index]!;
+      if (event.type !== 'turn_interrupted' || !Shape.isObject(event.payload)) continue;
+      const pending = event.payload.pendingRequests;
+      if (!Shape.isArray(pending)) continue;
+      for (const item of pending) {
+        if (!Shape.isObject(item) || !Shape.isString(item.requestId) || !approved.delete(item.requestId)) continue;
+        const previous = RunManifestBuilder.previousPolicy(events.slice(0, index));
+        if (previous !== current.hash && (previous !== undefined || current.managed)) {
+          throw new AttestError(ErrorCode.RESUME_INVALID, '挂起时的授权策略已变化，请拒绝原调用并重新申请');
+        }
+      }
+    }
+    if (approved.size) throw new AttestError(ErrorCode.RESUME_INVALID, '挂起审批缺少策略关联');
   }
 
   /** 原子校验命令归属、token、digest 与重复项。@returns 带来源类别的命令快照。 */

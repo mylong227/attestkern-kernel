@@ -212,6 +212,7 @@ export class McpMethodService {
     if (denied !== undefined) {
       return mcpProtocol.toolResult(denied.output, denied.error);
     }
+    this.options.gate?.assertCurrent?.();
     const result = await this.options.tools.execute(call, this.callContextOf(context));
     // 出站体积上限：响应体先 JSON.stringify 再写 socket，超大结果没有第二道闸。
     // 2026-12-12 CR2 M1：按**字节**截断（旧实现按 UTF-16 码元 `slice`，4 字节字符可放大到 4× 上限，

@@ -233,7 +233,12 @@ export class ToolGate implements ToolGatePort {
     if (denialReason !== undefined) {
       return { callId: call.id, ok: false, error: denialReason };
     }
+    this.assertCurrent();
     return undefined;
+  }
+
+  public assertCurrent(): void {
+    this.authZenPolicy?.assertCurrent?.();
   }
 
   /** AuthZEN 策略门（可选）：只允许外部策略收紧；permit 不跳过后续内置门禁。 */
@@ -252,6 +257,7 @@ export class ToolGate implements ToolGatePort {
       if (verdict.effective === 'permit') return undefined;
       const source = verdict.external ?? verdict.floor;
       const action = verdict.effective === 'ask' ? '要求人工审批' : '拒绝';
+      if (this.authZenPolicy.organization) return `AuthZEN 组织策略${action}（${String(call.name)}）`;
       return `AuthZEN 策略${action}（${String(call.name)}）：${source.reasons.join('；') || '无理由'}；` +
         `policy=${source.policyVersion}#${source.policyHash.slice(0, 12)}`;
     } catch (error) {
@@ -335,6 +341,7 @@ export class ToolGate implements ToolGatePort {
       target,
     });
     const approval = await this.decideApproval({
+      ...(this.authZenPolicy?.organization && { organization: this.authZenPolicy.organization }),
       sessionId,
       callId: call.id,
       toolName: call.name,

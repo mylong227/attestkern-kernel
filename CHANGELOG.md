@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- **P1 第二批（R39、R40、R41）** 可在 `authZenPolicy.organization` 绑定受信发布。审批、会话恢复、子任务交接和父级集成核对组织与版本。子工作区逐轴报告隔离证据，换根失败与复制模式限制为只读。SDK 隔离工作流的写入先保留为候选，父会话空闲后由宿主调用 `kernel.verification.integrate`。只有同一父版本完成验证和审查并保存，才能报告可交付。详见[变更、兼容性与验收](docs/P1_BATCH2_RESULTS.md)。
+
 - 第一批交付检查按验证计划和读取版本逐项核对。工具执行结果不明时，宿主通过 `pendingEffects`、`effectStatus` 和 `await kernel.agent.reconcileEffect(...)` 对账。补报与执行共用会话锁，已知挂起请求仍须经 `resumeSuspended` 处理。压缩保留原始用户约束，窗口不足时停止。
 - 模型路由和显式 `fallbackModel` 共用预算，对工具、图片、文件和结构化输出要求显式能力声明。硬预算计入已派发未结算费用，可信宿主可用 `kernel.config.budgetDegrade?.billing` 查询和补报。原有 `costBudgetOnExceed` 字符串继续有效，硬预算可用对象指定未决容量。
 - 费用拦截继续抛出 `BudgetExceededError`，通过 `usage` 和 `attempts` 报告此前已发请求。全局费用或回合费用触顶后，交接使用本地文案。`ModelCallError.withoutRetry()` 让已经对外输出的失败不再触发上层重试。

@@ -1,4 +1,7 @@
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { WorkspaceGuard } from '../util/api/workspace.ts';
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import { cpSync, mkdtempSync, promises as fsp, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -73,8 +76,10 @@ export class WorktreeOps {
     const safe = this.sanitizeName(name);
     const wtPath = join(repoRoot, WORKTREE_DIR, safe);
     const branch = `attestkern-sub-${safe}`;
+    let cleanupFailed = false;
     try {
       signal?.throwIfAborted();
+      new WorkspaceGuard(repoRoot).resolveSafe(join(WORKTREE_DIR, safe));
       await this.execute('git', ['worktree', 'add', '-b', branch, wtPath], {
         cwd: repoRoot,
         timeout: GIT_TIMEOUT_MS,
@@ -83,6 +88,7 @@ export class WorktreeOps {
       return {
         path: wtPath,
         isolated: 'worktree',
+        cleanupFailed: () => cleanupFailed,
         cleanup: async () => {
           // 2026-09-22 修（审计 P3）：清理此前**在锁外**跑、且失败被静默吞掉
           // ⇒ 并发派生/结束时抢 git 锁会残留 `.attestkern-worktrees/<id>` 与 `attestkern-sub-*` 分支，
@@ -91,24 +97,16 @@ export class WorktreeOps {
             await this.execute('git', ['worktree', 'remove', '--force', wtPath], {
               cwd: repoRoot,
               timeout: GIT_TIMEOUT_MS,
-            }).catch((error: unknown) => {
-              log.warn('worktree.cleanup.failed', {
-                repoRoot,
-                path: wtPath,
-                step: 'worktree-remove',
-                error: String(error),
-              });
+            }).catch(() => {
+              cleanupFailed = true;
+              log.warn('worktree.cleanup.failed', { step: 'worktree-remove' });
             });
             await this.execute('git', ['branch', '-D', branch], {
               cwd: repoRoot,
               timeout: GIT_TIMEOUT_MS,
-            }).catch((error: unknown) => {
-              log.warn('worktree.cleanup.failed', {
-                repoRoot,
-                branch,
-                step: 'branch-delete',
-                error: String(error),
-              });
+            }).catch(() => {
+              cleanupFailed = true;
+              log.warn('worktree.cleanup.failed', { step: 'branch-delete' });
             });
           });
         },
@@ -136,6 +134,7 @@ export class WorktreeOps {
             const base = basename(src);
             return (
               base !== '.git' &&
+              base !== '.attestkern' &&
               base !== WORKTREE_DIR &&
               base !== '.attestkern-storage' &&
               base !== 'node_modules' &&
@@ -237,7 +236,10 @@ export class WorktreeOps {
    * @param wtPath 隔离工作树路径。
    * @returns 改动文件列表 + patch（无改动时两者皆空）。
    */
-  public async collectChanges(wtPath: string): Promise<WorktreeChanges> {
+  public async collectChanges(wtPath: string, base?: string): Promise<WorktreeChanges> {
+    if (base && !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(base)) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, '无效的子工作区起点');
+    }
     const exclude = this.RUNTIME_EXCLUDE.map(
       (dir) => `:(exclude)${dir}${this.PATHSPEC_GLOB}`,
     );
@@ -245,26 +247,22 @@ export class WorktreeOps {
       cwd: wtPath,
       timeout: GIT_TIMEOUT_MS,
     });
-    const status = await this.execute('git', ['status', '--porcelain', '--', '.', ...exclude], {
+    const status = await this.execute('git', ['diff', '--cached', '--name-only', '--no-renames', '-z', ...(base ? [base] : []), '--', '.', ...exclude], {
       cwd: wtPath,
       timeout: GIT_TIMEOUT_MS,
       maxBuffer: STATUS_MAX_BYTES,
     });
-    const files = status.stdout
-      .split('\n')
-      .map((line) => line.trimEnd())
-      .filter((line) => line.length > 3)
-      .map((line) => line.slice(3).trim());
+    const files = status.stdout.split('\0').filter(Boolean);
     if (files.length === 0) {
       return { files: [], patch: '', truncated: false };
     }
     try {
-      const diff = await this.execute('git', ['diff', '--cached', '--binary', 'HEAD'], {
+      const diff = await this.execute('git', ['diff', '--cached', '--binary', '--no-ext-diff', '--no-renames', base ?? 'HEAD', '--', '.', ...exclude], {
         cwd: wtPath,
         timeout: GIT_TIMEOUT_MS,
         maxBuffer: PATCH_MAX_BYTES * 2,
       });
-      if (diff.stdout.length > PATCH_MAX_BYTES) {
+      if (Buffer.byteLength(diff.stdout) > PATCH_MAX_BYTES || diff.stdout.includes('\ufffd')) {
         return { files, patch: diff.stdout.slice(0, PATCH_MAX_BYTES), truncated: true };
       }
       return { files, patch: diff.stdout, truncated: false };
@@ -285,20 +283,23 @@ export class WorktreeOps {
     workspaceRoot: string,
     sessionId: string,
     changes: WorktreeChanges,
-  ): Promise<{ readonly relativePath: string; readonly bytes: number }> {
-    const dir = join(workspaceRoot, SUBAGENT_PATCH_DIR);
+  ): Promise<{ readonly relativePath: string; readonly bytes: number; readonly digest: string }> {
+    const guard = new WorkspaceGuard(workspaceRoot);
+    const dir = guard.resolveSafe(SUBAGENT_PATCH_DIR);
     this.files.mkdir(dir, { recursive: true });
     const name = `${this.sanitizeName(sessionId)}.patch`;
-    const abs = join(dir, name);
+    const abs = guard.resolveSafe(join(SUBAGENT_PATCH_DIR, name));
+    if (abs !== join(dir, name)) throw new AttestError(ErrorCode.CONFLICT, '候选保存目录已变化');
     const body =
       `${changes.patch}\n` +
       (changes.truncated
         ? `# [attestkern] patch 因超过上限被截断（上方为前一段），完整改动请查子会话轨迹\n`
         : '');
-    this.files.write(abs, body, 'utf8');
+    this.files.write(abs, body, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
     return {
       relativePath: `${SUBAGENT_PATCH_DIR}/${name}`,
       bytes: Buffer.byteLength(body, 'utf8'),
+      digest: createHash('sha256').update(body).digest('hex'),
     };
   }
 }

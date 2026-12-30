@@ -401,6 +401,7 @@ export class ConfigBuilder {
       ...shared,
       // 子代独立持有重试和熔断状态，与父级共用解析策略和预算。
       model: this.buildModel(partial, costBudget),
+      ...(costBudget && { parentBudget: () => costBudget.snapshot() }),
       events,
       sandbox,
       approvals,

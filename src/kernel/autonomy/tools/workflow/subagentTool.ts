@@ -79,7 +79,8 @@ export class SubagentTool {
     // 失败子代理同样要回灌：它已经真实烧掉的 token 不会因为 ok=false 而消失。
     if (result.usageTokens !== undefined) context.onDerivedUsage?.(result.usageTokens);
     if (!result.ok) {
-      return { callId: call.id, ok: false, error: result.error ?? `子智能体执行失败` };
+      const id = result.handoff ? `[子智能体 ${result.sessionId}] ` : '';
+      return { callId: call.id, ok: false, error: id + (result.error ?? '子智能体执行失败') };
     }
     return { callId: call.id, ok: true, output: this.render(result) };
   }
@@ -130,6 +131,10 @@ export class SubagentTool {
    * @returns 改动提示块（可能多行）。
    */
   private renderWrites(result: SubagentResult): string {
+    if (result.handoff?.readOnlyReason === 'unbound') return '子根不能绑定执行后端，本次仅允许只读分析。';
+    if (result.handoff && (!result.handoff.persisted || result.handoff.release !== 'released')) {
+      return '子任务的存档或工作区释放未完成，禁止自动合并。';
+    }
     if (result.writesForbidden === true) {
       return (
         `ℹ️ 本次子代理在**无 git 隔离**档（copy 降级）下运行，**写类工具已被禁用**：` +
@@ -148,6 +153,10 @@ export class SubagentTool {
     }
     const truncation = result.patchTruncated === true ? `（patch 已截断，清单完整）` : '';
     const path = result.patchPath ?? `(未落盘)`;
+    if (result.handoff) {
+      return result.patchTruncated || !result.patchPath ? '隔离补丁不完整，禁止自动合并。'
+        : `主工作区尚未改动。候选补丁 ${path}，需由宿主单独审批并在父工作区验证。`;
+    }
     return (
       `⚠️ 子代理在**隔离工作树**里改动了 ${String(files.length)} 个文件${String(truncation)}，` +
       `**主工作区尚未改动**；patch 在 \`${String(path)}\`，采纳请执行 \`git apply ${String(path)}\`（或改由主会话重做）。\n` +

@@ -21,6 +21,8 @@ export interface ToolGatePort {
    * 确认门读**同一份**配置（单一来源），第三方实现不声明时由消费方回落到库级默认。
    */
   readonly approvalTimeoutMs?: number | undefined;
+  /** 在审批、排队和异步钩子之后复核组织策略有效性。 */
+  assertCurrent?(): void;
   /**
    * 门禁检查：通过返回 undefined，否则返回带具体原因的拒绝结果。
    * @param call 待裁决的工具调用（名称 + 入参）。

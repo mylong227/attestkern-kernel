@@ -1,4 +1,5 @@
 import type { McpToolObserverPort } from '../../../contracts/ports/mcp/mcpToolObserverPort.ts';
+import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import type { HostLogger } from '../../../contracts/ports/host/hostLogger.ts';
@@ -38,6 +39,7 @@ export class McpToolObservationNotifier {
         at: new Date().toISOString(),
       });
     } catch (error) {
+      if (this.observer.requiresDecisionAudit) throw new AttestError(ErrorCode.NOT_CONFIGURED, 'MCP 决策审计写入失败');
       this.logger.warn('mcp.tool_observer.decision_failed', {
         tool: call.name,
         callId: call.id,

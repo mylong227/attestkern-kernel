@@ -202,12 +202,33 @@ test('R4/p03-4：kernel 侧观察者把调用落成 tool_call + tool_result + �
   assert.equal(record?.kind, 'decision');
   assert.equal(record?.toolCallId, 'mcp-1');
   assert.equal(record?.failClosed, false);
+  assert.equal((record as { observationOnly?: boolean }).observationOnly, true);
+  assert.equal(observer.requiresDecisionAudit, true);
 
   const toolCall = events.events.find((event) => event.type === 'tool_call');
   assert.equal((toolCall?.payload as { name?: string }).name, TOOL_NAME);
   const toolResult = events.events.find((event) => event.type === 'tool_result');
   assert.equal((toolResult?.payload as { callId?: string }).callId, 'mcp-1');
   assert.equal((toolResult?.payload as { exitCode?: number }).exitCode, 1);
+});
+
+test('R39：MCP 强制审计写入失败时拒绝派发且不暴露内部异常', async () => {
+  const transport = new CaptureTransport();
+  let executions = 0;
+  const tools: ToolPort = { ...toolsOf('ok'), execute: async call => {
+    executions++;
+    return { callId: call.id, ok: true };
+  } };
+  const server = new McpServer(optionsOf(transport, tools, { toolObserver: {
+    requiresDecisionAudit: true,
+    decision: () => { throw new Error('sensitive-field'); },
+    execution: () => {},
+  } }));
+  await server.handle(callMessage(1, TOOL_NAME, {}));
+  assert.equal(executions, 0);
+  const response = transport.messages.at(-1);
+  assert.ok(response && 'error' in response && response.error);
+  assert.ok(!JSON.stringify(transport.messages).includes('sensitive-field'));
 });
 
 test('R4/p03-4：未注入观察者时保持旧行为（零事件、零审计）', async () => {

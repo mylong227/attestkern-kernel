@@ -13,6 +13,8 @@ export interface AuditDecisionRecord {
   readonly requestDigest: string;
   /** 本次决策所依据的策略快照哈希。 */
   readonly policySnapshotHash: string;
+  /** 外部事件观察器只转录门禁结果，不签发执行授权。 */
+  readonly observationOnly?: true | undefined;
   readonly result: AuditDecisionResult;
   readonly defaultApplied: 'allow' | 'deny';
   /** 不可用（unavailable）时是否按 fail-closed 拒绝。 */

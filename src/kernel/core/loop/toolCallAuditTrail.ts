@@ -69,7 +69,7 @@ export class ToolCallAuditTrail {
     this.recorder = deps.recorder;
     this.policySnapshotHash = deps.policySnapshotHash ?? '';
     this.principal = deps.auditPrincipal;
-    this.approvalAuditor = new StepApprovalAuditor(this.audit);
+    this.approvalAuditor = new StepApprovalAuditor(this.audit, this.policySnapshotHash);
   }
 
   /**

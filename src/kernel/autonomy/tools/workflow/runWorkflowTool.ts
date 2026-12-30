@@ -233,9 +233,12 @@ export class RunWorkflowTool {
    */
   private render(result: WorkflowResult): string {
     const integration = result.integration;
+    const handoff = integration?.taskId ? `，任务 ${integration.taskId}（${integration.reason}）` : '';
+    const artifact = integration?.patchPath ? `，补丁已保留在 ${integration.patchPath}` : '，没有可确认的补丁';
     const head = integration && !integration.ok
-      ? `父工作区未通过集成验收（${integration.state}）${integration.state === 'verification-failed' ? '，变更已应用，请人工核对' : ''}，补丁已保留在 ${integration.patchPath}`
-      : result.ok ? `工作流全部完成` : `工作流存在失败步骤`;
+      ? `父工作区未通过集成验收（${integration.state}）${integration.applied ? '，变更已应用，请人工核对' : '，未应用'}${handoff}${artifact}`
+      : integration?.deliverable === false ? '隔离步骤已完成，父工作区尚未严格验收'
+        : result.ok ? '工作流全部完成' : '工作流存在失败步骤';
     const resumedNote =
       result.resumed.length > 0
         ? `｜续跑复用 ${String(result.resumed.length)} 步：${String(result.resumed.join(`、`))}`

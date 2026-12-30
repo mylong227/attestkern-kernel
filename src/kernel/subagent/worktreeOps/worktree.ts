@@ -12,6 +12,7 @@ export interface Worktree {
    * - 'copy'：git 不可用或失败时的安全降级（整目录拷贝）。
    */
   readonly isolated: 'worktree' | 'copy';
+  cleanupFailed?(): boolean;
   /** 释放隔离资源（worktree 模式移除 worktree；copy 模式删除目录）。 */
   cleanup(): Promise<void>;
 }

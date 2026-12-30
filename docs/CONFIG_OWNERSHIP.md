@@ -169,7 +169,7 @@ CR-2 最初列出的 65 项已逐项复核，剩余 0 项。其中 64 项是可�
 | `selfVerify` | 安全 B | — | 显式 enabled 才创建策略 | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) 决定是否启用自验证 | [configResidual.coverage](../tests/coverage/wave7/protocols/configResidual.coverage.test.ts) |
 | `decisionEngine` | 工具 B | `decision` | 缺省关闭，shadow 和 enforce 下 trace 缺省开启 | [patchCandidatesTool](../src/kernel/adapters/tool/fs/patchCandidatesTool.ts) 决定候选补丁的裁决模式与记录 | [decisionEngineInjection](../tests/unit/decisionEngineInjection.test.ts) |
 | `decisionEnginePort` | 工具 A | — | 未提供且已开启决策模式时启动拒绝 | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) 注入候选裁决端口 | [decisionEngineInjection](../tests/unit/decisionEngineInjection.test.ts) |
-| `authZenPolicy` | 安全 A | — | 未配置无附加策略，配置须含 evaluate 和 64 位小写十六进制摘要 | [AgentPolicyInstaller](../src/kernel/security/install/agentPolicyInstaller.ts) 构造 AuthZenFloorPolicy | [authZenFloorPolicy](../tests/unit/authZenFloorPolicy.test.ts) |
+| `authZenPolicy` | 安全 A | — | 未配置无附加策略。配置须含 evaluate 和 64 位小写十六进制摘要。可选 organization 只由可信宿主提供，须启用审计与强制裁决，提供受保护的绝对登记目录、加载及撤销检查 | [AgentPolicyInstaller](../src/kernel/security/install/agentPolicyInstaller.ts) 构造 AuthZenFloorPolicy 并按需绑定组织发布 | [authZenFloorPolicy](../tests/unit/authZenFloorPolicy.test.ts)、[organizationPolicy](../tests/contract/organizationPolicy.test.ts)、[绑定检查](../tests/unit/organizationPolicyBinding.test.ts) |
 
 ### 技能、媒体与运行配置
 

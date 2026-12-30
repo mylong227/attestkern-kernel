@@ -44,6 +44,7 @@ test('必须从 Git 根创建隔离，未准备补丁不可提交，空补丁和
   assert.deepEqual(isolated.changedPaths(), ['file']);
   const merged = await isolated.commit();
   assert.equal(merged.state, 'identical');
+  assert.equal(merged.deliverable, false);
   assert.equal(existsSync(join(repo, 'file')), false);
   isolated.discard();
   assert.equal(existsSync(root), false);
@@ -52,6 +53,19 @@ test('必须从 Git 根创建隔离，未准备补丁不可提交，空补丁和
   isolated.discard();
   assert.equal(existsSync(root), false);
 });
+
+test('布尔回调可以确认应用操作，不能替代父级验收或再次应用', async () => {
+  const { root, repo } = repository();
+  const isolated = new WorkflowIsolation(root, repo, new BoundedFileObserver());
+  isolated.initializeGit();
+  writeFileSync(join(root, 'file'), 'change');
+  assert.deepEqual(isolated.changedPaths(), ['file']);
+  const report = await isolated.commit(async () => true);
+  assert.equal(report.applied, true);
+  assert.equal(report.deliverable, false);
+  await assert.rejects(isolated.commit(), { code: 'CONFLICT' });
+  isolated.discard();
+}, 45_000);
 
 test('候选文件太大、内容不可核验或核验中出现额外变更，保留补丁且不改动父树', async () => {
   const { root, repo } = repository();

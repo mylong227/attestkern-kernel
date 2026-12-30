@@ -11,6 +11,8 @@ export class IsolationGuard implements SandboxPort {
   public readonly wrapArgv?: NonNullable<SandboxPort['wrapArgv']>;
   private readonly policy: MinimumIsolation;
   private readonly boundIdentity: string | undefined;
+  private readonly children = new Map<string, IsolationGuard>();
+  private released = false;
 
   public constructor(
     private readonly inner: SandboxPort,
@@ -40,6 +42,34 @@ export class IsolationGuard implements SandboxPort {
       satisfied: evidence !== undefined && missing.length === 0 };
   }
 
+  /** 只输出经过根身份、后端、平台、时效和策略版本核验的四轴事实。 */
+  public facts() {
+    const proof = this.evidence();
+    const axes = ISOLATION_AXES.map(axis => {
+      const state = proof?.axes?.[axis];
+      return { axis, state: state === 'proven' || state === 'absent' ? state : 'unknown' } as const;
+    });
+    return {
+      axes, required: [...this.policy.required], policyVersion: this.policy.policyVersion,
+      ...(proof && { backend: proof.backend, platform: proof.platform, expiresAtMs: proof.expiresAtMs }),
+    };
+  }
+
+  /** 在委派存活期内把工具包装器、命令门禁和宿主观察绑定到同一子根。 */
+  public openChild(root: string) {
+    const key = resolve(root);
+    if (this.children.has(key) || key === resolve(this.binding.root) || this.released) {
+      throw new AttestError(ErrorCode.CONFLICT, '隔离工作区已被占用或释放');
+    }
+    const child = this.rescope(key);
+    this.children.set(key, child);
+    return { child, release: () => {
+      if (this.children.get(key) !== child) return;
+      child.released = true;
+      this.children.delete(key);
+    } };
+  }
+
   public async check(action: SandboxAction): Promise<SandboxDecision> {
     if (action.kind === 'command' && !action.toolInvocation && !this.inspect().satisfied) {
       return { allowed: false, category: 'os', reason: '当前命令的隔离证据不足或已失效' };
@@ -64,8 +94,11 @@ export class IsolationGuard implements SandboxPort {
     this.inner.releaseWrappedCommand?.(command, cwd);
   }
 
-  public rescope(root: string): SandboxPort {
+  public rescope(root: string): IsolationGuard {
+    if (this.released) throw new AttestError(ErrorCode.PERMISSION_DENIED, '隔离工作区已释放');
     if (resolve(root) === resolve(this.binding.root)) return this;
+    const child = this.children.get(resolve(root));
+    if (child) return child;
     const scoped = this.inner.rescope?.(root);
     if (!scoped) throw new AttestError(ErrorCode.PERMISSION_DENIED, '当前沙箱无法绑定新的执行根');
     return new IsolationGuard(scoped, this.policy, { ...this.binding, root });
@@ -90,6 +123,7 @@ export class IsolationGuard implements SandboxPort {
   }
 
   private evidence() {
+    if (this.released) return undefined;
     try {
       const proof = this.inner.isolationEvidence?.();
       if (!proof || !this.inner.wrapCommand || !proof.workspaceRoot

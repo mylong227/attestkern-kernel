@@ -10,7 +10,7 @@ export class StepApprovalAuditor {
   /**
    * @param audit 执行前审计记录器（可选）。
    */
-  public constructor(private readonly audit: AuditRecorderPort | undefined) {}
+  public constructor(private readonly audit: AuditRecorderPort | undefined, private readonly policySnapshotHash?: string) {}
 
   /**
    * 写一条 approval 记录。
@@ -22,6 +22,7 @@ export class StepApprovalAuditor {
     if (this.audit === undefined) return;
     this.audit.append({
       kind: 'approval',
+      ...(this.policySnapshotHash && { policySnapshotHash: this.policySnapshotHash }),
       at: new Date().toISOString(),
       approvalId: `ap:${event.callId}`,
       decisionId: `dec:${event.callId}`,

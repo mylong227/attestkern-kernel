@@ -1,4 +1,6 @@
 import { MUTATING_TOOLS } from '../core/api/toolPolicy.ts';
+import { PLAN_ALLOWED_TOOLS } from '../security/api/sandbox.ts';
+import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { SubagentRequest } from './subagentTypes.ts';
 
 /**
@@ -14,7 +16,7 @@ import type { SubagentRequest } from './subagentTypes.ts';
  */
 export class SubagentToolScope {
   /**
-   * 生成"写类工具已被禁用"的请求：`tools` 显式给出「除写类之外的全部工具」。
+   * 复制模式只保留已知读取工具，网络读取仍由原审批和沙箱裁决。无法换根时再收窄到本地读取。
    *
    * 为什么必须显式展开而不是留空：`SubagentRunner.toolViewOf` 把**缺省的 `tools`** 解释为
    * "给我工具全集"——留空等于把写类工具又放回来。
@@ -25,9 +27,16 @@ export class SubagentToolScope {
   public static writeForbidden(
     request: SubagentRequest,
     available: readonly string[],
+    reason: 'copy' | 'unbound' = 'unbound',
   ): SubagentRequest {
     const base = request.tools ?? available;
-    return { ...request, tools: base.filter((name) => !MUTATING_TOOLS.has(name)) };
+    return { ...request, tools: base.filter(name => SubagentToolScope.allowedRead(name, reason)) };
+  }
+
+  public static allowedRead(name: string, reason: 'copy' | 'unbound'): boolean {
+    return PLAN_ALLOWED_TOOLS.has(name) && !MUTATING_TOOLS.has(name)
+      && name !== TOOL_NAMES.planWrite && name !== TOOL_NAMES.planPresent
+      && (reason === 'copy' || (name !== TOOL_NAMES.webSearch && name !== TOOL_NAMES.webFetch));
   }
 
   /**

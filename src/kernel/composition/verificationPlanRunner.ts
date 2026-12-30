@@ -1,4 +1,9 @@
 import type { VerificationRequest } from '../../contracts/ports/runtime/completionGate/verificationRequest.ts';
+import type { IntegrationRequest } from '../../contracts/ports/runtime/completionGate/integrationRequest.ts';
+import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
+import { IntegrationCandidates } from './integrationCandidates.ts';
+import { ParentIntegration } from './parentIntegration.ts';
+import { RunManifestBuilder } from '../core/runManifestBuilder.ts';
 import type { VerificationSummary } from '../../contracts/ports/runtime/completionGate/verificationSummary.ts';
 import type { VerificationPlan } from '../../contracts/ports/runtime/completionGate/verificationPlan.ts';
 import type { TestCommandRunner } from '../../contracts/ports/runtime/testCommandRunner.ts';
@@ -19,12 +24,15 @@ import { WorkspaceGuard } from '../util/api/workspace.ts';
 /** 显式执行宿主选定的计划。预览不授予权限，每项仍走原有审批、隔离、配额和测试报告。 */
 export class VerificationPlanRunner {
   private readonly budget: VerificationBudget;
+  private readonly candidates: IntegrationCandidates;
 
   public constructor(
     private readonly root: string,
     private readonly storage: StoragePort,
     private readonly inputs: {
       readonly revision: WorkspaceRevision;
+      readonly runtime: Pick<AttestRuntime, 'sandbox' | 'gate' | 'storage'>;
+      readonly scope: Pick<AttestRuntime['config'], 'delegation' | 'authZenEvaluator' | 'workspaceRoot'>;
       readonly checks: Map<string, AbortController>;
       readonly guardOpen: () => void;
       readonly busy: (sessionId: string) => boolean;
@@ -34,6 +42,39 @@ export class VerificationPlanRunner {
     },
   ) {
     this.budget = new VerificationBudget(Date.now, storage);
+    this.candidates = new IntegrationCandidates(root, storage, inputs.scope.authZenEvaluator?.organization);
+  }
+
+  public handoff(sessionId: string, taskId: string) {
+    this.inputs.guardOpen();
+    return this.candidates.read(sessionId, taskId);
+  }
+
+  public async integrate(sessionId: string, request: IntegrationRequest, signal?: AbortSignal) {
+    this.assertIdle(sessionId);
+    if (!this.inputs.runner || !this.storage.withSessionLock || typeof request.review !== 'function') {
+      throw new AttestError(ErrorCode.NOT_CONFIGURED, '集成需要受控验证、独立审查和可独占存储');
+    }
+    if (!request.tasks.length || request.tasks.length > VerificationScope.MAX_PATHS
+      || (request.additionalPaths?.length ?? 0) > VerificationScope.MAX_PATHS) {
+      throw new AttestError(ErrorCode.LIMIT_EXCEEDED, '候选数量或验证范围非法');
+    }
+    const selected: IntegrationRequest = {
+      tasks: structuredClone(request.tasks), review: request.review.bind(request),
+      additionalPaths: [...(request.additionalPaths ?? [])],
+      ...(request.environment && { environment: { required: true, currentId: request.environment.currentId.bind(request.environment) } }),
+    };
+    return this.exclusive(sessionId, signal, async (active, guard) => {
+      const integration = new ParentIntegration(this.inputs.runtime, this.candidates, {
+        scope: this.inputs.scope,
+        budget: this.budget, policy: this.inputs.policy, revision: this.inputs.revision,
+        plan: paths => selfVerifyCommandDetector.boundPlan(this.root, paths, this.inputs.configuredCommand),
+        run: check => this.run(sessionId, check, active),
+        current: () => { active.throwIfAborted(); guard(); this.inputs.runtime.gate.assertCurrent?.(); },
+        signal: active,
+      });
+      return integration.execute(sessionId, selected);
+    });
   }
 
   public forReader(summary: VerificationSummary, version: number | undefined): VerificationSummary {
@@ -74,7 +115,8 @@ export class VerificationPlanRunner {
     }
   }
 
-  private async exclusive<T>(sessionId: string, signal: AbortSignal | undefined, run: (active: AbortSignal) => Promise<T>) {
+  private async exclusive<T>(sessionId: string, signal: AbortSignal | undefined,
+    run: (active: AbortSignal, guard: () => void) => Promise<T>) {
     this.assertIdle(sessionId);
     const controller = new AbortController();
     this.inputs.checks.set(sessionId, controller);
@@ -82,7 +124,11 @@ export class VerificationPlanRunner {
       const active = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
       return await sharedRewindRegistryFactory.forScope(this.storage).exclusive(this.storage, sessionId, async guard => {
         active.throwIfAborted();
-        const value = await run(active);
+        const evaluator = this.inputs.scope.authZenEvaluator;
+        RunManifestBuilder.assertOrganization(await this.storage.load(sessionId), evaluator?.organization);
+        evaluator?.assertCurrent?.();
+        guard();
+        const value = await run(active, guard);
         guard();
         return value;
       }, () => controller.abort());
@@ -160,6 +206,7 @@ export class VerificationPlanRunner {
         directory: check.directory, planId,
         assertCurrent: async () => {
           signal.throwIfAborted();
+          this.inputs.runtime.gate.assertCurrent?.();
           if (await this.inputs.revision.observe(this.root, signal) !== revision
             || !input.stillSelected() || (environment && this.environmentId(environment) !== environmentId)) {
             throw new AttestError(ErrorCode.CONFLICT, '审批期间验证范围发生变化');

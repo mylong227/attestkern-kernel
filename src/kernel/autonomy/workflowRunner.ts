@@ -601,7 +601,9 @@ export class WorkflowRunner {
   private toolViewOf(step: WorkflowStep, runId: string): ToolSubset {
     const names = step.tools ?? this.ports.tools.list().map((definition) => definition.name);
     const allowed = new Set(names.filter((name) => !RECURSION_TOOL_NAMES.has(name)));
-    return new ToolSubset(this.ports.tools, allowed, this.options.verificationSessionId ?? runId);
+    const subset = new ToolSubset(this.ports.tools, allowed, this.options.verificationSessionId ?? runId);
+    this.options.observeTools?.(subset.list().map(item => item.name));
+    return subset;
   }
 
 

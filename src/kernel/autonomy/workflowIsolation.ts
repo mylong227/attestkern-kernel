@@ -1,7 +1,8 @@
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { IntegrationTree } from './workflowIsolation/integrationTree.ts';
+import { WorkspaceFileCoordinator } from '../adapters/tool/api/workspace.ts';
+import { dirname, join } from 'node:path';
 import type { BoundedFileObserver } from '../util/api/fileAccess.ts';
 import type { WorkflowIntegration } from './workflowIsolation/workflowIntegration.ts';
 import type { WorkflowIsolatedRunOptions } from './workflowIsolatedRun/workflowIsolatedRunOptions.ts';
@@ -16,8 +17,10 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
  */
 export class WorkflowIsolation {
   /** git 调用的时间上界：卡在 index.lock/凭证提示时不得无限阻塞事件循环。 */
-  public static readonly GIT_TIMEOUT_MS = 30_000;
-  private static readonly MAX_BYTES = 64 * 1024 * 1024;
+  public static readonly GIT_TIMEOUT_MS = IntegrationTree.GIT_TIMEOUT_MS;
+  private readonly tree: IntegrationTree;
+  private initial?: Awaited<ReturnType<IntegrationTree['revision']>>;
+  private consumed = false;
   private base = '';
   private candidate?: { paths: readonly string[]; patch: Buffer };
   private preserveWorktree = false;
@@ -30,8 +33,29 @@ export class WorkflowIsolation {
     /** 隔离工作区根（worktree 路径）。 */
     public readonly root: string,
     private readonly repoRoot: string,
-    private readonly files: BoundedFileObserver,
-  ) {}
+    files: BoundedFileObserver,
+  ) {
+    this.tree = new IntegrationTree(files);
+  }
+
+  /** 在运行步骤和审批之前冻结父目录，补丁只能在该基线上提交。 */
+  public async capture(): Promise<void> {
+    this.initial = await this.tree.revision(this.repoRoot, this.base);
+  }
+
+  public stage(patch: Buffer): readonly string[] {
+    this.tree.git(this.root, ['apply', '--index', '--binary', '-'], patch);
+    return this.changedPaths();
+  }
+
+  public get allocation() {
+    return this.initial;
+  }
+
+  public get patch(): Buffer {
+    if (!this.candidate) throw new AttestError(ErrorCode.NOT_READY, '未准备隔离工作树补丁');
+    return Buffer.from(this.candidate.patch);
+  }
 
   /**
    * 校验主仓并创建 detached worktree（失败时抛出带原因的错误）。
@@ -39,14 +63,8 @@ export class WorkflowIsolation {
    */
   public initializeGit(): void {
     try {
-      if (this.git(this.repoRoot, ['rev-parse', '--show-prefix']).toString('utf8').trim()) {
-        throw new AttestError(ErrorCode.INVALID_ARGUMENT, '隔离工作区必须是仓库根目录');
-      }
-      execFileSync('git', ['-C', this.repoRoot, 'worktree', 'add', '--detach', this.root, 'HEAD'], {
-        stdio: 'ignore',
-        timeout: WorkflowIsolation.GIT_TIMEOUT_MS,
-      });
-      this.base = this.git(this.root, ['rev-parse', 'HEAD']).toString('utf8').trim();
+      this.base = this.tree.head(this.repoRoot);
+      this.tree.git(this.repoRoot, ['worktree', 'add', '--detach', this.root, this.base]);
     } catch (error) {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT,
         `workflow 隔离需要可用的 git 仓库（${String(this.repoRoot)}）：${String(ErrorMessage.of(error))}`,
@@ -59,90 +77,96 @@ export class WorkflowIsolation {
    * @returns 变更路径（相对隔离工作区根；无改动为空数组）。
    */
   public changedPaths(): readonly string[] {
-    execFileSync('git', ['-C', this.root, 'add', '-A'], {
-      stdio: 'ignore',
-      timeout: WorkflowIsolation.GIT_TIMEOUT_MS,
-    });
-    const patch = this.git(this.root, ['diff', '--cached', '--binary', '--no-ext-diff', '--no-renames', this.base]);
-    const paths = this.names(this.root, ['diff', '--cached', '--name-only', '--no-renames', '-z', this.base]);
-    this.candidate = { paths, patch };
+    this.tree.git(this.root, ['add', '-A']);
+    const patch = this.tree.git(this.root, ['diff', '--cached', '--binary', '--no-ext-diff', '--no-renames', this.base]);
+    const paths = this.tree.names(this.root, ['diff', '--cached', '--name-only', '--no-renames', '-z', this.base]);
+    this.candidate = { paths: Object.freeze(paths), patch };
     return [...paths];
   }
 
   /** 门禁后只应用已审查的补丁，不再重新暂存。父树不同则必须由宿主重新检查。 */
-  public async commit(verify?: WorkflowIsolatedRunOptions['verifyIntegration']): Promise<WorkflowIntegration> {
+  public async commit(
+    verify?: WorkflowIsolatedRunOptions['verifyIntegration'],
+    strict?: {
+      readonly authorize: () => Promise<void>;
+      readonly verify: () => Promise<boolean>;
+      readonly confirm: () => Promise<void>;
+      readonly guard: () => void;
+      readonly signal: AbortSignal;
+    },
+  ): Promise<WorkflowIntegration> {
     if (!this.candidate) throw new AttestError(ErrorCode.NOT_READY, '未准备隔离工作树补丁');
     const { paths, patch } = this.candidate;
     if (!patch.length) return { ok: true, state: 'unchanged' };
-    let baseline: string | undefined;
+    if (this.consumed) throw new AttestError(ErrorCode.CONFLICT, '此补丁已经应用');
+    const patchId = createHash('sha256').update(patch).digest('hex');
+    let baseline = this.initial?.digest;
     let revision: string | undefined;
-    let state: WorkflowIntegration['state'] = 'requires-verification';
     let applied = false;
+    let reason = 'apply-failed';
+    let conflicts: readonly string[] = [];
+    let state: WorkflowIntegration['state'] = 'apply-failed';
     try {
-      const candidate = await this.revision(this.root);
-      const parent = await this.revision(this.repoRoot);
-      baseline = parent.digest;
-      if (!parent.dirty || verify) {
-        execFileSync('git', ['-C', this.repoRoot, 'apply', '--binary', '-'], {
-          input: patch, stdio: ['pipe', 'ignore', 'pipe'], timeout: WorkflowIsolation.GIT_TIMEOUT_MS,
-        });
-        applied = true;
-        state = 'verification-failed';
-        revision = (await this.revision(this.repoRoot)).digest;
-        const confirmed = verify ? await verify(this.repoRoot, paths) === true : candidate.digest === revision;
-        if (confirmed && revision === (await this.revision(this.repoRoot)).digest) {
-          return { ok: true, state: verify ? 'verified' : 'identical', baseline, revision };
-        }
+      const candidate = await this.tree.revision(this.root, this.base, strict?.signal);
+      const confirmed = await WorkspaceFileCoordinator.of(this.repoRoot).withWrite(
+        join(this.repoRoot, '.attestkern-integration'), async lease => {
+          const parent = await this.tree.revision(this.repoRoot, this.base, strict?.signal);
+          baseline ??= parent.digest;
+          conflicts = parent.paths.filter(path => paths.includes(path));
+          if (conflicts.length || baseline !== parent.digest || this.consumed) {
+            reason = conflicts.length ? 'path-conflict' : 'parent-changed';
+            return false;
+          }
+          if (!strict && !verify && parent.dirty) {
+            state = 'requires-verification';
+            reason = 'dirty-parent';
+            return false;
+          }
+          this.tree.git(this.repoRoot, ['apply', '--check', '--binary', '-'], patch);
+          if (strict) {
+            reason = 'authorization-failed';
+            await strict.authorize();
+          }
+          reason = 'parent-changed';
+          const before = await this.tree.revision(this.repoRoot, this.base, strict?.signal);
+          if (before.digest !== baseline) return false;
+          lease.guard();
+          strict?.guard();
+          reason = 'apply-failed';
+          this.tree.git(this.repoRoot, ['apply', '--binary', '-'], patch);
+          this.consumed = applied = true;
+          state = 'verification-failed';
+          reason = 'verification-failed';
+          revision = (await this.tree.revision(this.repoRoot, this.base)).digest;
+          const ok = strict ? await strict.verify() : verify ? await verify(this.repoRoot, paths) : candidate.digest === revision;
+          lease.guard();
+          strict?.guard();
+          if (revision !== (await this.tree.revision(this.repoRoot, this.base)).digest) {
+            reason = 'revision-changed';
+            return false;
+          }
+          if (ok === true && strict) {
+            reason = 'not-saved';
+            await strict.confirm();
+            reason = 'revision-changed';
+            if (revision !== (await this.tree.revision(this.repoRoot, this.base)).digest) return false;
+            lease.guard();
+            strict.guard();
+          }
+          return ok === true;
+        }, { signal: strict?.signal },
+      );
+      if (confirmed) {
+        return { ok: true, state: strict || verify ? 'verified' : 'identical', baseline, revision,
+          applied, paths, patchId, deliverable: strict !== undefined };
       }
     } catch {
-      // 保留失败阶段，避免把 git 的错误正文、命令和环境带到工具结果。
-      state = applied ? 'verification-failed' : 'apply-failed';
+      if (strict?.signal.aborted) reason = 'cancelled';
     }
-    return this.retain(patch, { ok: false, state, ...(baseline ? { baseline } : {}), ...(revision ? { revision } : {}) });
-  }
-
-  /** 版本绑定同一基线和所有差异文件的字节。包含暂存区与未跟踪文件。 */
-  private async revision(root: string): Promise<{ digest: string; dirty: boolean }> {
-    const names = (): string[] => [...new Set([
-      ...this.names(root, ['diff', '--name-only', '--no-renames', '--no-ext-diff', '-z', this.base]),
-      ...this.names(root, ['ls-files', '--others', '--exclude-standard', '-z']),
-    ])].sort();
-    const paths = names();
-    const hash = createHash('sha256').update(this.base);
-    let remaining = WorkflowIsolation.MAX_BYTES;
-    const canonical = realpathSync(root);
-    for (const path of paths) {
-      const file = resolve(canonical, path);
-      const info = lstatSync(file, { bigint: true, throwIfNoEntry: false });
-      if (!info) {
-        hash.update(JSON.stringify([path, null]));
-        continue;
-      }
-      if (!info.isFile() || info.size > remaining || realpathSync(file) !== file) {
-        throw new AttestError(ErrorCode.CONFLICT, '工作树存在无法确认的文件');
-      }
-      const digest = await this.files.digest(file, info);
-      if (!digest) throw new AttestError(ErrorCode.CONFLICT, '文件在检查期间发生变化');
-      remaining -= Number(info.size);
-      hash.update(JSON.stringify([path, String(info.mode), digest]));
-    }
-    if (this.git(root, ['rev-parse', 'HEAD']).toString('utf8').trim() !== this.base ||
-        JSON.stringify(names()) !== JSON.stringify(paths)) {
-      throw new AttestError(ErrorCode.CONFLICT, '工作树基线发生变化');
-    }
-    return { digest: hash.digest('hex'), dirty: paths.length > 0 };
-  }
-
-  private names(root: string, args: readonly string[]): string[] {
-    const names = new TextDecoder('utf-8', { fatal: true }).decode(this.git(root, args)).split('\0').filter(Boolean);
-    if (names.length > 4096) throw new AttestError(ErrorCode.LIMIT_EXCEEDED, '隔离工作树变更过多');
-    return names;
-  }
-
-  private git(root: string, args: readonly string[]): Buffer {
-    return execFileSync('git', ['-C', root, ...args], {
-      maxBuffer: WorkflowIsolation.MAX_BYTES, timeout: WorkflowIsolation.GIT_TIMEOUT_MS, stdio: 'pipe',
-    });
+    const failure = { ok: false, applied, state, reason, conflicts, paths, patchId, deliverable: false,
+      ...(baseline && { baseline }), ...(revision && { revision }) };
+    // 宿主已逐份持久化原始补丁。重复写临时件失败不得掩盖真实的应用状态。
+    return strict ? failure : this.retain(patch, failure);
   }
 
   private retain(patch: Buffer, failure: WorkflowIntegration): WorkflowIntegration {
@@ -166,10 +190,7 @@ export class WorkflowIsolation {
   public discard(): void {
     if (this.preserveWorktree) return;
     try {
-      execFileSync('git', ['-C', this.repoRoot, 'worktree', 'remove', '--force', this.root], {
-        stdio: 'ignore',
-        timeout: WorkflowIsolation.GIT_TIMEOUT_MS,
-      });
+      this.tree.git(this.repoRoot, ['worktree', 'remove', '--force', this.root]);
     } catch {
       // worktree 已被手工删除时，remove 会失败；下面再兜底清目录。
     }

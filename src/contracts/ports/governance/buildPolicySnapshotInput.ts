@@ -1,6 +1,9 @@
 
+import type { PolicySnapshot } from '../runtime/policySnapshot.ts';
+
 /** 构建策略快照所需的**可确定性序列化**的策略事实。 */
 export interface BuildPolicySnapshotInput {
+  readonly origin?: PolicySnapshot['origin'];
   /** 审批端口名（`Runtime.approvals.name`）。 */
   readonly approval: string;
   /** 沙箱端口名（`Runtime.sandbox.name`）。 */

@@ -112,6 +112,14 @@ export class VerificationBudget {
     };
   }
 
+  /** 应用前检查整份计划的额度，逐项派发仍由原有账本核准。 */
+  public async permitsPlan(owner: string, checks: number, policy: SelfVerifyPolicy): Promise<boolean> {
+    const key = 'verification_budget:' + this.identity(owner);
+    const current = this.read(key, await this.load(key), this.identity(owner));
+    return !current.pending.size && checks > 0 && current.runs + checks <= policy.maxRunsPerSession
+      && (!current.runs || this.now() - current.at >= policy.cooldownMs);
+  }
+
   /** 先复验原失败目标，不能用另一个子包的成功清除它。锁内 claim 仍会核对实际状态。 */
   public async retryIndex(owner: string, targets: readonly { root: string; command: string }[]): Promise<number> {
     const key = 'verification_budget:' + this.identity(owner);

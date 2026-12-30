@@ -75,6 +75,7 @@ export class GatedToolPort implements ToolPort {
     if (denied !== undefined) {
       return denied;
     }
+    this.gate.assertCurrent?.();
     return this.inner.execute(call, context);
   }
 }

@@ -11,17 +11,23 @@ import { CapabilityLedger } from '../capabilityLedger.ts';
 import { CapFlowPolicy } from '../capflowPolicy.ts';
 import { egressPolicy } from '../egressPolicy.ts';
 import { SsrfPolicy, type SsrfPolicyConfig } from '../ssrfPolicy.ts';
+import { OrganizationPolicy } from './organizationPolicy.ts';
+import { OrganizationPolicyRegistry } from './organizationPolicyRegistry.ts';
 
 /** 每次安装只为当前代理树创建一份策略执行状态。路径边界沿用启动层的工作区解析器。 */
 export class AgentPolicyInstaller {
   public constructor(
     private readonly resolvePath: (field: string, path: string, workspaceRoot: string) => string,
+    private readonly releases = { registry: new OrganizationPolicyRegistry(), now: Date.now },
   ) {}
 
   public install(
-    input: Pick<AttestConfig, 'workspaceRoot' | 'authZenPolicy' | 'capflow' | 'ssrfPolicy' | 'promptInjectionGuard'>,
+    input: Pick<AttestConfig, 'workspaceRoot' | 'authZenPolicy' | 'capflow' | 'ssrfPolicy' | 'promptInjectionGuard' | 'auditRecords'>,
     env: Readonly<NodeJS.ProcessEnv>,
   ) {
+    if (input.authZenPolicy?.organization !== undefined && input.auditRecords !== true) {
+      throw new AttestError(ErrorCode.CONFIG_ERROR, 'authZenPolicy 组织策略必须启用 auditRecords');
+    }
     const authZenEvaluator = this.authorization(input.authZenPolicy);
     const capflow = this.capflowConfig(input.capflow, input.workspaceRoot);
     const shared = capflow?.mode === undefined || capflow.mode === 'off'
@@ -66,6 +72,6 @@ export class AgentPolicyInstaller {
     }
     const policy = new AuthZenFloorPolicy(new AuthZenCoreFloor(), config.decisionPort, config);
     if (!policy.optionsValid) throw new AttestError(ErrorCode.CONFIG_ERROR, 'authZenPolicy 档位或 expectedPolicyHash 非法');
-    return policy;
+    return config.organization === undefined ? policy : new OrganizationPolicy(policy, config, this.releases);
   }
 }

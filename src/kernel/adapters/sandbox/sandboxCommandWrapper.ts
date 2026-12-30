@@ -69,6 +69,8 @@ export class SandboxCommandWrapper {
     if (target === resolve(this.configuredRoot) || this.base.rescope === undefined) {
       return this.base;
     }
+    // 受约束的子根由执行守卫按委派生命周期持有，不能缓存已释放的后端。
+    if (this.base.assertDispatch) return this.base.rescope(target);
     const cached = this.scoped.get(target);
     if (cached !== undefined) {
       return cached;

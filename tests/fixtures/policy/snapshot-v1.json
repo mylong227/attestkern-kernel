@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "rules": [
+    {
+      "ruleId": "approval",
+      "ruleVersion": "1",
+      "digest": "d2a00b488ac374247aa72cf83ed3a7637985deb3f6f282a4c420af0cc45c5277"
+    },
+    {
+      "ruleId": "intent_policy",
+      "ruleVersion": "1",
+      "digest": "c567c11479e70f7d9fe7ae931d7c8c7f3f349f1d7483e4f0897e20453d2c3dda"
+    },
+    {
+      "ruleId": "memory_trust",
+      "ruleVersion": "1",
+      "digest": "5cf7504d9781301d83347546cdabc01a03c9638ab5b36c0a9203911078a0d1a4"
+    },
+    {
+      "ruleId": "plan_mode",
+      "ruleVersion": "1",
+      "digest": "9f3becba6e4b1583b3e19441dde4d59622537d9bd54a94d22262785e485384d0"
+    },
+    {
+      "ruleId": "prompt_injection_guard",
+      "ruleVersion": "1",
+      "digest": "c567c11479e70f7d9fe7ae931d7c8c7f3f349f1d7483e4f0897e20453d2c3dda"
+    },
+    {
+      "ruleId": "provenance_guard",
+      "ruleVersion": "1",
+      "digest": "9f3becba6e4b1583b3e19441dde4d59622537d9bd54a94d22262785e485384d0"
+    },
+    {
+      "ruleId": "rbac",
+      "ruleVersion": "1",
+      "digest": "ff8e2f01f323adf49122262c9717c23d68e4f5d4cbf4c7dc3bc7bc75a2e3f7e3"
+    },
+    {
+      "ruleId": "sandbox",
+      "ruleVersion": "1",
+      "digest": "db4ab09d96f8eab2a19c849aa7a0b69bf4c8388935b095cbf29c3bf397b7b7b0"
+    },
+    {
+      "ruleId": "self_verify",
+      "ruleVersion": "1",
+      "digest": "9f3becba6e4b1583b3e19441dde4d59622537d9bd54a94d22262785e485384d0"
+    },
+    {
+      "ruleId": "tool_exposure",
+      "ruleVersion": "1",
+      "digest": "948b9d750c744c2cafb6eedb9021854db0b4318959aa9f1467ecafbe54257f92"
+    }
+  ],
+  "snapshotHash": "4092d6ce31fd6f399940f053d8e02822f139d6719a20c5c43858ed41da157f19"
+}

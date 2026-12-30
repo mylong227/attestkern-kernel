@@ -53,8 +53,8 @@
       "reason": "验证命令执行器（调用方必须已过 ToolGate/沙箱；长时程 verify 已接线）"
     },
     {
-      "path": "src/kernel/autonomy/workflowIsolation.ts",
-      "reason": "隔离 worktree 的 git 操作（提交前逐路径过沙箱）"
+      "path": "src/kernel/autonomy/workflowIsolation/integrationTree.ts",
+      "reason": "隔离 worktree 与父树基线共用的有界 git 操作（提交前逐路径过沙箱）"
     },
     {
       "path": "src/kernel/eval/longTaskCatalog/longTaskSandbox.ts",

@@ -1,4 +1,5 @@
 import type { SessionEvent } from '../runtime/event/sessionEvent.ts';
+import type { SubagentHandoff } from './subagentHandoff.ts';
 import type { VerificationState } from '../runtime/completionGate/verificationState.ts';
 import type { AgentResult } from '../runtime/agent/agentResult.ts';
 
@@ -71,4 +72,5 @@ export interface SubagentResult {
   readonly review?: AgentResult['review'];
   /** 子代理本回合累计模型 token 用量（父级据此聚合派生成本；缺省＝模型未上报）。 */
   readonly usageTokens?: number | undefined;
+  readonly handoff?: SubagentHandoff | undefined;
 }

@@ -18,6 +18,8 @@ import {
 import type { SubagentExecutionPorts } from '../../contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { SubagentTreePort } from '../../contracts/ports/subagent/subagentTreePort.ts';
 import { SubagentTree } from './subagentTree.ts';
+import { DelegatedSandbox } from './delegatedSandbox.ts';
+import { SubagentHandoffJournal } from './subagentHandoffJournal.ts';
 
 /**
  * @beta
@@ -66,118 +68,53 @@ export class SubagentOrchestrator {
       if (this.cancelled(request)) {
         return this.failure(request, CANCELLED_BY_PARENT_MESSAGE);
       }
-      let worktree: Worktree | undefined;
-      let result: SubagentResult;
+      const journal = new SubagentHandoffJournal(this.ports, request, this.maxSteps());
+      let worktree: Worktree;
       try {
-        // 每个子智能体独立隔离文件系统（git worktree，失败降级为目录拷贝）。
-        // 取消信号透传：worktree 创建原先是「无超时 + 无取消 + 卡在并发闸门内」的组合，
-        // 一个挂住的创建会把整个回合永久黑洞（2026-10-01 审计）。
-        //
-        // 2026-12-12 CR R4/p09-6：创建也必须在 try 内——取消/拷贝失败（cpSync EACCES/ENOSPC）
-        // 原先直接 reject 整个 run（与「执行异常均转为 ok:false 结果」的契约相反），
-        // 调用方拿不到可渲染的失败结果，`runAll` 的兄弟结果也会被整体丢弃。
-        worktree = await worktreeOps.createWorktree(
-          this.ports.workspaceRoot,
-          Id.id('wt'),
-          request.signal,
-        );
-        const isolatedPorts = this.isolatedPortsFor(worktree.path);
-        // copy 模式（git 不可用/失败）：改动**无法**采集为 patch（没有 git 可比），
-        // 故按 fail-closed 直接**禁止写类工具**——宁可让子代理明确说"我改不了代码"，
-        // 也不要让它改完之后改动静默消失（看板 §8.1）。
-        const effective =
-          worktree.isolated === 'copy'
-            ? SubagentToolScope.writeForbidden(
-                request,
-                this.ports.tools.list().map((definition) => definition.name),
-              )
-            : request;
-        result = await new SubagentRunner(isolatedPorts, this.maxSteps()).run(effective);
-        this.tree.link(request.parentSessionId, result.sessionId, request.callId);
-        if (worktree.isolated === 'copy') {
-          result = { ...result, writesForbidden: true };
-        }
+        await journal.start();
+        worktree = await worktreeOps.createWorktree(this.ports.workspaceRoot, journal.id, request.signal);
       } catch (error) {
-        result = CancelledError.is(error)
-          ? this.failure(request, CANCELLED_BY_PARENT_MESSAGE)
-          : this.failure(request, ErrorMessage.of(error));
+        return this.failedRun(request, error);
       }
-      // 创建失败（没有工作树）时直接返回失败结果：无树可采集/清理。
-      if (worktree === undefined) {
-        return result;
-      }
-      // 清理**之前**把改动取出来（看板 §8.1）：`cleanup()` 是 `worktree remove --force` + `branch -D`，
-      // 不先采集就是静默丢弃。采集失败也必须**显式标记**（`writesUnrecoverable`），绝不静默。
-      // 2026-11-10 内存审计：采集/持久化/清理全部收进 try/finally——旧实现 cleanup 抛错
-      // （Windows 文件被占用时 `rm` 会 EPERM）会让本方法直接 reject（违背「不抛给调用方」
-      // 契约），且后续的协调器 forget 被跳过。
+      const scope = new DelegatedSandbox(this.ports.sandbox, worktree.path);
+      let saved: SubagentResult;
+      let released = false;
       try {
-        const withWrites = await this.attachWrites(worktree, result);
-        // VER-04：子代轨迹持久化（cleanup 会删掉隔离树里的子代存储，必须在清理前落父存储）。
-        return await this.persistTrace(withWrites);
+        journal.observe(worktree, scope);
+        const readOnly = worktree.isolated === 'copy' || scope.unbound;
+        const ports = { ...this.ports, workspaceRoot: worktree.path, sandbox: scope.sandbox,
+          elevatedSandbox: scope.sandbox, native: undefined };
+        let result: SubagentResult;
+        try {
+          const effective = readOnly
+            ? SubagentToolScope.writeForbidden(request, this.ports.tools.list().map(item => item.name),
+              scope.unbound ? 'unbound' : 'copy') : request;
+          result = await new SubagentRunner(ports, this.maxSteps(), journal.grant.bind(journal)).run(effective);
+        } catch (error) {
+          result = this.failedRun(request, error);
+        }
+        this.tree.link(request.parentSessionId, result.sessionId, request.callId);
+        const captured = readOnly ? { ...result, writesForbidden: true }
+          : await this.attachWrites(worktree, result, journal);
+        saved = await journal.save(captured, journal.collect(captured, worktree, scope));
       } finally {
+        scope.release();
         try {
           await worktree.cleanup();
-        } catch (error) {
-          log.warn('worktree.cleanup.failed', {
-            path: worktree.path,
-            error: ErrorMessage.of(error),
-          });
+          released = !worktree.cleanupFailed?.();
+        } catch {
+          log.warn('worktree.cleanup.failed', { id: journal.id });
         }
-        // 工作树已删除：进程级文件协调器也必须忘掉，否则每个子代理任务都永久留下一份
-        // 账本（含最多 16 MiB 基线正文）与锁表（2026-11-10 内存审计）。
         WorkspaceFileCoordinator.forget(worktree.path);
       }
+      return journal.save(saved, { ...saved.handoff!, release: released ? 'released' : 'failed' });
     });
   }
 
-  /**
-   * 子代端口视图：工作区根换到隔离树，**并按同一个根 rescope 沙箱**。
-   *
-   * 2026-12-12 CR R4/p09-1：只换 `workspaceRoot` 不换 `sandbox` 时，`ToolGate` / `StepRunner` /
-   * EffectExecutor 仍按父根裁决「子根写操作」——隔离树之外的写入可被放行，而父级被告知
-   * 「主工作区尚未改动」。这里照 `WorkflowIsolatedRun` 的样板把 sandbox 一起放进 ports；
-   * 无法 rescope 的实现显式告警（不静默假装已隔离）。
-   * @param root 隔离工作树根。
-   * @returns 子代端口视图。
-   */
-  private isolatedPortsFor(root: string): SubagentExecutionPorts {
-    const rescoped = this.ports.sandbox.rescope?.(root);
-    if (rescoped !== undefined) {
-      return { ...this.ports, workspaceRoot: root, sandbox: rescoped };
-    }
-    // 只有「真能包装命令」的后端才有隔离承诺可破坏；纯策略档本来就不隔离，不必刷告警。
-    if (this.ports.sandbox.wrapCommand !== undefined) {
-      log.warn('subagent.sandbox.notRescoped', {
-        root,
-        hint: `沙箱后端支持命令包装但不支持按根重建，子代沿用父根边界；隔离树之外的写入可能被父根规则放行`,
-      });
-    }
-    return { ...this.ports, workspaceRoot: root };
-  }
-
-  /**
-   * 子代理轨迹持久化（VER-04）：把子代事件写进父存储的独立 session 文件。
-   *
-   * 为什么必须在这里做：子代 storage 被重定位到隔离工作树 `.attestkern-storage`，worktree
-   * cleanup 会把它删掉；`SubagentEventBridge` 只在内存。清理前落一份到父存储，
-   * `--session <childId>` / `trace read` 才查得到，审计链不在子代理处断掉。
-   * @param result 子代理结果（含 events）。
-   * @returns 原结果（持久化失败只告警，不改变任务成败）。
-   */
-  private async persistTrace(result: SubagentResult): Promise<SubagentResult> {
-    if (result.events === undefined || result.events.length === 0) {
-      return result;
-    }
-    try {
-      await this.ports.storage.save(result.sessionId, result.events);
-    } catch (error) {
-      log.warn('subagent.trace.persist_failed', {
-        sessionId: result.sessionId,
-        error: ErrorMessage.of(error),
-      });
-    }
-    return result;
+  private failedRun(request: SubagentRequest, error: unknown): SubagentResult {
+    return CancelledError.is(error) || this.cancelled(request)
+      ? this.failure(request, CANCELLED_BY_PARENT_MESSAGE)
+      : this.failure(request, ErrorMessage.of(error));
   }
 
   /**
@@ -196,12 +133,9 @@ export class SubagentOrchestrator {
    * @param result 子代理结果。
    * @returns 挂了改动信息的结果（无改动时原样返回）。
    */
-  private async attachWrites(worktree: Worktree, result: SubagentResult): Promise<SubagentResult> {
-    if (worktree.isolated === 'copy') {
-      return result;
-    }
+  private async attachWrites(worktree: Worktree, result: SubagentResult, journal: SubagentHandoffJournal): Promise<SubagentResult> {
     try {
-      const changes = await worktreeOps.collectChanges(worktree.path);
+      const changes = await worktreeOps.collectChanges(worktree.path, journal.base);
       if (changes.files.length === 0) {
         return result;
       }
@@ -210,11 +144,12 @@ export class SubagentOrchestrator {
         result.sessionId,
         changes,
       );
+      journal.patch(artifact.digest);
       log.warn('subagent.writes.isolated', {
         sessionId: result.sessionId,
         files: changes.files.length,
         patchPath: artifact.relativePath,
-        hint: `子代理写入落在隔离工作树，主工作区未改动；如需采纳请 git apply 该 patch`,
+        hint: '主工作区未改动，采纳候选需要宿主审批和父级验收',
       });
       return {
         ...result,

@@ -391,10 +391,6 @@
       "reason": "显式读包时由 BundleReader 调用的 zip-store 纯解码器"
     },
     {
-      "file": "src/kernel/adapters/approval/planApproval.ts",
-      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
-    },
-    {
       "file": "src/protocols/agui/aguiEventStream.ts",
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
@@ -1569,10 +1565,6 @@
     {
       "file": "src/protocols/acp/acpProtocol/acpToolCallUpdateUpdate.ts",
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
-    },
-    {
-      "file": "src/kernel/adapters/approval/planApproval/planApprovalOptions.ts",
-      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
       "file": "src/kernel/adapters/escalation/autoEscalation/autoEscalationOptions.ts",

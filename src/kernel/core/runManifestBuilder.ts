@@ -6,6 +6,9 @@
  */
 import { createHash } from 'node:crypto';
 import { Shape } from '../../foundation/shape/shape.ts';
+import { PolicyOrigin } from '../../foundation/policyOrigin.ts';
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
+import type { OrganizationPolicyReference } from '../../contracts/ports/security/authzen/organizationPolicyReference.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
 import { API_VERSION } from '../../contracts/version.ts';
@@ -41,6 +44,24 @@ export class RunManifestBuilder {
         ? { policySnapshotHash: input.policySnapshotHash }
         : {}),
     };
+  }
+
+  /** 受管历史只允许同一组织更新发布。检查每条证据，不能用最近的本地记录覆盖旧约束。 */
+  public static assertOrganization(events: readonly SessionEvent[], current: OrganizationPolicyReference | undefined): void {
+    for (const { type, payload } of events) {
+      if (!Shape.isObject(payload)) continue;
+      let origin: ReturnType<typeof PolicyOrigin.ofSnapshot>;
+      if (type === 'audit' && Shape.isObject(payload.record) && payload.record.kind === 'policy_snapshot') {
+        origin = PolicyOrigin.ofSnapshot(payload.record.snapshot);
+      } else if (type === 'effect' && payload.kind === 'parent-integration') {
+        origin = PolicyOrigin.normalized(payload.organization);
+      } else if (type === 'effect' && payload.kind === 'subagent-handoff') {
+        origin = Shape.isObject(payload.handoff) ? PolicyOrigin.normalized(payload.handoff.policy) : undefined;
+      } else continue;
+      if (!origin || (origin !== 'unknown' && origin.source !== 'local' && origin.id !== current?.id)) {
+        throw new AttestError(ErrorCode.PERMISSION_DENIED, '历史策略来源损坏或不属于当前组织');
+      }
+    }
   }
 
   /** 取上次实际使用的策略。旧存档仅有首回合清单时以它为准。 */

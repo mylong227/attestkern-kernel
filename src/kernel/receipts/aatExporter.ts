@@ -11,6 +11,7 @@ import { API_VERSION } from '../../contracts/version.ts';
 import type { ProjectedAat } from "./aatExporter/projectedAat.ts";
 import { AatHashing } from './aatHashing.ts';
 import { AatVerifier } from './aatVerifier.ts';
+import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
 
 import type { ProjectState } from "./aatExporter/projectState.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
@@ -351,12 +352,14 @@ export class AatExporter {
     event: SessionEvent,
     record: AuditPolicySnapshotRecord,
   ): ProjectedAat {
+    const origin = PolicySnapshotBuilder.originOf(record.snapshot);
     return {
       timestamp: event.timestamp,
       actionType: 'lifecycle',
       actionDetail: {
         event: 'configuration_change',
         snapshot_hash: record.snapshot.snapshotHash,
+        policy_origin: origin,
         rules: record.snapshot.rules,
       },
       outcome: 'success',
@@ -436,7 +439,7 @@ export class AatExporter {
       timestamp: event.timestamp,
       actionType: 'decision',
       actionDetail: {
-        decision_type: 'authorization',
+        decision_type: record.observationOnly ? 'observation' : 'authorization',
         decision_id: record.decisionId,
         tool_name: record.toolName,
         request_digest: record.requestDigest,
@@ -488,6 +491,7 @@ export class AatExporter {
       actionType: 'escalation',
       actionDetail: {
         approval_id: record.approvalId,
+        ...(record.policySnapshotHash && { policy_ref: record.policySnapshotHash }),
         decision_id: record.decisionId,
         request_digest: record.requestDigest,
         phase: record.phase,

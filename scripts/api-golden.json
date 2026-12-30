@@ -360,6 +360,7 @@
       ],
       "ApprovalRequest": [
         "export interface ApprovalRequest {",
+        "    readonly organization?: import('../../security/authzen/organizationPolicyReference.ts').OrganizationPolicyReference | undefined;",
         "    readonly sessionId: string;",
         "    readonly callId?: string | undefined;",
         "    readonly toolName: string;",
@@ -926,6 +927,7 @@
       "AuditApprovalRecord": [
         "export interface AuditApprovalRecord {",
         "    readonly kind: 'approval';",
+        "    readonly policySnapshotHash?: string | undefined;",
         "    readonly at: string;",
         "    readonly approvalId: string;",
         "    readonly decisionId: string;",
@@ -1012,6 +1014,7 @@
         "    readonly toolName: string;",
         "    readonly requestDigest: string;",
         "    readonly policySnapshotHash: string;",
+        "    readonly observationOnly?: true | undefined;",
         "    readonly result: AuditDecisionResult;",
         "    readonly defaultApplied: 'allow' | 'deny';",
         "    readonly failClosed: boolean;",
@@ -1213,6 +1216,11 @@
       ],
       "AuthZenPolicyConfig": [
         "export interface AuthZenPolicyConfig {",
+        "    readonly organization?: {",
+        "        readonly registryDirectory: string;",
+        "        load(): OrganizationPolicyReference;",
+        "        isActive(reference: OrganizationPolicyReference): boolean;",
+        "    } | undefined;",
         "    readonly decisionPort: AuthZenDecisionPort;",
         "    readonly mode?: AuthZenFloorMode | undefined;",
         "    readonly onExternalError?: 'deny' | 'ask' | undefined;",
@@ -1222,6 +1230,8 @@
       ],
       "AuthZenPolicyEvaluator": [
         "export interface AuthZenPolicyEvaluator {",
+        "    readonly organization?: OrganizationPolicyReference | undefined;",
+        "    assertCurrent?(): void;",
         "    decide(request: AuthZenRequest): Promise<AuthZenVerdict>;",
         "}"
       ],
@@ -1319,6 +1329,7 @@
       ],
       "BuildPolicySnapshotInput": [
         "export interface BuildPolicySnapshotInput {",
+        "    readonly origin?: PolicySnapshot['origin'];",
         "    readonly approval: string;",
         "    readonly sandbox: string;",
         "    readonly rbac: {",
@@ -2561,6 +2572,42 @@
         "    readonly mediaType?: string;",
         "};"
       ],
+      "IntegrationReport": [
+        "export interface IntegrationReport {",
+        "    readonly id: string;",
+        "    readonly tasks: readonly string[];",
+        "    readonly state: 'not-applied' | 'pending' | 'failed' | 'confirmed';",
+        "    readonly applied: boolean;",
+        "    readonly deliverable: boolean;",
+        "    readonly persisted: boolean;",
+        "    readonly paths: readonly string[];",
+        "    readonly conflicts?: readonly string[];",
+        "    readonly reason: string;",
+        "    readonly baseline: string;",
+        "    readonly patchId: string;",
+        "    readonly revision?: string;",
+        "    readonly recovery: readonly string[];",
+        "    readonly verification?: VerificationSummary;",
+        "    readonly review?: AgentResult['review'];",
+        "}"
+      ],
+      "IntegrationRequest": [
+        "export interface IntegrationRequest {",
+        "    readonly tasks: readonly {",
+        "        readonly taskId: string;",
+        "        readonly dependsOn?: readonly string[];",
+        "    }[];",
+        "    readonly additionalPaths?: readonly string[];",
+        "    readonly environment?: VerificationRequest['environment'];",
+        "    review(input: {",
+        "        readonly paths: readonly string[];",
+        "        readonly revision: string;",
+        "        readonly coverageId: string;",
+        "        readonly patchId: string;",
+        "        readonly signal: AbortSignal;",
+        "    }): Promise<NonNullable<AgentResult['review']>>;",
+        "}"
+      ],
       "InterjectionConfig": [
         "export interface InterjectionConfig {",
         "    readonly interruptMarkers?: readonly string[] | undefined;",
@@ -3276,6 +3323,7 @@
       ],
       "McpToolObserverPort": [
         "export interface McpToolObserverPort {",
+        "    readonly requiresDecisionAudit?: boolean | undefined;",
         "    decision(observation: McpToolDecisionObservation): void;",
         "    execution(observation: McpToolExecutionObservation): void;",
         "}"
@@ -3642,9 +3690,19 @@
         "    stream(request: ModelRequest, callbacks: StreamCallbacks): Promise<ModelOutput>;",
         "}"
       ],
+      "OrganizationPolicyReference": [
+        "export interface OrganizationPolicyReference {",
+        "    readonly id: string;",
+        "    readonly version: string;",
+        "    readonly source: 'host' | 'verified-bundle';",
+        "    readonly contentHash: string;",
+        "    readonly expiresAt: number;",
+        "}"
+      ],
       "PassthroughSandbox": [
         "export declare class PassthroughSandbox implements SandboxPort {",
         "    readonly name = \"passthrough\";",
+        "    rescope(): SandboxPort;",
         "    check(_action: SandboxAction): Promise<SandboxDecision>;",
         "}"
       ],
@@ -3770,6 +3828,9 @@
       ],
       "PolicySnapshot": [
         "export interface PolicySnapshot {",
+        "    readonly origin?: OrganizationPolicyReference | {",
+        "        readonly source: 'local';",
+        "    } | undefined;",
         "    readonly schemaVersion: 1;",
         "    readonly rules: readonly PolicyRuleRef[];",
         "    readonly snapshotHash: string;",
@@ -4963,6 +5024,59 @@
         "    readonly onToolInput?: (delta: ToolInputDelta) => void;",
         "}"
       ],
+      "SubagentHandoff": [
+        "export interface SubagentHandoff {",
+        "    readonly schemaVersion: 1;",
+        "    readonly taskId: string;",
+        "    readonly parentSessionId: string;",
+        "    readonly workspace: {",
+        "        readonly id: string;",
+        "        readonly kind: 'worktree' | 'copy';",
+        "        readonly parentHead?: string;",
+        "        readonly parentRevision?: string;",
+        "        readonly parentDirty?: boolean;",
+        "        readonly childHead?: string;",
+        "    };",
+        "    readonly policy: OrganizationPolicyReference | {",
+        "        readonly source: 'local';",
+        "    };",
+        "    readonly tools: readonly string[];",
+        "    readonly expiresAt?: string;",
+        "    readonly readOnlyReason?: 'copy' | 'unbound';",
+        "    readonly isolation: readonly {",
+        "        readonly phase: 'allocated' | 'finished';",
+        "        readonly axes: readonly {",
+        "            readonly axis: IsolationAxis;",
+        "            readonly state: 'proven' | 'absent' | 'unknown';",
+        "        }[];",
+        "        readonly required?: readonly IsolationAxis[];",
+        "        readonly backend?: string;",
+        "        readonly platform?: NodeJS.Platform;",
+        "        readonly policyVersion?: string;",
+        "        readonly expiresAtMs?: number;",
+        "    }[];",
+        "    readonly budget: {",
+        "        readonly owner: string;",
+        "        readonly observedAt: string;",
+        "        readonly maxSteps: number;",
+        "        readonly tokenLimit?: number;",
+        "        readonly usageTokens?: number;",
+        "        readonly remainingCalls?: number;",
+        "        readonly pendingUsd?: number | null;",
+        "        readonly remainingUsd?: number;",
+        "    };",
+        "    readonly changes: {",
+        "        readonly state: 'none' | 'complete' | 'truncated' | 'unrecoverable';",
+        "        readonly paths: readonly string[];",
+        "        readonly digest?: string;",
+        "        readonly bytes?: number;",
+        "        readonly patchPath?: string;",
+        "    };",
+        "    readonly outcome: 'completed' | 'cancelled' | 'failed';",
+        "    readonly release: 'pending' | 'released' | 'failed';",
+        "    readonly persisted: boolean;",
+        "}"
+      ],
       "SubagentTreePort": [
         "export interface SubagentTreePort {",
         "    link(parentSessionId: string, childSessionId: string, callId?: string): void;",
@@ -5210,6 +5324,7 @@
       "ToolGatePort": [
         "export interface ToolGatePort {",
         "    readonly approvalTimeoutMs?: number | undefined;",
+        "    assertCurrent?(): void;",
         "    gate(call: ToolCall, sessionId: string, signal?: AbortSignal): Promise<ToolResult | undefined>;",
         "    setApprovalObserver?(sessionId: string, observer: (event: ToolApprovalEvent) => void): () => void;",
         "}"
@@ -5439,6 +5554,8 @@
       ],
       "VerificationHost": [
         "export interface VerificationHost {",
+        "    handoff(sessionId: string, taskId: string): Promise<SubagentHandoff | undefined>;",
+        "    integrate(sessionId: string, request: IntegrationRequest, signal?: AbortSignal): Promise<IntegrationReport>;",
         "    forReader(summary: VerificationSummary, version: number | undefined): VerificationSummary;",
         "    inspectWorkspace(signal?: AbortSignal): Promise<{",
         "        readonly revision: string;",
@@ -5997,6 +6114,7 @@
       ],
       "ApprovalRequest": [
         "export interface ApprovalRequest {",
+        "    readonly organization?: import('../../security/authzen/organizationPolicyReference.ts').OrganizationPolicyReference | undefined;",
         "    readonly sessionId: string;",
         "    readonly callId?: string | undefined;",
         "    readonly toolName: string;",
@@ -6537,6 +6655,7 @@
       "AuditApprovalRecord": [
         "export interface AuditApprovalRecord {",
         "    readonly kind: 'approval';",
+        "    readonly policySnapshotHash?: string | undefined;",
         "    readonly at: string;",
         "    readonly approvalId: string;",
         "    readonly decisionId: string;",
@@ -6614,6 +6733,7 @@
         "    readonly toolName: string;",
         "    readonly requestDigest: string;",
         "    readonly policySnapshotHash: string;",
+        "    readonly observationOnly?: true | undefined;",
         "    readonly result: AuditDecisionResult;",
         "    readonly defaultApplied: 'allow' | 'deny';",
         "    readonly failClosed: boolean;",
@@ -6790,6 +6910,11 @@
       ],
       "AuthZenPolicyConfig": [
         "export interface AuthZenPolicyConfig {",
+        "    readonly organization?: {",
+        "        readonly registryDirectory: string;",
+        "        load(): OrganizationPolicyReference;",
+        "        isActive(reference: OrganizationPolicyReference): boolean;",
+        "    } | undefined;",
         "    readonly decisionPort: AuthZenDecisionPort;",
         "    readonly mode?: AuthZenFloorMode | undefined;",
         "    readonly onExternalError?: 'deny' | 'ask' | undefined;",
@@ -6799,6 +6924,8 @@
       ],
       "AuthZenPolicyEvaluator": [
         "export interface AuthZenPolicyEvaluator {",
+        "    readonly organization?: OrganizationPolicyReference | undefined;",
+        "    assertCurrent?(): void;",
         "    decide(request: AuthZenRequest): Promise<AuthZenVerdict>;",
         "}"
       ],
@@ -6871,6 +6998,7 @@
       ],
       "BuildPolicySnapshotInput": [
         "export interface BuildPolicySnapshotInput {",
+        "    readonly origin?: PolicySnapshot['origin'];",
         "    readonly approval: string;",
         "    readonly sandbox: string;",
         "    readonly rbac: {",
@@ -8073,6 +8201,42 @@
         "    readonly mediaType?: string;",
         "};"
       ],
+      "IntegrationReport": [
+        "export interface IntegrationReport {",
+        "    readonly id: string;",
+        "    readonly tasks: readonly string[];",
+        "    readonly state: 'not-applied' | 'pending' | 'failed' | 'confirmed';",
+        "    readonly applied: boolean;",
+        "    readonly deliverable: boolean;",
+        "    readonly persisted: boolean;",
+        "    readonly paths: readonly string[];",
+        "    readonly conflicts?: readonly string[];",
+        "    readonly reason: string;",
+        "    readonly baseline: string;",
+        "    readonly patchId: string;",
+        "    readonly revision?: string;",
+        "    readonly recovery: readonly string[];",
+        "    readonly verification?: VerificationSummary;",
+        "    readonly review?: AgentResult['review'];",
+        "}"
+      ],
+      "IntegrationRequest": [
+        "export interface IntegrationRequest {",
+        "    readonly tasks: readonly {",
+        "        readonly taskId: string;",
+        "        readonly dependsOn?: readonly string[];",
+        "    }[];",
+        "    readonly additionalPaths?: readonly string[];",
+        "    readonly environment?: VerificationRequest['environment'];",
+        "    review(input: {",
+        "        readonly paths: readonly string[];",
+        "        readonly revision: string;",
+        "        readonly coverageId: string;",
+        "        readonly patchId: string;",
+        "        readonly signal: AbortSignal;",
+        "    }): Promise<NonNullable<AgentResult['review']>>;",
+        "}"
+      ],
       "InterjectionConfig": [
         "export interface InterjectionConfig {",
         "    readonly interruptMarkers?: readonly string[] | undefined;",
@@ -8740,6 +8904,7 @@
       ],
       "McpToolObserverPort": [
         "export interface McpToolObserverPort {",
+        "    readonly requiresDecisionAudit?: boolean | undefined;",
         "    decision(observation: McpToolDecisionObservation): void;",
         "    execution(observation: McpToolExecutionObservation): void;",
         "}"
@@ -9049,6 +9214,15 @@
         "    readonly canaryHint: string;",
         "}"
       ],
+      "OrganizationPolicyReference": [
+        "export interface OrganizationPolicyReference {",
+        "    readonly id: string;",
+        "    readonly version: string;",
+        "    readonly source: 'host' | 'verified-bundle';",
+        "    readonly contentHash: string;",
+        "    readonly expiresAt: number;",
+        "}"
+      ],
       "PathSuggestionPort": [
         "export interface PathSuggestionPort {",
         "    annotate(error: string, workspaceRoot: string, missingPath: string, kind: 'file' | 'dir'): string;",
@@ -9156,6 +9330,9 @@
       ],
       "PolicySnapshot": [
         "export interface PolicySnapshot {",
+        "    readonly origin?: OrganizationPolicyReference | {",
+        "        readonly source: 'local';",
+        "    } | undefined;",
         "    readonly schemaVersion: 1;",
         "    readonly rules: readonly PolicyRuleRef[];",
         "    readonly snapshotHash: string;",
@@ -10319,10 +10496,65 @@
         "    };",
         "}"
       ],
+      "SubagentHandoff": [
+        "export interface SubagentHandoff {",
+        "    readonly schemaVersion: 1;",
+        "    readonly taskId: string;",
+        "    readonly parentSessionId: string;",
+        "    readonly workspace: {",
+        "        readonly id: string;",
+        "        readonly kind: 'worktree' | 'copy';",
+        "        readonly parentHead?: string;",
+        "        readonly parentRevision?: string;",
+        "        readonly parentDirty?: boolean;",
+        "        readonly childHead?: string;",
+        "    };",
+        "    readonly policy: OrganizationPolicyReference | {",
+        "        readonly source: 'local';",
+        "    };",
+        "    readonly tools: readonly string[];",
+        "    readonly expiresAt?: string;",
+        "    readonly readOnlyReason?: 'copy' | 'unbound';",
+        "    readonly isolation: readonly {",
+        "        readonly phase: 'allocated' | 'finished';",
+        "        readonly axes: readonly {",
+        "            readonly axis: IsolationAxis;",
+        "            readonly state: 'proven' | 'absent' | 'unknown';",
+        "        }[];",
+        "        readonly required?: readonly IsolationAxis[];",
+        "        readonly backend?: string;",
+        "        readonly platform?: NodeJS.Platform;",
+        "        readonly policyVersion?: string;",
+        "        readonly expiresAtMs?: number;",
+        "    }[];",
+        "    readonly budget: {",
+        "        readonly owner: string;",
+        "        readonly observedAt: string;",
+        "        readonly maxSteps: number;",
+        "        readonly tokenLimit?: number;",
+        "        readonly usageTokens?: number;",
+        "        readonly remainingCalls?: number;",
+        "        readonly pendingUsd?: number | null;",
+        "        readonly remainingUsd?: number;",
+        "    };",
+        "    readonly changes: {",
+        "        readonly state: 'none' | 'complete' | 'truncated' | 'unrecoverable';",
+        "        readonly paths: readonly string[];",
+        "        readonly digest?: string;",
+        "        readonly bytes?: number;",
+        "        readonly patchPath?: string;",
+        "    };",
+        "    readonly outcome: 'completed' | 'cancelled' | 'failed';",
+        "    readonly release: 'pending' | 'released' | 'failed';",
+        "    readonly persisted: boolean;",
+        "}"
+      ],
       "SubagentPortsShape": [
         "export interface SubagentPortsShape {",
         "    readonly startup?: RuntimeStartupPolicy | undefined;",
         "    readonly model: ModelPort;",
+        "    readonly parentBudget?: () => BudgetSnapshot;",
+        "    readonly requireParentVerification?: boolean;",
         "    readonly tools: ToolPort;",
         "    readonly storage: StoragePort;",
         "    readonly events: EventPort;",
@@ -10610,6 +10842,7 @@
       "ToolGatePort": [
         "export interface ToolGatePort {",
         "    readonly approvalTimeoutMs?: number | undefined;",
+        "    assertCurrent?(): void;",
         "    gate(call: ToolCall, sessionId: string, signal?: AbortSignal): Promise<ToolResult | undefined>;",
         "    setApprovalObserver?(sessionId: string, observer: (event: ToolApprovalEvent) => void): () => void;",
         "}"
@@ -10836,6 +11069,8 @@
       ],
       "VerificationHost": [
         "export interface VerificationHost {",
+        "    handoff(sessionId: string, taskId: string): Promise<SubagentHandoff | undefined>;",
+        "    integrate(sessionId: string, request: IntegrationRequest, signal?: AbortSignal): Promise<IntegrationReport>;",
         "    forReader(summary: VerificationSummary, version: number | undefined): VerificationSummary;",
         "    inspectWorkspace(signal?: AbortSignal): Promise<{",
         "        readonly revision: string;",
@@ -11073,8 +11308,15 @@
       "WorkflowIntegration": [
         "export interface WorkflowIntegration {",
         "    readonly ok: boolean;",
-        "    readonly baseline?: string;",
-        "    readonly revision?: string;",
+        "    readonly baseline?: string | undefined;",
+        "    readonly revision?: string | undefined;",
+        "    readonly applied?: boolean;",
+        "    readonly deliverable?: boolean;",
+        "    readonly paths?: readonly string[];",
+        "    readonly conflicts?: readonly string[];",
+        "    readonly patchId?: string;",
+        "    readonly reason?: string;",
+        "    readonly taskId?: string;",
         "    readonly state: 'unchanged' | 'identical' | 'verified' | 'requires-verification' | 'apply-failed' | 'verification-failed';",
         "    readonly patchPath?: string;",
         "}"
@@ -11135,6 +11377,7 @@
         "export interface WorkflowRunnerOptions {",
         "    readonly verifyIntegration?: import('../workflowIsolatedRun/workflowIsolatedRunOptions.ts').WorkflowIsolatedRunOptions['verifyIntegration'];",
         "    readonly verificationSessionId?: string;",
+        "    readonly observeTools?: (names: readonly string[]) => void;",
         "    readonly bindStep?: ((step: WorkflowStep, runId: string) => WorkflowStepBinding) | undefined;",
         "    readonly maxConcurrency?: number | undefined;",
         "    readonly onNodeUpdate?: ((update: GraphNodeUpdate) => void) | undefined;",
@@ -12320,6 +12563,7 @@
       "AuditApprovalRecord": [
         "export interface AuditApprovalRecord {",
         "    readonly kind: 'approval';",
+        "    readonly policySnapshotHash?: string | undefined;",
         "    readonly at: string;",
         "    readonly approvalId: string;",
         "    readonly decisionId: string;",
@@ -12456,6 +12700,7 @@
         "    readonly toolName: string;",
         "    readonly requestDigest: string;",
         "    readonly policySnapshotHash: string;",
+        "    readonly observationOnly?: true | undefined;",
         "    readonly result: AuditDecisionResult;",
         "    readonly defaultApplied: 'allow' | 'deny';",
         "    readonly failClosed: boolean;",
@@ -13422,6 +13667,15 @@
         "    readonly root: string;",
         "}"
       ],
+      "OrganizationPolicyReference": [
+        "export interface OrganizationPolicyReference {",
+        "    readonly id: string;",
+        "    readonly version: string;",
+        "    readonly source: 'host' | 'verified-bundle';",
+        "    readonly contentHash: string;",
+        "    readonly expiresAt: number;",
+        "}"
+      ],
       "PolicyRuleRef": [
         "export interface PolicyRuleRef {",
         "    readonly ruleId: string;",
@@ -13431,6 +13685,9 @@
       ],
       "PolicySnapshot": [
         "export interface PolicySnapshot {",
+        "    readonly origin?: OrganizationPolicyReference | {",
+        "        readonly source: 'local';",
+        "    } | undefined;",
         "    readonly schemaVersion: 1;",
         "    readonly rules: readonly PolicyRuleRef[];",
         "    readonly snapshotHash: string;",
@@ -14761,6 +15018,7 @@
       "MemoryGovernance": "value MemoryGovernance",
       "MemoryProvenance": "type MemoryProvenance",
       "MemoryProvenanceInput": "type MemoryProvenanceInput",
+      "OrganizationPolicyReference": "type OrganizationPolicyReference",
       "PolicyMappingAudit": "type PolicyMappingAudit",
       "PolicyRuleRef": "type PolicyRuleRef",
       "PolicySnapshot": "type PolicySnapshot",
@@ -14847,6 +15105,11 @@
       ],
       "AuthZenPolicyConfig": [
         "export interface AuthZenPolicyConfig {",
+        "    readonly organization?: {",
+        "        readonly registryDirectory: string;",
+        "        load(): OrganizationPolicyReference;",
+        "        isActive(reference: OrganizationPolicyReference): boolean;",
+        "    } | undefined;",
         "    readonly decisionPort: AuthZenDecisionPort;",
         "    readonly mode?: AuthZenFloorMode | undefined;",
         "    readonly onExternalError?: 'deny' | 'ask' | undefined;",
@@ -14856,6 +15119,8 @@
       ],
       "AuthZenPolicyEvaluator": [
         "export interface AuthZenPolicyEvaluator {",
+        "    readonly organization?: OrganizationPolicyReference | undefined;",
+        "    assertCurrent?(): void;",
         "    decide(request: AuthZenRequest): Promise<AuthZenVerdict>;",
         "}"
       ],
@@ -14892,6 +15157,7 @@
       ],
       "BuildPolicySnapshotInput": [
         "export interface BuildPolicySnapshotInput {",
+        "    readonly origin?: PolicySnapshot['origin'];",
         "    readonly approval: string;",
         "    readonly sandbox: string;",
         "    readonly rbac: {",
@@ -15152,6 +15418,15 @@
         "    readonly fieldSize: number;",
         "}"
       ],
+      "OrganizationPolicyReference": [
+        "export interface OrganizationPolicyReference {",
+        "    readonly id: string;",
+        "    readonly version: string;",
+        "    readonly source: 'host' | 'verified-bundle';",
+        "    readonly contentHash: string;",
+        "    readonly expiresAt: number;",
+        "}"
+      ],
       "PolicyFacts": [
         "export type PolicyFacts = Readonly<Record<string, string | number | boolean | readonly string[]>>;"
       ],
@@ -15173,6 +15448,9 @@
       ],
       "PolicySnapshot": [
         "export interface PolicySnapshot {",
+        "    readonly origin?: OrganizationPolicyReference | {",
+        "        readonly source: 'local';",
+        "    } | undefined;",
         "    readonly schemaVersion: 1;",
         "    readonly rules: readonly PolicyRuleRef[];",
         "    readonly snapshotHash: string;",
@@ -15182,6 +15460,7 @@
         "export declare class PolicySnapshotBuilder {",
         "    private constructor();",
         "    static build(input: BuildPolicySnapshotInput): PolicySnapshot;",
+        "    static originOf(snapshot: PolicySnapshot): NonNullable<PolicySnapshot['origin']> | 'unknown';",
         "}"
       ],
       "PromotionHistoryRow": [
@@ -15587,6 +15866,7 @@
       ],
       "ApprovalRequest": [
         "export interface ApprovalRequest {",
+        "    readonly organization?: import('../../security/authzen/organizationPolicyReference.ts').OrganizationPolicyReference | undefined;",
         "    readonly sessionId: string;",
         "    readonly callId?: string | undefined;",
         "    readonly toolName: string;",
@@ -15814,6 +16094,7 @@
       "AuditApprovalRecord": [
         "export interface AuditApprovalRecord {",
         "    readonly kind: 'approval';",
+        "    readonly policySnapshotHash?: string | undefined;",
         "    readonly at: string;",
         "    readonly approvalId: string;",
         "    readonly decisionId: string;",
@@ -15864,6 +16145,7 @@
         "    readonly toolName: string;",
         "    readonly requestDigest: string;",
         "    readonly policySnapshotHash: string;",
+        "    readonly observationOnly?: true | undefined;",
         "    readonly result: AuditDecisionResult;",
         "    readonly defaultApplied: 'allow' | 'deny';",
         "    readonly failClosed: boolean;",
@@ -16026,6 +16308,11 @@
       ],
       "AuthZenPolicyConfig": [
         "export interface AuthZenPolicyConfig {",
+        "    readonly organization?: {",
+        "        readonly registryDirectory: string;",
+        "        load(): OrganizationPolicyReference;",
+        "        isActive(reference: OrganizationPolicyReference): boolean;",
+        "    } | undefined;",
         "    readonly decisionPort: AuthZenDecisionPort;",
         "    readonly mode?: AuthZenFloorMode | undefined;",
         "    readonly onExternalError?: 'deny' | 'ask' | undefined;",
@@ -16035,6 +16322,8 @@
       ],
       "AuthZenPolicyEvaluator": [
         "export interface AuthZenPolicyEvaluator {",
+        "    readonly organization?: OrganizationPolicyReference | undefined;",
+        "    assertCurrent?(): void;",
         "    decide(request: AuthZenRequest): Promise<AuthZenVerdict>;",
         "}"
       ],
@@ -16107,6 +16396,7 @@
       ],
       "BuildPolicySnapshotInput": [
         "export interface BuildPolicySnapshotInput {",
+        "    readonly origin?: PolicySnapshot['origin'];",
         "    readonly approval: string;",
         "    readonly sandbox: string;",
         "    readonly rbac: {",
@@ -18031,6 +18321,7 @@
       ],
       "McpToolObserverPort": [
         "export interface McpToolObserverPort {",
+        "    readonly requiresDecisionAudit?: boolean | undefined;",
         "    decision(observation: McpToolDecisionObservation): void;",
         "    execution(observation: McpToolExecutionObservation): void;",
         "}"
@@ -18322,6 +18613,15 @@
         "    proxyPort?: number | undefined;",
         "}"
       ],
+      "OrganizationPolicyReference": [
+        "export interface OrganizationPolicyReference {",
+        "    readonly id: string;",
+        "    readonly version: string;",
+        "    readonly source: 'host' | 'verified-bundle';",
+        "    readonly contentHash: string;",
+        "    readonly expiresAt: number;",
+        "}"
+      ],
       "ParsedMcpRequestContext": [
         "export interface ParsedMcpRequestContext {",
         "    readonly modern: boolean;",
@@ -18432,6 +18732,9 @@
       ],
       "PolicySnapshot": [
         "export interface PolicySnapshot {",
+        "    readonly origin?: OrganizationPolicyReference | {",
+        "        readonly source: 'local';",
+        "    } | undefined;",
         "    readonly schemaVersion: 1;",
         "    readonly rules: readonly PolicyRuleRef[];",
         "    readonly snapshotHash: string;",
@@ -19512,13 +19815,12 @@
         "export type ToolErrorCode = (typeof TOOL_ERROR_CODES)[number];"
       ],
       "ToolGateLike": [
-        "export interface ToolGateLike {",
-        "    gate(call: ToolCall, sessionId: string): Promise<ToolResult | undefined>;",
-        "}"
+        "export type ToolGateLike = Pick<ToolGatePort, 'gate' | 'assertCurrent'>;"
       ],
       "ToolGatePort": [
         "export interface ToolGatePort {",
         "    readonly approvalTimeoutMs?: number | undefined;",
+        "    assertCurrent?(): void;",
         "    gate(call: ToolCall, sessionId: string, signal?: AbortSignal): Promise<ToolResult | undefined>;",
         "    setApprovalObserver?(sessionId: string, observer: (event: ToolApprovalEvent) => void): () => void;",
         "}"

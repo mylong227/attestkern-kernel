@@ -2,6 +2,7 @@
 /** 审批请求/回答/覆盖记录（与决策分离，禁止事后合并）。 */
 export interface AuditApprovalRecord {
   readonly kind: 'approval';
+  readonly policySnapshotHash?: string | undefined;
   readonly at: string;
   readonly approvalId: string;
   readonly decisionId: string;

@@ -2,6 +2,8 @@ import { join } from 'node:path';
 import type { SubagentExecutionPorts } from '../../contracts/ports/subagent/subagentExecutionPorts.ts';
 import { log } from '../util/api/logging.ts';
 import { EffectExecutor } from '../core/api/workflow.ts';
+import { DelegatedSandbox } from '../subagent/delegatedSandbox.ts';
+import { WorkflowHandoff } from './workflowIsolation/workflowHandoff.ts';
 import type { WorkflowIsolatedRunOptions } from "./workflowIsolatedRun/workflowIsolatedRunOptions.ts";
 import type { WorkflowIntegration } from './workflowIsolation/workflowIntegration.ts';
 import { WorkflowIsolationCreator } from './workflowIsolation/workflowIsolationCreator.ts';
@@ -33,6 +35,12 @@ export class WorkflowIsolatedRun {
     if (options.persist === true) {
       throw new AttestError(ErrorCode.NOT_SUPPORTED, `workflow 隔离暂不支持 persist（运行日志写在工作区外会丢失）`);
     }
+    if (ports.requireParentVerification) {
+      if (!options.verificationSessionId?.trim()) {
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, '隔离工作流交接需要父会话编号');
+      }
+      return new WorkflowHandoff(ports, options.verificationSessionId).run(def, options);
+    }
     const guard = async (paths: readonly string[]): Promise<void> => {
       // 2026-12-12 CR2 M8：只读/报告型工作流没有改动，空写集不得被判「写入目标不能为空」。
       if (paths.length === 0) return;
@@ -46,13 +54,13 @@ export class WorkflowIsolatedRun {
     const result = await WorkflowIsolatedRun.run(
       { isolate: true, repoRoot: ports.workspaceRoot, guard, verifyIntegration: options.verifyIntegration },
       async (root) => {
-        const runner = new WorkflowRunner({
-          ...ports,
-          workspaceRoot: root,
-          // 隔离树的根与主工作区不同：沙箱必须按隔离根重建，否则真沙箱下写操作全被父根边界拒绝。
-          sandbox: ports.sandbox.rescope?.(root) ?? ports.sandbox,
-        }, options, ports.childRuntime);
-        return await runner.run(def);
+        const scope = new DelegatedSandbox(ports.sandbox, root);
+        try {
+          const runner = new WorkflowRunner(scope.ports(ports, root), options, ports.childRuntime);
+          return await runner.run(def);
+        } finally {
+          scope.release();
+        }
       },
     );
     return result.integration?.ok === false ? { ...result, blackboard: {} } : result;
@@ -72,6 +80,7 @@ export class WorkflowIsolatedRun {
       ? new WorkflowIsolationCreator().create(options.repoRoot)
       : undefined;
     try {
+      await isolation?.capture();
       const result = await body(isolation?.root ?? options.repoRoot);
       if (isolation !== undefined) {
         if (result.ok) {

@@ -33,6 +33,7 @@ export class SubagentRunner {
   public constructor(
     private readonly ports: SubagentExecutionPorts,
     private readonly maxSteps: number,
+    private readonly observeGrant?: (tools: readonly string[], grant?: DelegationToken) => void,
   ) {}
 
   /** 执行子任务（致命错误转 `ok:false` 结果，**保留子代轨迹与真实 sessionId**）。 */
@@ -40,6 +41,9 @@ export class SubagentRunner {
     const startedAt = Date.now();
     const bridge = new SubagentEventBridge();
     const delegation = this.delegationFor(request);
+    const tools = this.toolViewOf(request);
+    const grant = delegation ?? this.ports.delegation;
+    this.observeGrant?.(tools.list().map(item => item.name), grant);
     const runtime = this.ports.childRuntime.build(
       {
         ...this.ports,
@@ -48,7 +52,7 @@ export class SubagentRunner {
           ? { delegationUsage: request.delegationUsage }
           : {}),
       },
-      this.toolViewOf(request),
+      tools,
       bridge,
       this.maxSteps,
       // 取消传播：父会话取消 → 子代在飞模型请求中止（见 cancellableModel）。

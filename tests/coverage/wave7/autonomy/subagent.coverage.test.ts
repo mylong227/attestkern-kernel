@@ -137,23 +137,31 @@ test('SubagentOrchestrator：cleanup 抛错只告警，结果照常返回；无�
     const result = await orchestrator.run(requestOf());
     assert.equal(result.ok, true);
     assert.deepEqual(saves, []);
+    assert.equal(result.handoff?.release, 'failed');
+    assert.equal(result.handoff?.persisted, false);
   } finally {
     state.cleanupError = undefined;
   }
 });
 
-test('SubagentOrchestrator：git 隔离但无改动 → 不采集；事件非空才落父存储', async () => {
-  state.runnerResult = resultOf({ events: [{ type: 'system', sessionId: 'sess-child' }] as never });
+test('SubagentOrchestrator：无改动不保存补丁，父存储保留原事件再追加释放状态', async () => {
+  state.runnerResult = resultOf({ events: [{
+    type: 'system', sessionId: 'sess-child', id: 'child-start', timestamp: new Date().toISOString(), payload: {},
+  }] });
   state.worktree = worktreeOf('git');
   state.changes = { files: [], truncated: false };
   state.persisted = [];
-  const saves: string[] = [];
-  const ports = portsOf(rootOf());
-  vi.spyOn(ports.storage, 'save').mockImplementation(async (id) => { saves.push(id); });
-  const orchestrator = new SubagentOrchestrator(ports, {});
+  const storage = new MemoryStorage();
+  const append = vi.spyOn(storage, 'append');
+  const orchestrator = new SubagentOrchestrator({ ...portsOf(rootOf()), storage }, {});
   const result = await orchestrator.run(requestOf());
   assert.equal(result.changedFiles, undefined);
-  assert.deepEqual(saves, ['sess-child']);
+  assert.deepEqual(state.persisted, []);
+  assert.deepEqual(append.mock.calls.map(([id, , count]) => [id, count]), [['sess-child', 0], ['sess-child', 2]]);
+  const stored = await storage.load('sess-child');
+  assert.deepEqual(stored.map(item => item.type), ['system', 'effect', 'effect']);
+  assert.equal(result.handoff?.release, 'released');
+  assert.equal(result.handoff?.persisted, true);
 });
 
 test('SubagentOrchestrator：改动被截断 ⇒ patchTruncated 与文件清单回传', async () => {

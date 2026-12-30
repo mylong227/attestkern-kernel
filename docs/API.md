@@ -110,6 +110,26 @@ if (observed.revision && plan.planId && plan.gaps.length === 0) {
 - 可信宿主通过 `const billing = kernel.config.budgetDegrade?.billing` 读取 `billing?.snapshot()`。余额已扣在途和未决预留。按 `pendingUsage` 中的 `attemptId` 向供应方核实，调用 `billing.reconcileUsage(attemptId, usage)`。仅有兜底价时第三个参数必须提供实际美元金额，未核实前阻断后续付费请求。已有可信价格时不能另传金额。仅首次接受真实用量返回 `true`。软预算继续披露未知用量和价格，不阻断派发。账本属于本运行时，进程替换前由宿主核对并留存，重启不会接续原账本。
 - 压缩后保留原始用户文本、角色和先后顺序。重建摘要按助手历史呈现，不授予权限。审批、预算、当前策略按本次请求重新检查。自然语言“只改 A”要配合真实的路径策略或审批。窗口不足先移除可选摘要，仍放不下则以 `BUDGET_EXCEEDED` 停止，不能依靠截断授权或拆散工具对继续。
 
+#### 子任务交接与父级验收
+
+普通子代理和 SDK 的隔离工作流都可以交接候选。隔离工作流有改动时返回 `requires-verification` 和任务编号，活动回合不写父工作区。等待父回合结束并处理挂起审批后，由受信宿主使用原父会话编号调用。
+
+```ts
+const child = await kernel.verification.handoff(parentId, leftId)
+if (child?.changes.state === 'complete' && child.release === 'released') {
+  const report = await kernel.verification.integrate(parentId, {
+    tasks: [{ taskId: leftId }, { taskId: rightId, dependsOn: [leftId] }],
+    additionalPaths: dependentFiles,
+    review: input => reviewer.reviewAppliedPatch(input),
+  }, signal)
+  if (report.deliverable) await publishResult(report)
+}
+```
+
+上例中的 `reviewer`、`dependentFiles` 和发布逻辑由宿主提供。按依赖顺序列出任务，用工作区相对路径补充受影响的文件。回调应审查实际应用后的版本，返回完整的 [审查结果](../src/contracts/ports/runtime/completionGate/integrationRequest.ts)，绑定本次 `revision`、`coverageId` 和 `patchId`。布尔值无法证明完成审查。运行前启用父级验证计划及结构化结果采集。集成按路径重新审批并从父级验证额度扣减。
+
+读取不到交接时返回 `undefined`。无效输入、版本冲突、重复提交或能力未配置等情况可能抛出 `AttestError`。若收到 `applied: true` 且 `deliverable: false`，父文件已变动，检查 `reason`、`verification`、`recovery` 和最新父事件。保存失败时以实际文件和最后一条可信记录为准，禁止自动重放或覆盖工作区。详见[第二批验收](P1_BATCH2_RESULTS.md)。
+
 #### 宿主调度
 
 `await kernel.openRoutines(storePath, options)` 按需装入一个调度器，存储路径由宿主明确指定。调用 `add` 注册，`tick` 执行一轮或 `start` 开始轮询。回调接收当前定义、尝试身份和取消信号。相同定义同一周期的重试沿用幂等键，执行编号每次不同。回调负责用幂等键防止外部副作用重复发生。
@@ -294,6 +314,8 @@ try {
 （缺省 `deny`，可配 `ask`，无 `permit` 回退选项），异常不静默当未匹配；③ `evaluate-only` 影子模式
 只记录 `divergence` 分歧、不改变生效决定，供策略上线前对照。四元组形状非法（属性缺失专项）直接
 `deny`，不触碰任何 PDP。内核不内置策略语言，外部引擎由 `AuthZenDecisionPort` 注入。
+可信 SDK 宿主可以另设 `authZenPolicy.organization`。在受保护且跨实例共享的工作区外目录指定 `registryDirectory`。由 `load()` 验证发布来源后返回 `{ id, version, source, contentHash, expiresAt }`，来源为 `host` 或 `verified-bundle`，到期时间使用 Unix 毫秒。由同步 `isActive(reference)` 核对撤销状态。启用审计记录并使用强制裁决。摘要须与 `expectedPolicyHash` 相同，外部决定也须返回相同摘要和发布版本。换版请在下一运行时重新装配，旧审批不跨版复用。内核核对引用与裁决，发布包真实性和目录权限由宿主保障。
+
 `AttestConfig.authZenPolicy` 须同时提供 `decisionPort` 和 `expectedPolicyHash`。外部策略应检查
 `resource.attributes.targets` 中的全部目标。命令和代码留在本地，URL 只传源站。
 执行模式下 `deny`、`ask` 或异常均拒绝执行，`permit` 仍需通过全部本地检查。

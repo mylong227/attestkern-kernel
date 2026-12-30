@@ -166,6 +166,26 @@ test('SubagentTool.renderWrites：写禁用 / 改动不可取回 两种提示优
   assert.match(unrecoverableOut.output ?? '', /改动不可取回/u);
 });
 
+test('SubagentTool：按交接和释放结果提示，不引导绕过父级审批', async () => {
+  const handoff: NonNullable<SubagentResult['handoff']> = {
+    schemaVersion: 1, taskId: 'sess-child', parentSessionId: 'sess-parent', workspace: { id: 'w', kind: 'worktree' },
+    tools: [], isolation: [], budget: { owner: 'sess-parent', maxSteps: 3, observedAt: new Date().toISOString() },
+    policy: { source: 'local' }, changes: { state: 'complete', paths: ['a.ts'], patchPath: 'p.patch' },
+    outcome: 'completed', release: 'released', persisted: true,
+  };
+  const message = async (extra: Partial<SubagentResult>) => {
+    const { tool } = harness(resultOf({ changedFiles: ['a.ts'], patchPath: 'p.patch', handoff, ...extra }));
+    const result = await tool.handle(callOf({ task: 't' }), contextOf());
+    assert.doesNotMatch(result.output ?? '', /git apply/u);
+    return result.output ?? '';
+  };
+  assert.match(await message({}), /宿主单独审批/u);
+  assert.match(await message({ patchTruncated: true }), /补丁不完整/u);
+  assert.match(await message({ handoff: { ...handoff, readOnlyReason: 'unbound' } }), /仅允许只读/u);
+  assert.match(await message({ handoff: { ...handoff, release: 'failed' } }), /禁止自动合并/u);
+  assert.match(await message({ handoff: { ...handoff, persisted: false } }), /禁止自动合并/u);
+});
+
 test('SubagentTool.renderWrites：空改动不提示；<=20 文件列全；>20 文件省略并标注截断', async () => {
   const none = harness(resultOf({ changedFiles: [] }));
   const noneOut = await none.tool.handle(callOf({ task: 't' }), contextOf());

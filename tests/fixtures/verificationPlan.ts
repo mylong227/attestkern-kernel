@@ -5,8 +5,11 @@ import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { onTestFinished } from 'vitest';
 import { AttestKernel, MemoryStorage, MockModel, PolicySandbox, type SandboxPort } from '../../src/index.ts';
+import type { AuthZenPolicyConfig } from '../../src/governance.ts';
 
-export const setup = async (mode: 'normal' | 'deny' | 'partial' | 'exhausted' | 'disabled' | 'change' | 'retry' = 'normal') => {
+export const setup = async (mode: 'normal' | 'deny' | 'partial' | 'exhausted' | 'disabled' | 'change' | 'retry' = 'normal',
+  approveWrite?: (path: string) => Promise<'allow' | 'deny'>,
+  organization?: (parent: string) => AuthZenPolicyConfig) => {
   const parent = await mkdtemp(join(tmpdir(), 'host-plan-'));
   const root = join(parent, 'root');
   const paths = ['left/index.cjs', 'right/index.cjs'];
@@ -44,13 +47,15 @@ export const setup = async (mode: 'normal' | 'deny' | 'partial' | 'exhausted' | 
     workspaceRoot: root, model: new MockModel(), storage: new MemoryStorage(), workbench: false, receipts: false, telemetry: false,
     sandbox: sandbox(root), minimumIsolation: { trust: 'trusted', policyVersion: 'tests', required: [] },
     approvals: { name: 'explicit-test', decide: async request => {
+      if (approveWrite && request.toolName === 'write_file') return approveWrite(String(request.args?.['path']));
       approvals.push(String(request.args?.['directory']));
       assert.match(String(request.args?.['planId']), /^[a-f0-9]{64}$/);
       if (mode === 'change') await writeFile(join(root, paths[0]!), 'module.exports = 42;');
       return request.toolName === 'shell' && request.args?.['command'] === 'npm test'
         && !(mode === 'deny' && approvals.length === 2) ? 'allow' : 'deny';
     } },
-    config: { selfVerify: { enabled: mode !== 'disabled', maxRunsPerSession: mode === 'exhausted' ? 1 : 4,
+    config: { ...(organization && { authZenPolicy: organization(parent), auditRecords: true }),
+      selfVerify: { enabled: mode !== 'disabled', maxRunsPerSession: mode === 'exhausted' ? 1 : 4,
       ...(mode === 'retry' && { cooldownMs: 0, maxOutputBytes: 100_000, timeoutMs: 20_000 }),
       reporter: { begin: request => {
         attempts.push(request.attemptId);

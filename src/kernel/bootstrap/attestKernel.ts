@@ -119,6 +119,8 @@ export class AttestKernel {
       checks: this.activeChecks, certificates: () => this.issuingCertificates,
     });
     this.verification = new VerificationPlanRunner(this.workspaceRoot, this.storage, {
+      runtime: this.runtime,
+      scope: this.config,
       checks: this.activeChecks, guardOpen: () => this.shutdown.assertOpen(),
       busy: id => this.agent.runningSessionIds().includes(id) || this.agent.reservedSessionIds().includes(id),
       revision: new WorkspaceRevision(options?.timeoutMs ?? SelfVerifyPolicy.DEFAULT_TIMEOUT_MS),

@@ -28,6 +28,7 @@ vi.mock('../../../../src/kernel/autonomy/workflowIsolation/workflowIsolationCrea
       isolationState.roots.push(`${repoRoot}-iso`);
       return {
         root: `${repoRoot}-iso`,
+        capture: async () => undefined,
         changedPaths: () => isolationState.changed,
         commit: () => {
           isolationState.committed += 1;
@@ -119,6 +120,10 @@ test('WorkflowIsolatedRun.run：非隔离路径不创建、不丢弃，根原样
 });
 
 test('WorkflowIsolatedRun.runWorkflow：persist 显式 fail-closed', async () => {
+  await assert.rejects(
+    () => WorkflowIsolatedRun.runWorkflow({ ...portsOf('/repo3', true), requireParentVerification: true }, {}, def),
+    /需要父会话编号/u,
+  );
   await assert.rejects(
     () => WorkflowIsolatedRun.runWorkflow(portsOf('/repo3', true), { persist: true }, def),
     /暂不支持 persist/u,

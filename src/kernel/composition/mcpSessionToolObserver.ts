@@ -29,6 +29,10 @@ import { log } from '../util/logger.ts';
  * 自己 `new` 任何内核实现——protocols 侧因此只认 `McpToolObserverFactoryPort`。
  */
 export class McpSessionToolObserver implements McpToolObserverPort {
+  public get requiresDecisionAudit(): boolean {
+    return this.audit !== undefined;
+  }
+
   /**
    * @param recorder 事件记录器（伪会话）。
    * @param audit 审计链记录器（`auditRecords:false` 时为 undefined：如实不记录，不伪造链）。
@@ -67,6 +71,7 @@ export class McpSessionToolObserver implements McpToolObserverPort {
       // 外部调用的入参不落审计（只留工具名与裁决），故摘要如实为空串。
       requestDigest: '',
       policySnapshotHash: '',
+      observationOnly: true,
       result: observation.decision,
       defaultApplied: observation.decision === 'allow' ? 'allow' : 'deny',
       failClosed: observation.decision === 'unavailable',

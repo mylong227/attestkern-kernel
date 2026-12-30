@@ -387,6 +387,7 @@ export class StepToolExecutor {
       // 效果日志：pre 钩子通过后、任何执行路径之前写 intent（崩溃恢复对账的起点）。
       // pre 可以异步等待。取消后不得开启副作用日志或进入原生执行路径。
       StepCancellation.throwIfCancelled(context.signal);
+      this.gate.assertCurrent?.();
       effectId = this.effects.begin(call, context.sessionId);
       const writes: ReadonlySet<string> = FILE_WRITE_TOOL_NAMES;
       const tracker = this.deps.turnDiff;

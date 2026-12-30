@@ -54,6 +54,7 @@ export class AgentTools {
         const childPorts = {
           ...ports,
           childRuntime: subagentRuntimeFactory,
+          requireParentVerification: true,
           tools: port,
           maxSteps: subagent.maxSteps ?? DEFAULT_SUBAGENT_MAX_STEPS,
         };

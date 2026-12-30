@@ -18,6 +18,7 @@
  */
 export { ProvenanceIssuer } from './kernel/governance/provenanceIssuer.ts';
 export { PolicySnapshotBuilder } from './kernel/governance/policySnapshotBuilder.ts';
+export type { OrganizationPolicyReference } from './contracts/ports/security/authzen/organizationPolicyReference.ts';
 export type { BuildPolicySnapshotInput } from './kernel/governance/policySnapshotBuilder.ts';
 export { MemoryGovernance, type MemoryAdmission, type MemoryProvenanceInput } from './kernel/context/api/memory.ts';
 export type {

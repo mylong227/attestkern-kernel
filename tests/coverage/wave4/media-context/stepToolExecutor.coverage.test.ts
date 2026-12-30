@@ -156,13 +156,15 @@ class FakeObservers {
 /** 单次授权台账替身：签发成功、消费失败。 */
 class FakeAuthLedger {
   public consumeOk = true;
+  public issued = 0;
 
-  public issue(): { readonly authorizationId: string; readonly decisionId: string; readonly requestDigest: string; readonly policySnapshotHash: string; readonly issuedAt: string; readonly validUntil: string } {
+  public issue(input: { readonly policySnapshotHash: string }) {
+    this.issued++;
     return {
       authorizationId: 'auth-1',
       decisionId: 'dec:1',
       requestDigest: 'digest',
-      policySnapshotHash: '',
+      policySnapshotHash: input.policySnapshotHash,
       issuedAt: '2026-12-06T00:00:00.000Z',
       validUntil: '2026-12-06T00:00:01.000Z',
     };
@@ -191,6 +193,7 @@ class Fixture {
     readonly advisor?: FakeAdvisor | undefined;
     readonly capflow?: FakeCapflow | undefined;
     readonly auth?: FakeAuthLedger | undefined;
+    readonly policySnapshotHash?: string;
     readonly ctaMode?: 'off' | 'shadow' | 'enforce' | undefined;
     readonly auditRecords?: boolean | undefined;
     readonly stepUp?: { authorize: () => Promise<never> } | undefined;
@@ -235,6 +238,7 @@ class Fixture {
       delegationChain,
       conformalSnapshotId,
       ...(options.auth === undefined ? {} : { authorizationLedger: options.auth as unknown as AuthorizationLedger }),
+      ...(options.policySnapshotHash && { policySnapshotHash: options.policySnapshotHash }),
       ...(options.stepUp === undefined ? {} : { ctaStepUp: options.stepUp }),
       ...(options.inheritedTask === undefined ? {} : { capflowInheritedTask: options.inheritedTask }),
       ...(options.ctaSigner === undefined ? {} : { ctaSigner: options.ctaSigner }),
@@ -361,11 +365,22 @@ test('run：门禁拒绝 / 门禁异常 / 单次授权拒绝都补配对失败�
 
   const authLedger = new FakeAuthLedger();
   authLedger.consumeOk = false;
-  const authFixture = new Fixture({ sessionId: 's-auth2', auth: authLedger });
+  const authFixture = new Fixture({ sessionId: 's-auth2', auth: authLedger, policySnapshotHash: 'a'.repeat(64) });
   await authFixture.executor.run([authFixture.call('c1', TOOL_NAMES.readFile, { path: 'a.ts' })], authFixture.context());
   assert.equal(authFixture.resultPayload('c1')?.ok, false);
   assert.match(authFixture.resultPayload('c1')?.error ?? '', /单次授权校验失败（ALREADY_USED）/u);
+  assert.equal(authLedger.issued, 1);
   assert.deepEqual(authFixture.tools.started, []);
+});
+
+test('缺失策略摘要时拒绝签发授权，工具仍有配对的失败结果', async () => {
+  const auth = new FakeAuthLedger();
+  const fixture = new Fixture({ sessionId: 's-no-policy', auth });
+  await fixture.executor.run([fixture.call('read', TOOL_NAMES.readFile, { path: 'a.ts' })], fixture.context());
+  assert.equal(auth.issued, 0);
+  assert.equal(fixture.resultPayload('read')?.ok, false);
+  assert.match(fixture.resultPayload('read')?.error ?? '', /SNAPSHOT_MISMATCH/u);
+  assert.deepEqual(fixture.tools.started, []);
 });
 
 test('run：CapFlow 拒绝 / evaluator 异常 / 成功回授三种路径', async () => {

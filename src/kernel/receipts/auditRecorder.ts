@@ -5,6 +5,7 @@ import type { AuditRecord } from '../../contracts/ports/receipts/auditRecord.ts'
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import { AuditChainError } from "./auditRecorder/auditChainError.ts";
 import { Jcs } from '../../foundation/jcs.ts';
+import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
 export { AuditChainError } from "./auditRecorder/auditChainError.ts";
 
 /**
@@ -129,6 +130,7 @@ export class AuditRecorder {
    * @returns 小写十六进制哈希。
    */
   public static hashOf(prevHash: string | null, record: AuditRecord): string {
+    if (record.kind === 'policy_snapshot') PolicySnapshotBuilder.originOf(record.snapshot);
     return createHash('sha256')
       .update(Jcs.serialize({ prevHash, record }), 'utf8')
       .digest('hex');

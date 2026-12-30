@@ -1531,7 +1531,7 @@
   },
   {
     "file": "src/kernel/core/agent.ts",
-    "line": 597,
+    "line": 603,
     "directive": "/* v8 ignore next 3 */",
     "target": "if (persistenceError === undefined && input.eventLog.size() !== persistedAt) {\n      persistenceError = await this.sessions.save(input.sessionId, input.eventLog.all(), persistedAt);\n    }",
     "owner": "src/kernel/core",
@@ -1551,7 +1551,7 @@
   },
   {
     "file": "src/kernel/core/agent/agentResumeGate.ts",
-    "line": 15,
+    "line": 17,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/core/agent",
@@ -1871,7 +1871,7 @@
   },
   {
     "file": "src/kernel/receipts/aatExporter.ts",
-    "line": 21,
+    "line": 22,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/receipts",

@@ -230,14 +230,17 @@ export class Agent implements AgentPort {
     sessionId: string,
     mode: 'run' | 'resume' | 'fork',
   ): string {
-    this.bindings.injector.open(recorder, eventLog, prompt, sessionId);
     const { security, tools, workspace, model } = this.sections;
+    security.authZenEvaluator?.assertCurrent?.();
+    RunManifestBuilder.assertOrganization(eventLog.all(), security.authZenEvaluator?.organization);
+    this.bindings.injector.open(recorder, eventLog, prompt, sessionId);
     const rbac = security.rbac;
     const builder = this.runtime.policySnapshotBuilder;
     if (builder === undefined) {
       throw new AttestError(ErrorCode.NOT_CONFIGURED, '策略快照构建端口未注入');
     }
     const policySnapshot = builder.build({
+      origin: security.authZenEvaluator?.organization ?? { source: 'local' },
       approval: this.runtime.approvals.name,
       sandbox: this.runtime.sandbox.name,
       rbac: {
@@ -502,6 +505,9 @@ export class Agent implements AgentPort {
         {
           openSession: (rec, log, text, id, turnMode) => {
             policySnapshotHash = this.openSession(rec, log, text, id, turnMode);
+            if (resumes) AgentResumeGate.assertPolicy(log.all(), resumes, {
+              hash: policySnapshotHash, managed: Boolean(this.sections.security.authZenEvaluator?.organization),
+            });
           },
           requirePlanning: (text, rec) => this.maybeRequirePlanning(text, rec),
           beginLongHorizon: (text, rec, id) => this.bindings.longHorizon.begin(text, rec, id),

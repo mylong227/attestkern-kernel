@@ -43,6 +43,7 @@ export const moduleInterfaces = {
   'src/kernel/core/api/approval.ts': { consumers: ['tools'] },
   'src/kernel/adapters/storage/api/archive.ts': { consumers: ['evaluation-ops'] },
   'src/kernel/adapters/storage/api/checkpoint.ts': { consumers: ['evaluation-ops'] },
+  'src/kernel/adapters/storage/api/eventHistory.ts': { consumers: ['extensions-autonomy'] },
   'src/kernel/core/api/memory.ts': { consumers: ['tools'] },
   'src/kernel/core/api/policy.ts': { consumers: ['composition', 'context-memory', 'extensions-autonomy'] },
   'src/kernel/core/api/projection.ts': { consumers: ['context-memory'] },

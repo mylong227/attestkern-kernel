@@ -23,6 +23,8 @@ export type { McpToolExecutionObservation } from "./mcpToolObserverPort/mcpToolE
  * 可选注入：不注入时保持旧行为（零记录），并在装配注释里声明这条缺口。
  */
 export interface McpToolObserverPort {
+  /** 强制审计在执行前写入失败时必须中止。普通可选观察器不影响执行。 */
+  readonly requiresDecisionAudit?: boolean | undefined;
   /**
    * 记录一次门禁裁决（先于执行；拒绝时 `execution` 不会到达）。
    * @param observation 裁决观察。

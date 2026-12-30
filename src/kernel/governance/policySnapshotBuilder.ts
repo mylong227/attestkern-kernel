@@ -1,12 +1,12 @@
-import { createHash } from 'node:crypto';
 import type {
 PolicyRuleRef,
 PolicySnapshot,
 } from '../../contracts/ports/runtime/policySnapshot.ts';
-import { Jcs } from '../../foundation/jcs.ts';
 import { CanonicalOrder } from '../../foundation/canonicalOrder.ts';
-import type { BuildPolicySnapshotInput } from "./policySnapshotBuilder/buildPolicySnapshotInput.ts";
-export type { BuildPolicySnapshotInput } from "./policySnapshotBuilder/buildPolicySnapshotInput.ts";
+import { PolicyOrigin } from '../../foundation/policyOrigin.ts';
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
+import type { BuildPolicySnapshotInput } from '../../contracts/ports/governance/buildPolicySnapshotInput.ts';
+export type { BuildPolicySnapshotInput } from '../../contracts/ports/governance/buildPolicySnapshotInput.ts';
 
 /**
  * 策略快照构建器（纯静态、无 IO、确定性）。
@@ -26,6 +26,8 @@ export class PolicySnapshotBuilder {
    * @returns 不可变快照。
    */
   public static build(input: BuildPolicySnapshotInput): PolicySnapshot {
+    const origin = PolicyOrigin.normalized(input.origin);
+    if (input.origin !== undefined && !origin) throw new AttestError(ErrorCode.CONFIG_ERROR, '策略来源不合法');
     const tools = [...new Set(input.tools)].sort();
     const roles = Object.keys(input.rbac.roles ?? {})
       .sort()
@@ -45,12 +47,21 @@ export class PolicySnapshotBuilder {
       PolicySnapshotBuilder.rule('memory_trust', input.memoryTrustedOnly ? 'trusted-only' : 'all'),
       PolicySnapshotBuilder.rule('plan_mode', input.planMode ? 'on' : 'off'),
       PolicySnapshotBuilder.rule('tool_exposure', { mode: input.exposureMode, tools }),
+      ...(origin ? [PolicySnapshotBuilder.rule('policy_origin', origin)] : []),
     ].sort((left, right) => CanonicalOrder.compare(left.ruleId, right.ruleId));
     return {
       schemaVersion: 1,
+      ...(origin && { origin }),
       rules,
-      snapshotHash: PolicySnapshotBuilder.sha256(rules),
+      snapshotHash: PolicyOrigin.digest(rules),
     };
+  }
+
+  /** 离线核对原始 v1 规则和来源绑定。旧格式不推断组织来源。 */
+  public static originOf(snapshot: PolicySnapshot): NonNullable<PolicySnapshot['origin']> | 'unknown' {
+    const origin = PolicyOrigin.ofSnapshot(snapshot);
+    if (!origin) throw new AttestError(ErrorCode.INVALID_ARGUMENT, '策略发布身份与快照不匹配');
+    return origin;
   }
 
   /**
@@ -63,16 +74,8 @@ export class PolicySnapshotBuilder {
     return {
       ruleId,
       ruleVersion: '1',
-      digest: PolicySnapshotBuilder.sha256(value),
+      digest: PolicyOrigin.digest(value),
     };
   }
 
-  /**
-   * 对 JSON 值做 JCS SHA-256。
-   * @param value JSON 值。
-   * @returns 小写十六进制摘要。
-   */
-  private static sha256(value: unknown): string {
-    return createHash('sha256').update(Jcs.serialize(value), 'utf8').digest('hex');
-  }
 }

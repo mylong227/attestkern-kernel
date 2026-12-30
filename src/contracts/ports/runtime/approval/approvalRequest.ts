@@ -9,6 +9,8 @@ export const APPROVAL_SOURCE_CAPFLOW_CONFIRM = 'capflow-confirm';
 
 /** 审批请求。 */
 export interface ApprovalRequest {
+  /** 旧审批不得在组织发布切换后命中。 */
+  readonly organization?: import('../../security/authzen/organizationPolicyReference.ts').OrganizationPolicyReference | undefined;
   readonly sessionId: string;
   /**
    * 工具调用 id（可选，M47）：共形放行证据按它归属到执行前决策记录。

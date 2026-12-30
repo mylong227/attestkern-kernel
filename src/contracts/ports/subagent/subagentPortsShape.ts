@@ -2,6 +2,7 @@ import type { RuntimeStartupPolicy } from '../runtime/runtimeStartupPolicy.ts';
 import type { ApprovalPort } from '../runtime/approval/approvalPort.ts';
 import type { EventPort } from '../runtime/eventPort.ts';
 import type { ModelPort } from '../model/model.ts';
+import type { BudgetSnapshot } from '../model/budgetSnapshot.ts';
 import type { SandboxPort } from '../runtime/sandbox/sandboxPort.ts';
 import type { StoragePort } from '../memory/storage/storagePort.ts';
 import type { SpillPort } from '../memory/spill/spillPort.ts';
@@ -35,6 +36,8 @@ import type { AuthZenPolicyEvaluator } from '../security/authzen/authZenPolicyEv
 export interface SubagentPortsShape {
   readonly startup?: RuntimeStartupPolicy | undefined;
   readonly model: ModelPort;
+  readonly parentBudget?: () => BudgetSnapshot;
+  readonly requireParentVerification?: boolean;
   readonly tools: ToolPort;
   readonly storage: StoragePort;
   readonly events: EventPort;
