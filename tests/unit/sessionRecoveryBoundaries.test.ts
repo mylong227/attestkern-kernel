@@ -25,10 +25,12 @@ const identity = { sessionId: 'target', eventId: 'lineage' };
 test('R19-2 源身份必须唯一连续，回合不能停在单边调用、挂起请求或超步退出', () => {
   for (const invalid of [
     [user, user], [user, end(3)], [user, { ...end(2), sessionId: 'other' }],
-    [user, { ...end(2), id: '' }], [user, end(2.5)],
+    [user, { ...end(2), id: '' }], [user, end(2.5)], [{ ...user, seq: -2 }, end(-1)],
   ]) assert.throws(() => new SessionFork('source', invalid));
+  assert.equal(new SessionFork('source', [row(0, 'user', user.payload), end(1)]).points().length, 1);
   const { seq: _seq, ...legacy } = end(2);
   for (const unsafe of [
+    [{ ...user, seq: Number.MAX_SAFE_INTEGER - 1 }, end(Number.MAX_SAFE_INTEGER)],
     [user, legacy], [end(1)], [user, row(2, 'assistant', { content: 'text' })],
     [user, row(2, 'tool_call', { callId: 'open', name: 'test', args: {} }), end(3)],
     [user, row(2, 'tool_result', { callId: 'missing', ok: true }), end(3)],

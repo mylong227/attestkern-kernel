@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'vitest';
 import { FileLock } from '../../src/kernel/util/concurrency/fileLock.ts';
@@ -33,6 +33,32 @@ test('R45 首装阶段中断，已提交代次只收尾，未提交代次撤销�
     assert.deepEqual(store.pending(), []);
     await store.reconcile();
     assert.equal(store.current('demo'), undefined);
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+test('R45 等待运行锁时批准记录消失，不降为旧版插件启动', async () => {
+  const fixture = new PluginUpgradeFixture();
+  const { store } = fixture;
+  try {
+    fixture.write();
+    await fixture.registry.install('demo');
+    const writer = await store.lease('demo', 'write');
+    try {
+      const loading = fixture.loader.load(fixture.manager, fixture.pluginsDir, {
+        workspaceRoot: fixture.workspaceRoot, trustHome: fixture.home, writer,
+      });
+      store.forget('demo');
+      assert.ok(store.trust.revoke('demo'));
+      await assert.rejects(loading, { code: 'CONFLICT' });
+      assert.deepEqual(fixture.imports, []);
+      assert.deepEqual(fixture.workers, []);
+      assert.deepEqual(fixture.manager.names(), []);
+      (await store.lease('demo', 'runtime')).release();
+    } finally {
+      writer.release();
+    }
   } finally {
     await fixture.dispose();
   }
@@ -78,6 +104,12 @@ test('R45 零字节条目也计入制品边界，超过 4096 项拒绝预览', a
     mkdirSync(folder);
     for (let i = 0; i < 4094; i++) writeFileSync(join(folder, String(i)), '');
     await assert.rejects(fixture.preview(), /上限|超限/u);
+    // 原目录恰好 4096 项。补入 package.json 后，落盘制品有 4097 项。
+    unlinkSync(join(folder, '4093'));
+    await assert.rejects(fixture.preview(), /上限|超限/u);
+    unlinkSync(join(folder, '4092'));
+    assert.equal((await fixture.preview()).candidate.version, '2');
+    assert.deepEqual(fixture.store.pending(), []);
     assert.equal(fixture.manager.isStarted('demo'), true);
     assert.equal(fixture.imports.length, 1);
   } finally {

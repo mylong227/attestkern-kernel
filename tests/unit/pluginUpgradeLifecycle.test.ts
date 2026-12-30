@@ -394,3 +394,98 @@ test('R45 宿主健康检查必须是函数且结果严格为 true', async () =>
     assert.deepEqual(f.tools.list(), []);
   }
 });
+
+test('R45 关闭时立即停止全部接单，单个清理超时不阻断其他插件，可复核后再次关闭', async () => {
+  const slow = Promise.withResolvers<void>();
+  const stopping = Promise.withResolvers<void>();
+  const stopped: string[] = [];
+  for (const name of ['first', 'slow']) {
+    await f.manager.register({
+      meta: { name, permissions: ['rpc.register'] },
+      apply(ctx) { ctx.registerRpc(name + '.read', async () => name); },
+      async effect() {
+        stopped.push(name);
+        if (name === 'slow') {
+          stopping.resolve();
+          await slow.promise;
+        }
+      },
+    });
+  }
+  const first = f.manager.rpcHandlerOf('first.read')!;
+  assert.equal(await first({}), 'first');
+  vi.useFakeTimers();
+  const closing = assert.rejects(f.manager.disposeAll(), /超时/u);
+  await stopping.promise;
+  const accepting = f.manager.isStarted('first');
+  await vi.advanceTimersByTimeAsync(2001);
+  await closing;
+  slow.resolve();
+  assert.equal(accepting, false);
+  assert.deepEqual(stopped, ['slow', 'first']);
+  assert.deepEqual(f.manager.names(), ['slow']);
+  assert.equal(f.manager.quarantined('slow'), true);
+  assert.deepEqual(f.manager.rpcMethods(), []);
+  await assert.rejects(first({}), /停止接收/u);
+  await f.manager.disposeAll();
+  assert.deepEqual(f.manager.names(), []);
+  assert.deepEqual(stopped, ['slow', 'first']);
+});
+
+test('R45 多个停机超时保留全部原因，后续只等待原清理任务', async () => {
+  const completion = Promise.withResolvers<void>();
+  const effects: string[] = [];
+  for (const name of ['one', 'two']) {
+    await f.manager.register({
+      meta: { name }, apply() { return undefined; },
+      effect() { effects.push(name); return completion.promise; },
+    });
+  }
+  vi.useFakeTimers();
+  const closing = assert.rejects(f.manager.disposeAll(), (error: Error) => {
+    assert.ok(error.cause instanceof AggregateError);
+    assert.equal(error.cause.errors.length, 2);
+    return true;
+  });
+  await vi.advanceTimersByTimeAsync(4001);
+  await closing;
+  completion.resolve();
+  await f.manager.disposeAll();
+  assert.deepEqual(effects, ['two', 'one']);
+  assert.deepEqual(f.manager.names(), []);
+});
+
+test('R45 注销工具失败仍关闭其他实例，重试只撤回未成功的工具', async () => {
+  let stops = 0;
+  await f.manager.register({ meta: { name: 'other' }, apply() {}, effect() { stops++; } });
+  await f.manager.register({
+    meta: { name: 'fault', permissions: ['rpc.register'] },
+    apply(ctx) {
+      ctx.registerRpc('fault.read', async () => 'ok');
+      const tools = ctx.services.get<typeof f.tools>('port.tools');
+      for (const name of ['released', 'blocked']) {
+        tools.register({ name, description: 'test', parameters: { type: 'object', properties: {} } },
+          async call => ({ ok: true, callId: call.id }));
+      }
+    },
+  });
+  const unregister = f.tools.unregister.bind(f.tools);
+  const failure = new Error('unregister failed');
+  const spy = vi.spyOn(f.tools, 'unregister').mockImplementation(name => {
+    if (name === 'blocked') throw failure;
+    return unregister(name);
+  });
+  try {
+    await assert.rejects(f.manager.disposeAll(), error => error === failure);
+    assert.equal(stops, 1);
+    assert.deepEqual(f.manager.names(), ['fault']);
+    assert.deepEqual(f.manager.rpcMethods(), []);
+    assert.deepEqual(f.manager.inspect('fault').tools, ['blocked']);
+    spy.mockImplementation(unregister);
+    await f.manager.disposeAll();
+    assert.deepEqual(spy.mock.calls, [['released'], ['blocked'], ['blocked']]);
+    assert.equal(stops, 1);
+  } finally {
+    spy.mockRestore();
+  }
+});

@@ -6,6 +6,7 @@ ModelUsage,
 StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
 import { BudgetExceededError, ModelCallError } from '../../../contracts/ports/model/model.ts';
+import { CancelledError } from '../../../foundation/cancelledError.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { TokenCount } from '../../core/api/tokens.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
@@ -131,8 +132,8 @@ export class RetryingModel implements ModelPort {
         // R4/p21-2：取消路径**先合并用量再上抛**。旧实现直接 `signal.throwIfAborted()`，
         // 把已合并进 knownUsage 的用量整条丢掉——每次用户按 Stop 中断一条已吐过 usage 的
         // 流，成本账本/回合 token 预算都少记一笔（预算层只认 error.usage）。
-        if (err instanceof CancelledModelCallError) {
-          throw new CancelledModelCallError(err.message, knownUsage, physicalAttempts);
+        if (CancelledError.is(err)) {
+          throw new CancelledModelCallError(ErrorMessage.of(err), knownUsage, physicalAttempts);
         }
         RetryingModel.throwIfAborted(signal, knownUsage, physicalAttempts);
         lastError = err;

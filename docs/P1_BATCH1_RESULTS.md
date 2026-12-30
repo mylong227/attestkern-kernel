@@ -49,6 +49,8 @@
 
 显式备用模型同样经过能力和窗口筛选。主模型花费 6、总额 15 时，备用模型预占 10 被拒，改为 9 后可执行。重试在预占阶段被拒仍保留前次实际用量及调用次数，并保持 `BudgetExceededError` 类型。回合停在 `usd_budget` 或 `cost_envelope` 时不再请求模型总结。见[预算反例](../tests/unit/routingBudgetEvidence.test.ts)。
 
+取消与拒绝也有独立的终止条件。普通请求和流式请求收到适配器明确的 `CancelledError` 时，即使上游信号尚未变化，也会停止重试和降级，保留已报告用量及调用次数。权限或外联被拒、显式 `retryable: false` 时，健康降级不再向其他模型发送请求。显式备用模型仅接管允许重试的 503 或 529，见[主备模型验证](../tests/unit/agentLoopAudit.test.ts)。
+
 ## R24　长任务约束
 
 | 需求 | 观测结果 | 可复查证据 |

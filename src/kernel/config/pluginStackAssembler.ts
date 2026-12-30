@@ -90,10 +90,11 @@ export class PluginStackAssembler {
     };
     let loading: Promise<readonly string[]> | undefined;
     let active: Promise<unknown> | undefined;
+    let closed = false;
     let closing: Promise<void> | undefined;
     // 不排队过期审批。关闭先撤销入口，再等待唯一在途管理操作释放资源。
     const manage = async <T>(names: readonly string[], operate: () => Promise<T>): Promise<T> => {
-      if (closing || active) throw new AttestError(ErrorCode.CONFLICT, '插件栈正在关闭或变更');
+      if (closed || active) throw new AttestError(ErrorCode.CONFLICT, '插件栈正在关闭或变更');
       if (only && names.some(name => !only.includes(name))) {
         throw new AttestError(ErrorCode.INVALID_ARGUMENT, '插件未列入 plugin.only');
       }
@@ -133,7 +134,15 @@ export class PluginStackAssembler {
       registerService: (name, service) => manage([], () => manager.registerService(name, service)),
       names: () => manager.names(),
       uninstall: (name) => manage([name], () => manager.uninstall(name)),
-      disposeAll: () => closing ??= Promise.allSettled([active]).then(() => manager.disposeAll()),
+      disposeAll: () => {
+        closed = true;
+        closing ??= Promise.allSettled([active]).then(() => manager.disposeAll()).catch(error => {
+          // 只允许再次核对关闭，禁止在失败后重新装载或变更插件。
+          closing = undefined;
+          throw error;
+        });
+        return closing;
+      },
     };
   }
 }

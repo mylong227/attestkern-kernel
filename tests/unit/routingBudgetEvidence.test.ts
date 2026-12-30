@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { AttestKernel } from '../../src/index.ts';
-import { ErrorCode } from '../../src/contracts/errors/attestError.ts';
+import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
+import { CancelledError } from '../../src/foundation/cancelledError.ts';
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
 import { BudgetExceededError, type ModelOutput, type ModelRequest, type ModelUsage } from '../../src/contracts/ports/model/model.ts';
 import type { RouterEntry } from '../../src/contracts/ports/model/routerEntry.ts';
@@ -336,4 +337,48 @@ test('R30-4：增量投递后路由和外层重试均冻结，避免二次派发
   await assert.rejects(retry.stream!(input, { onText: () => {}, allowReplayAfterDelivery: true }),
     { retryable: false, attempts: 1, status: 503, usage: usage(2) });
   assert.equal(calls, 1);
+});
+
+test.each(['generate', 'stream'] as const)('R30：%s 收到适配器取消后停止派发，保留前次用量', async method => {
+  const seen: string[] = [];
+  const entries = ['A', 'B', 'C'].map(model => {
+    const invoke = async () => {
+      seen.push(model);
+      if (model === 'A') throw new ModelCallError('busy', { retryable: true, usage: usage(3) });
+      if (model === 'B') throw new CancelledError('user');
+      return { text: 'unexpected' };
+    };
+    return { model, adapter: { name: model, generate: invoke, stream: invoke } };
+  });
+  const router = new ModelRouter({ strategy: 'health-fallback', entries });
+  const model = new RetryingModel(router, undefined, async () => {});
+  await assert.rejects(method === 'generate' ? model.generate(input) : model.stream!(input, { onText: () => {} }),
+    { name: 'CancelledError', retryable: false, attempts: 2, usage: usage(3) });
+  assert.deepEqual(seen, ['A', 'B']);
+});
+
+test('R30：显式拒绝和禁止重试的错误不得换模型重发', async () => {
+  for (const failure of [
+    new AttestError(ErrorCode.PERMISSION_DENIED, 'denied'), new AttestError(ErrorCode.EGRESS_BLOCKED, 'blocked'),
+    Object.assign(new Error('refused'), { retryable: false, status: 503 }), new DOMException('aborted', 'AbortError'),
+  ]) {
+    const seen: string[] = [];
+    const router = new ModelRouter({ strategy: 'health-fallback', entries: [
+      { model: 'A', adapter: { name: 'A', generate: async () => { throw failure; } } }, candidate('B', seen),
+    ] });
+    await assert.rejects(router.generate(input), failure instanceof AttestError ? { code: failure.code } : { cause: failure, retryable: false });
+    assert.deepEqual(seen, []);
+  }
+});
+
+test('R30：重试中由适配器取消也要结算前次用量', async () => {
+  let attempts = 0;
+  const retry = new RetryingModel({ name: 'A', generate: async () => {
+    if (++attempts === 1) throw new ModelCallError('busy', { retryable: true, usage: usage(4) });
+    throw new CancelledError('user');
+  } }, undefined, async () => {});
+  await assert.rejects(retry.generate(input), {
+    name: 'CancelledError', attempts: 2, usage: usage(4), retryable: false,
+  });
+  assert.equal(attempts, 2);
 });

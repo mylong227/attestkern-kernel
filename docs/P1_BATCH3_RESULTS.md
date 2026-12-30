@@ -71,6 +71,8 @@ if (point) {
 
 [分支选择](../src/kernel/core/session/sessionFork.ts)核对 `seq`、`eventId` 和 `prefixDigest`。源变化、切在工具调用和结果之间、仍有待处理审批时不能自动换到另一个位置。新回合用 `turn_verification` 记录 `phase: returned` 和 `stopReason: converged`。只有助手文本或只写 `returned` 而缺少停止原因的旧存档无法证明收敛，不提供该位置。需要会话锁和原子追加能力的存储。原 `fork(id, prompt)` 仍会启动执行。
 
+[分支边界检查](../tests/unit/sessionRecoveryBoundaries.test.ts)允许序号从 0 开始，遇到负序号按历史损坏拒绝读取。回合结束序号已达 `Number.MAX_SAFE_INTEGER` 时，无法再追加一条精确编号的来源记录，因此不把该回合列为分叉点。
+
 返回的 `budgetOwner` 指向根会话。父子及嵌套分支共享当前的验证次数上限，分别持有各自的执行尝试与结论。预占、结算与对账都以当前账本为准。
 
 新分支保留对话约束与工具配对，记录来源，父级审批、效果、旧签证和压缩派生证据不能作为新的执行权。`workspace` 可为 `same`、`different` 或 `unknown`。即使版本相同也要重新核验交付结论。`history_fork_` 是内部会话编号前缀，不能用于普通 `runTask`。分支不会创建物理工作区，继续时按当前工作区处理。

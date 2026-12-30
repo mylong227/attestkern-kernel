@@ -17,6 +17,7 @@ export class PluginActivation {
   private startup?: Promise<boolean | void>;
   private ready = false;
   private stopping = false;
+  private retiring = false;
   private stopped = false;
   private shutdown?: Promise<void>;
 
@@ -39,11 +40,16 @@ export class PluginActivation {
   }
 
   public get accepting(): boolean {
-    return this.ready && !this.stopping && !this.stopped;
+    return this.ready && !this.quarantined && !this.stopped;
   }
 
   public get quarantined(): boolean {
-    return this.stopping;
+    return this.stopping || this.retiring;
+  }
+
+  /** 整栈关闭不可再接单，区别于热切换排空超时后允许旧实例继续服务。 */
+  public retire(): void {
+    this.retiring = true;
   }
 
   /** 只有启动、健康检查和能力核对都完成后才接收业务。 */
@@ -76,7 +82,7 @@ export class PluginActivation {
 
   public assertRegistering(): void {
     this.binding?.lease.guard();
-    if (this.stopping || this.stopped) {
+    if (this.quarantined || this.stopped) {
       throw new AttestError(ErrorCode.NOT_READY, '插件已停止接收请求');
     }
   }

@@ -134,14 +134,16 @@ export class PluginManager {
 
   private withdraw(name: string): void {
     const activation = this.activations.get(name)!;
-    const tools = this.tryGetTools();
-    for (const toolName of activation.tools) tools?.unregister?.(toolName);
-    activation.tools.clear();
+    this.started.delete(name);
     // RPC 面同步回收（M25：插件贡献的方法随卸载消失，宿主分发不得再命中）。
     for (const [method, owner] of [...this.pluginRpc]) {
       if (owner.plugin === name) this.pluginRpc.delete(method);
     }
-    this.started.delete(name);
+    const tools = this.tryGetTools();
+    for (const toolName of activation.tools) {
+      tools?.unregister?.(toolName);
+      activation.tools.delete(toolName);
+    }
   }
 
   private release(name: string): void {
@@ -155,8 +157,30 @@ export class PluginManager {
    * @returns 无返回值。
    */
   public async disposeAll(): Promise<void> {
-    for (const name of [...this.activations.keys()].reverse()) {
-      await this.uninstall(name);
+    const targets = [...this.activations].reverse();
+    this.pending.clear();
+    for (const [name, activation] of targets) {
+      if (this.started.has(name) || this.starting.has(name)) activation.retire();
+    }
+    const failures: unknown[] = [];
+    for (const [name, activation] of targets) {
+      if (this.activations.get(name) !== activation) continue;
+      try {
+        await this.uninstall(name);
+      } catch (error) {
+        failures.push(error);
+        // 停机失败仍持有租约。若已进入撤回阶段，失败的注销留待下次关闭再试。
+        if (this.activations.get(name) !== activation || (!this.started.has(name) && !this.starting.has(name))) continue;
+        try {
+          this.withdraw(name);
+        } catch (cleanupError) {
+          failures.push(cleanupError);
+        }
+      }
+    }
+    if (failures.length === 1) throw failures[0];
+    if (failures.length > 1) {
+      throw new AttestError(ErrorCode.NOT_READY, '插件关闭出现多项错误', { cause: new AggregateError(failures) });
     }
   }
 

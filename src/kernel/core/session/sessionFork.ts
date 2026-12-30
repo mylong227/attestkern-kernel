@@ -24,14 +24,14 @@ export class SessionFork {
     let start = 0;
     for (const [index, event] of history.entries()) {
       if (event.sessionId !== sourceSessionId || !event.id || seen.has(event.id) ||
-          (event.seq !== undefined && (!Number.isSafeInteger(event.seq) ||
+          (event.seq !== undefined && (!Number.isSafeInteger(event.seq) || event.seq < 0 ||
             (previous !== undefined && event.seq !== previous + 1)))) {
         throw new AttestError(ErrorCode.STORAGE_CORRUPT, '源历史身份重复、序号不连续或会话不符');
       }
       if (event.seq !== undefined) previous = event.seq;
       seen.add(event.id);
       digest.update(Jcs.serialize(event)).update('\n');
-      if (event.seq === undefined || !SessionFork.completed(event)) continue;
+      if (event.seq === undefined || !Number.isSafeInteger(event.seq + 1) || !SessionFork.completed(event)) continue;
       const turn = history.slice(start, index + 1);
       if (!SessionFork.closed(turn)) continue;
       const point = { seq: event.seq, eventId: event.id, prefixDigest: digest.copy().digest('hex') };

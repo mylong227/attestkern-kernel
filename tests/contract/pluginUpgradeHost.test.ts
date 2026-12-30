@@ -80,3 +80,36 @@ test('R45 公开宿主经本地源预览、批准、切换与重新启动，仅�
     await fixture.dispose();
   }
 });
+
+test('R45 宿主停机超时后只允许重试清理，不重新开放管理入口', async () => {
+  const fixture = new PluginUpgradeFixture();
+  vi.stubEnv('ATTESTKERN_HOME', join(fixture.home, '.attestkern'));
+  let kernel: AttestKernel | undefined;
+  try {
+    fixture.write({}, 'effect() { return new Promise(resolve => setTimeout(resolve, 3000)); }');
+    await fixture.registry.install('demo');
+    kernel = await AttestKernel.create({
+      workspaceRoot: fixture.workspaceRoot, model: new MockModel(), storage: new MemoryStorage(),
+      workbench: false, receipts: false, telemetry: false, config: { plugin: { enabled: true } },
+    });
+    const stack = kernel.config.pluginStack;
+    assert.ok(stack);
+    assert.deepEqual(stack.names(), ['demo']);
+    vi.useFakeTimers();
+    const closing = assert.rejects(stack.disposeAll(), /超时/u);
+    await vi.advanceTimersByTimeAsync(2001);
+    await closing;
+    assert.deepEqual(stack.names(), ['demo']);
+    assert.equal(kernel.runtime.tools.list().some(item => item.name === 'demo_tool'), false);
+    await assert.rejects(stack.loadInstalled(), /关闭/u);
+    await vi.advanceTimersByTimeAsync(1000);
+    await stack.disposeAll();
+    assert.deepEqual(stack.names(), []);
+    await assert.rejects(stack.loadInstalled(), /关闭/u);
+  } finally {
+    vi.useRealTimers();
+    await kernel?.close();
+    vi.unstubAllEnvs();
+    await fixture.dispose();
+  }
+});

@@ -65,7 +65,13 @@ export class PluginArtifacts {
   public digest(files: ReadonlyMap<string, Buffer>): string {
     const hash = createHash('sha256');
     let total = 0;
+    // 安装器可能补入清单或 package.json。计算最终制品时，父目录与文件都占用条目。
+    const directories = new Set<string>();
     for (const path of [...files.keys()].sort()) {
+      for (let i = path.indexOf('/'); i !== -1; i = path.indexOf('/', i + 1)) {
+        directories.add(path.slice(0, i));
+      }
+      if (files.size + directories.size > PluginArtifacts.MAX_ENTRIES) this.tooLarge();
       const bytes = files.get(path)!;
       total += bytes.length;
       if (total > PluginArtifacts.MAX_BYTES) this.tooLarge();

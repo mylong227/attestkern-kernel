@@ -581,7 +581,7 @@ export class StepRunner {
    * @returns 命中时为 true。
    */
   private static isOverload(error: unknown): boolean {
-    return error instanceof ModelCallError && (error.status === 529 || error.status === 503);
+    return error instanceof ModelCallError && error.retryable && (error.status === 529 || error.status === 503);
   }
 
   /**

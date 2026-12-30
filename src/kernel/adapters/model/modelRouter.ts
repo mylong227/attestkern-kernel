@@ -12,6 +12,7 @@ import { TokenCount } from '../../core/api/tokens.ts';
 import { TokenEstimator } from '../../../foundation/tokenEstimator.ts';
 import { BudgetExceededError } from '../../../contracts/ports/model/model.ts';
 import { ArrayAt } from '../../../foundation/arrayAt.ts';
+import { CancelledError } from '../../../foundation/cancelledError.ts';
 
 import type { ModelRouterOptions } from '../../../contracts/ports/model/modelRouterOptions.ts';
 import { Ucb1Bandit } from './ucb1Bandit.ts';
@@ -208,7 +209,7 @@ export class ModelRouter implements ModelPort {
         if (delivered || error instanceof BudgetExceededError || ModelRouter.isNonRetryable(error)) break;
       }
     }
-    if (request.signal?.aborted || failure instanceof CancelledModelCallError) {
+    if (request.signal?.aborted || CancelledError.is(failure)) {
       throw new CancelledModelCallError('降级期间取消模型调用', usage, attempts);
     }
     if (failure instanceof BudgetExceededError) throw failure.withUsage(usage, attempts);
@@ -228,7 +229,11 @@ export class ModelRouter implements ModelPort {
     if (error instanceof ModelCallError) {
       return error.retryable !== true;
     }
-    const status = (error as { status?: unknown } | null)?.status;
+    if (CancelledError.is(error) || (error instanceof Error && error.name === 'AbortError')) return true;
+    if (error instanceof AttestError && (error.code === ErrorCode.PERMISSION_DENIED || error.code === ErrorCode.EGRESS_BLOCKED)) return true;
+    const detail = error as { status?: unknown; retryable?: boolean } | null;
+    if (detail?.retryable === false) return true;
+    const status = detail?.status;
     if (typeof status !== 'number') return false;
     return status >= 400 && status < 500 && status !== 429 && status !== 408 && status !== 409;
   }

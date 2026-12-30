@@ -461,6 +461,21 @@ test('R31：已交付文本或工具参数后，过载、限流和上下文报�
   }
 });
 
+test('R30：主模型明确禁止重试时，503 不触发显式备用模型', async () => {
+  let backups = 0;
+  const primary: ModelPort = { name: 'primary', generate: async () => {
+    throw new ModelCallError('refused', { status: 503, retryable: false });
+  } };
+  const agent = await buildAgent(new MemoryStorage(), primary, 3, {
+    fallbackModel: { name: 'backup', capabilities: ['tools'], generate: async () => {
+      backups++;
+      return { text: 'unexpected' };
+    } },
+  });
+  await assert.rejects(agent.runTask('run'), { status: 503, retryable: false });
+  assert.equal(backups, 0);
+});
+
 test('H. M19-c：主模型过载（529）自动切换备用模型（LR-04 死代码首次接通装配）', async () => {
   const storage = new MemoryStorage();
   let primaryCalls = 0;

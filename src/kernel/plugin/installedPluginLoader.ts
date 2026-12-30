@@ -66,12 +66,13 @@ export class InstalledPluginLoader {
       let runtime: AsyncFileLock | undefined;
       let writer: AsyncFileLock | undefined;
       try {
-        if (store.current(entry)) {
+        const observed = store.current(entry);
+        if (observed) {
           if (!options.writer) writer = await store.lease(entry, 'write');
           if (!existing.has(entry)) runtime = await store.lease(entry, 'runtime');
         }
         const release = store.current(entry);
-        if (options.expectedRelease && options.expectedRelease !== release?.id) {
+        if (observed?.id !== release?.id || (options.expectedRelease && options.expectedRelease !== release?.id)) {
           throw new AttestError(ErrorCode.CONFLICT, '组合插件代次已变更，拒绝启动');
         }
         const directory = release ? store.verified(entry, release) : dir;
