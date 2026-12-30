@@ -139,10 +139,6 @@
       "reason": "插件体系（显式启用 plugin 配置后才装配）"
     },
     {
-      "file": "src/kernel/plugin/pluginProfileStore.ts",
-      "reason": "插件体系（显式启用 plugin 配置后才装配）"
-    },
-    {
       "file": "src/receipts.ts",
       "reason": "公开入口（receipts 子路径）"
     },
@@ -743,10 +739,6 @@
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
     {
-      "file": "src/contracts/ports/plugin/pluginProfile.ts",
-      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
-    },
-    {
       "file": "src/kernel/eval/decompositionBench/decompositionDetails.ts",
       "reason": "离线评测与长任务跑批，不进入默认运行时"
     },
@@ -881,10 +873,6 @@
     {
       "file": "src/agui.ts",
       "reason": "公开入口（agui 子路径）"
-    },
-    {
-      "file": "src/contracts/ports/plugin/applyProfileResult.ts",
-      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
     },
     {
       "file": "src/kernel/eval/longTaskCatalog/longTaskFailureBreakdown.ts",
@@ -1165,14 +1153,6 @@
     {
       "file": "src/kernel/eval/trajectoryScorer/trajectoryVerdict.ts",
       "reason": "离线评测与长任务跑批，不进入默认运行时"
-    },
-    {
-      "file": "src/kernel/plugin/pluginProfileStore/applyProfileOptions.ts",
-      "reason": "插件体系（显式启用 plugin 配置后才装配）"
-    },
-    {
-      "file": "src/kernel/plugin/pluginProfileStore/pluginProfileSummary.ts",
-      "reason": "插件体系（显式启用 plugin 配置后才装配）"
     },
     {
       "file": "src/kernel/plugin/privateSkillSource/skillSourceDenialCode.ts",

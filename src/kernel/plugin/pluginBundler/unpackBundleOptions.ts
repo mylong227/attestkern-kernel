@@ -6,6 +6,8 @@
 export interface UnpackBundleOptions {
   readonly zipPath: string;
   readonly pluginsDir: string;
+  /** 与 PluginRegistry 相同的宿主记录根。缺省取 AttestHome。 */
+  readonly home?: string;
   readonly workspaceDir: string;
   readonly keyFile?: string | undefined;
   /**

@@ -67,6 +67,12 @@ try {
 - `kernel.activeTurnId(id)` 取得当前回合编号。`kernel.steer(id, { turnId, messageId, text })` 同步报告接收状态。用 `await receipt.completion` 区分已应用、未消费和写入结果未知。收据只驻留在当前进程。
 - 工作台 SSE 新客户端用 `?view=snapshot`，收到 `snapshot` 先整体替换本地数据，再接收直播。收到 `resync` 需要重新读取。兼容数字游标、订阅边界与示例见[第三批实施记录](P1_BATCH3_RESULTS.md)。
 
+#### 协议能力和插件升级
+
+- [逐方法兼容表](PROTOCOL_COMPATIBILITY.md)分别列出 MCP、ACP、A2A、AG-UI 和工作台的支持条件、错误及对应测试。`McpHttpAssembly.create` 可显式注入 `resources`、`prompts`。没有对应后端时发现结果不声明能力，调用返回 `-32601`。
+- 启用插件后可从 `kernel.config.pluginStack` 取得宿主句柄。`previewUpgrade` 只预检，`upgrade` 需要宿主明确批准，`applyProfile` 返回实际启用和未恢复的插件。`loadInstalled` 仅返回本次新装载项，当前名单用 `names()`。旧宿主可能没有升级方法，调用前先检查。
+- [升级示例、兼容约定与恢复步骤](P1_BATCH4_RESULTS.md)说明如何绑定批准、观察切换结果和处理重启。`plugin.only` 限制启动和后续管理操作的目标。`plugin.requireCompatibility` 设为 `true` 时拒绝缺少兼容声明的插件，默认允许旧声明。裸目录和旧信任记录不能授权宿主内导入。插件 RPC 仅在管理器内登记，SDK 句柄不暴露分发入口。
+
 #### 受控验证与异常恢复
 
 `kernel.planVerification(paths)` 只读。由受信宿主确定要检查的仓库相对路径，并检查 `gaps`、命令和目录。执行需要已启用的 `selfVerify`、可包装命令的沙箱和实际审批。宿主独立报告要提供本次运行真实覆盖的仓库相对路径。不接受直接复制计划生成的覆盖报告。

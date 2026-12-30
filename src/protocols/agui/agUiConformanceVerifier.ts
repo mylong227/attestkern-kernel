@@ -39,6 +39,7 @@ export class AgUiConformanceVerifier {
     if (unknownTypes.length > 0) reasons.push('UNKNOWN_EVENT_TYPE');
     const streamReasons = AgUiConformanceVerifier.streamCheck(types);
     reasons.push(...streamReasons);
+    if (!AgUiConformanceVerifier.toolPairs(events)) reasons.push('TOOL_CALL_SEQUENCE');
     return {
       conformant: reasons.length === 0,
       reasons,
@@ -70,6 +71,30 @@ export class AgUiConformanceVerifier {
     const last = types[types.length - 1] ?? '';
     if (last !== 'RUN_FINISHED' && last !== 'RUN_ERROR') reasons.push('RUN_END_NOT_LAST');
     return reasons;
+  }
+
+  /** 核对宿主发出的显式工具事件。并行调用按各自的 ID 排序，不能相互补齐。 */
+  private static toolPairs(events: readonly unknown[]): boolean {
+    const calls = new Map<string, 'started' | 'ended' | 'returned'>();
+    for (const event of events) {
+      if (!event || typeof event !== 'object' || !('type' in event)) continue;
+      if (event.type !== 'TOOL_CALL_START' && event.type !== 'TOOL_CALL_ARGS' &&
+          event.type !== 'TOOL_CALL_END' && event.type !== 'TOOL_CALL_RESULT') continue;
+      if (!('toolCallId' in event) || typeof event.toolCallId !== 'string' || !event.toolCallId.trim()) return false;
+      const id = event.toolCallId;
+      const previous = calls.get(id);
+      if (event.type === 'TOOL_CALL_START') {
+        if (previous !== undefined) return false;
+        calls.set(id, 'started');
+      } else if (event.type === 'TOOL_CALL_RESULT') {
+        if (previous !== 'ended') return false;
+        calls.set(id, 'returned');
+      } else {
+        if (previous !== 'started') return false;
+        if (event.type === 'TOOL_CALL_END') calls.set(id, 'ended');
+      }
+    }
+    return [...calls.values()].every(state => state === 'returned');
   }
 
   private static reject(reasons: readonly string[], unknown: readonly string[]): AgUiConformanceVerdict {

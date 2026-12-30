@@ -16,10 +16,13 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ExportsClosure } from './exportsClosure.ts';
+import { ConformanceBuild } from './conformanceBuild.ts';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const srcDir = join(root, 'src');
 const distDir = join(root, 'dist');
+const provenance = new ConformanceBuild(root);
+const inputs = provenance.inputs();
 
 // 先清空 dist：`tsc` 不删除已移除源文件对应的旧产物，留着会把 compat/ 之类的死代码
 // 一起打进 `npm pack`（实测踩过）。
@@ -112,6 +115,7 @@ if (missingDefaults.length > 0) {
   process.exit(1);
 }
 
+provenance.record(inputs);
 console.log(
   `[build] tsc + assets copied；dist/index.js 在；exports 显式目标 ${String(closure.explicit)} 条全部在` +
     `${closure.wildcards.length === 0 ? '' : `（通配 ${String(closure.wildcards.length)} 条待 exportsClosure 收窄）`}；` +

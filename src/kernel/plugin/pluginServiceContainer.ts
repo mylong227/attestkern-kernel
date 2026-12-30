@@ -1,3 +1,4 @@
+import type { PluginActivation } from './pluginActivation.ts';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { ContainerPort } from '../../contracts/ports/runtime/containerPort.ts';
 import type { ServiceKeyLike } from '../../contracts/ports/runtime/serviceKeyLike.ts';
@@ -24,10 +25,15 @@ export class PluginServiceContainer implements ContainerPort {
       readonly tools: ServiceKeyLike<ToolPort>;
       readonly sandbox: ServiceKeyLike<unknown>;
     },
+    private readonly activation?: PluginActivation,
   ) {}
 
   /** 插件可发布自己的服务，禁止抢注尚未就绪的宿主端口。 */
   public assertWritable(name: string): void {
+    this.activation?.assertRegistering();
+    if (this.activation?.binding) {
+      throw new AttestError(ErrorCode.PERMISSION_DENIED, '受管插件未声明可回收的服务注册权限');
+    }
     if (name === this.host.tools.name || name === this.host.sandbox.name) {
       throw new AttestError(ErrorCode.CONFLICT, `插件不得注册或替换宿主端口 ${name}`);
     }
@@ -76,7 +82,7 @@ export class PluginServiceContainer implements ContainerPort {
     if (name !== this.host.tools.name) {
       return this.inner.get<T>(name);
     }
-    this.toolView ??= PluginServiceContainer.registerOnlyView(this.inner.get(this.host.tools));
+    this.toolView ??= this.registerOnlyView(this.inner.get(this.host.tools));
     return this.toolView as T;
   }
 
@@ -85,7 +91,7 @@ export class PluginServiceContainer implements ContainerPort {
    * @param tools 真实工具端口。
    * @returns 只暴露 list/register/unregister/listDirect 的视图；execute 恒拒绝。
    */
-  private static registerOnlyView(tools: ToolPort): ToolPort {
+  private registerOnlyView(tools: ToolPort): ToolPort {
     const registrar = tools as RegistrarToolPort;
     return {
       name: tools.name,
@@ -95,7 +101,9 @@ export class PluginServiceContainer implements ContainerPort {
           new AttestError(ErrorCode.CONFLICT, '插件不得直接执行工具（会绕过审批/沙箱）；请注册工具由 Agent 调用'),
         ),
       ...(registrar.unregister !== undefined
-        ? { unregister: (name: string) => registrar.unregister?.(name) ?? false }
+        ? { unregister: (name: string) => this.activation === undefined
+            ? registrar.unregister?.(name) ?? false
+            : this.activation.unregisterTool(registrar, name) }
         : {}),
       ...(registrar.listDirect !== undefined
         ? { listDirect: () => registrar.listDirect?.() ?? tools.list() }
@@ -103,11 +111,16 @@ export class PluginServiceContainer implements ContainerPort {
       ...(registrar.register !== undefined
         ? {
             register: (definition: ToolDefinition, handler: ToolHandler) =>
-              registrar.register?.(definition, handler),
+              this.activation === undefined
+                ? registrar.register?.(definition, handler)
+                : this.activation.registerTool(registrar, definition, handler),
           }
         : {}),
       ...(registrar.markDeferred !== undefined
-        ? { markDeferred: (names: readonly string[]) => registrar.markDeferred?.(names) }
+        ? { markDeferred: (names: readonly string[]) => {
+            this.activation?.assertRegistering();
+            registrar.markDeferred?.(this.activation ? names.filter((name) => this.activation!.tools.has(name)) : names);
+          } }
         : {}),
     } as unknown as ToolPort;
   }

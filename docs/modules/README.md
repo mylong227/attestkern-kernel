@@ -24,15 +24,15 @@
 
 | 入口 | 示例 | 集成测试 | 契约测试 |
 | --- | ---: | ---: | ---: |
-| 顶层 | 9 | 10 | 53 |
+| 顶层 | 9 | 10 | 55 |
 | `/package.json` | 0 | 0 | 0 |
-| `/embed` | 2 | 2 | 21 |
+| `/embed` | 2 | 2 | 22 |
 | `/tools` | 0 | 0 | 1 |
 | `/receipts` | 0 | 0 | 23 |
 | `/sandbox` | 0 | 2 | 4 |
 | `/governance` | 0 | 0 | 2 |
-| `/mcp` | 0 | 2 | 7 |
-| `/agui` | 0 | 0 | 1 |
+| `/mcp` | 0 | 2 | 8 |
+| `/agui` | 0 | 0 | 2 |
 | `/workbench` | 2 | 0 | 4 |
 | `/workbench-view` | 0 | 0 | 0 |
 | `/maintenance` | 1 | 1 | 1 |
@@ -41,7 +41,7 @@
 
 ## 可复核清单
 
-- `package.json` 声明 14 个导出键，含包元数据。顶层签名快照锁定 60 个符号；全部 13 个显式源码入口共记录 601 个导出符号与 2547 条声明。运行 `npm run api:check` 核验。
+- `package.json` 声明 14 个导出键，含包元数据。顶层签名快照锁定 60 个符号；全部 13 个显式源码入口共记录 601 个导出符号与 2562 条声明。运行 `npm run api:check` 核验。
 - `npm run mutation:gate` 在 6 个关键域运行 16 个变异。
 - `defaults/v8-ignore-index.json` 登记 282 条指令，起止标记分别计数。运行 `npm run drift:check` 核对源码和索引。
 

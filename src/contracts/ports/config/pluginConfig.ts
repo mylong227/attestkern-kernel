@@ -6,6 +6,8 @@
  */
 export interface PluginConfig {
   /** 显式开启插件装载（缺省关：加载外部代码是 opt-in 能力）。 */
+  /** 严格要求已安装插件与候选声明当前宿主和 API 版本。 */
+  readonly requireCompatibility?: boolean | undefined;
   readonly enabled?: boolean | undefined;
   /** 插件目录（缺省 `<workspaceRoot>/.attestkern/plugins`）。 */
   readonly dir?: string | undefined;

@@ -26,8 +26,9 @@ export class PluginSignature {
   public static verify(manifest: PluginManifest): { ok: true } | { ok: false; reason: string } {
     const signed = manifest as SignedPluginManifest;
     const signature = signed.signatureEd25519;
-    if (typeof signature !== 'string' || signature === '') {
-      return { ok: true };
+    if (signature === undefined) return { ok: true };
+    if (typeof signature !== 'string' || signature.trim() === '') {
+      return { ok: false, reason: 'Ed25519 签名必须是非空字符串' };
     }
     const publicKey = signed.publisherPublicKey;
     if (typeof publicKey !== 'string' || publicKey.trim() === '') {

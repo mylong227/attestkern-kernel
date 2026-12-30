@@ -1,5 +1,15 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join } from 'node:path';
+import { existsSync, rmSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import type { PluginUpgradeApproval } from '../../contracts/ports/plugin/pluginUpgradeApproval.ts';
+import type { PluginUpgradePreview } from '../../contracts/ports/plugin/pluginUpgradePreview.ts';
+import type { PluginCandidate } from './pluginCandidate.ts';
+import type { PluginManager } from './pluginManager.ts';
+import { PluginDeadline } from './pluginDeadline.ts';
+import { PluginArtifacts } from './pluginArtifacts.ts';
+import { PluginReleaseStore } from './pluginReleaseStore.ts';
+import { PluginUpgrade } from './pluginUpgrade.ts';
+import { InstalledPluginLoader } from './installedPluginLoader.ts';
+import { PluginLoader } from './pluginLoader.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
 import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 import { BUNDLED_PLUGINS } from './bundledRegistry.ts';
@@ -9,7 +19,6 @@ import { registryTransports } from './registryTransportFactory.ts';
 import type { RemoteDownloader } from './registrySourcesShared.ts';
 import { PluginSignature } from './pluginSignature.ts';
 import { PluginTrustStore } from './pluginTrustStore.ts';
-import { log } from '../util/api/logging.ts';
 import {
 BundledSource,
 DEFAULT_REGISTRY_URL,
@@ -44,8 +53,15 @@ export class PluginRegistry {
   private readonly sources: readonly RegistrySource[];
   private readonly download: RemoteDownloader;
   private readonly requireSignature: boolean;
+  private readonly store: PluginReleaseStore;
+  private readonly upgrades: PluginUpgrade;
 
-  public constructor(public readonly options: PluginRegistryOptions) {
+  public constructor(
+    public readonly options: PluginRegistryOptions,
+    public readonly loader = new InstalledPluginLoader(PluginLoader.remotePluginsAllowed()),
+  ) {
+    this.store = new PluginReleaseStore(options);
+    this.upgrades = new PluginUpgrade(this.store, loader, options);
     // registryUrl 缺省时落回「env 覆盖后的默认值」：env > DEFAULT_REGISTRY_URL。
     // 固化回 options，便于调用方与测试核对解析结果（接口字段为 readonly，此处做一次规范化赋值）。
     // R18（PLAN-2026-11-M E8）：缺省 registryUrl 为空 ⇒ **仅本地源**（占位域名不可达，
@@ -112,8 +128,65 @@ export class PluginRegistry {
    * 安装插件：复制（本地/打包）或下载（远程）到 pluginsDir/<name>，
    * 并落盘权威清单 attestkern.plugin.json。权限非法直接抛错，不落盘半成品。
    */
-  public async install(name: string): Promise<PluginManifest> {
-    const descriptor = await this.get(name);
+  public async install(name: string, manager?: PluginManager, onProfileInstall?: (id: string) => void): Promise<PluginManifest> {
+    const candidate = await this.prepare(name, false);
+    manager?.assertAllowed(candidate.manifest);
+    if ((!manager || onProfileInstall) && candidate.identity.permissions.length > 0) {
+      throw new AttestError(ErrorCode.PERMISSION_DENIED, '声明权限的插件须由宿主显式授权并单独安装');
+    }
+    const writer = await this.store.lease(name, 'write');
+    try {
+      if (this.store.pending().includes(name)) throw new AttestError(ErrorCode.CONFLICT, '安装状态待恢复，禁止覆盖');
+      const current = this.store.current(name);
+      if (existsSync(this.store.directory(name))) {
+        if (current?.artifact !== candidate.identity.artifact) {
+          throw new AttestError(ErrorCode.CONFLICT, '已安装插件内容变化，必须预览并批准升级');
+        }
+        this.store.verified(name, current);
+      } else {
+        if (current) throw new AttestError(ErrorCode.CONFLICT, '安装状态待恢复，禁止覆盖');
+        const runtime = await this.store.lease(name, 'runtime');
+        try {
+          writer.guard();
+          const id = randomUUID();
+          this.store.install(name, {
+            ...candidate.identity, id, approvalDigest: candidate.identity.artifact,
+            policyDigest: PluginTrustStore.digestOf(this.options.policyRef ?? ''),
+          }, candidate.files);
+          onProfileInstall?.(id);
+        } finally {
+          runtime.release();
+        }
+      }
+      return candidate.manifest;
+    } finally {
+      writer.release();
+    }
+  }
+
+  /** 只准备并描述候选，不执行其代码，也不改动当前目录。 */
+  public async previewUpgrade(name: string, manager: PluginManager, signal?: AbortSignal): Promise<PluginUpgradePreview> {
+    return this.upgrades.preview(await this.prepare(name, true, signal), manager);
+  }
+
+  /** 在获取写锁后重算批准绑定，拒绝同名同版换包。 */
+  public async upgrade(name: string, manager: PluginManager, approval: PluginUpgradeApproval): Promise<PluginUpgradePreview> {
+    return this.upgrades.apply(await this.prepare(name, true), manager, approval);
+  }
+
+  private async prepare(name: string, upgrading: boolean, signal?: AbortSignal): Promise<PluginCandidate> {
+    Manifest.safeName(name);
+    signal?.throwIfAborted();
+    const timeout = new PluginDeadline(signal);
+    let descriptor: PluginDescriptor | undefined;
+    for (const source of this.sources) {
+      if (source instanceof LocalDirSource && this.options.sources === undefined) continue;
+      const found = await timeout.wait(source.get(name));
+      if (found !== undefined) {
+        descriptor = structuredClone(found);
+        break;
+      }
+    }
     if (descriptor === undefined) {
       throw new AttestError(ErrorCode.NOT_FOUND, `未找到插件: ${String(name)}（用 plugin search 查看可用项）`);
     }
@@ -126,7 +199,10 @@ export class PluginRegistry {
       );
     }
     // 先校验权限，非法即中止（fail-closed），避免落盘半成品。
-    Manifest.validateManifestPermissions(descriptor.manifest);
+    const manifest = descriptor.manifest;
+    if (Manifest.safeName(manifest.name) !== name) throw new AttestError(ErrorCode.CONFLICT, '来源返回的插件名不符');
+    if (upgrading) Manifest.checkFields(manifest);
+    else Manifest.check(manifest, this.options.requireCompatibility);
     // 2026-10-21：清单带 Ed25519 签名就必须验（此前只写不验，远程包被篡改也照装）。
     // 验签在**写权威清单之前**：安装器会把 source 改写成安装来源，改写后 canonical 内容已变。
     PluginSignature.assert(descriptor.manifest);
@@ -142,97 +218,60 @@ export class PluginRegistry {
       );
     }
 
-    // 清单来自远程源（可被篡改）：name/entry 直接拼路径 ⇒ 必须先过白名单，否则可写到
-    // pluginsDir 之外（`name: ../evil` 或 `entry: ../../x`）。
-    const pluginName = PluginRegistry.safeName(descriptor.manifest.name);
-    const target = join(this.options.pluginsDir, pluginName);
-    if (descriptor.installFrom.kind === 'path') {
-      const source = descriptor.installFrom.path;
-      if (!existsSync(source)) {
-        throw new AttestError(ErrorCode.NOT_FOUND, `插件源目录不存在: ${String(source)}`);
-      }
-      this.copyDirRecursive(source, target);
-    } else {
-      const buffer = await this.download(descriptor.installFrom.url);
-      const entryRel = PluginRegistry.safeEntry(descriptor.manifest.entry ?? 'index.js');
-      const entryPath = join(target, entryRel);
-      mkdirSync(dirname(entryPath), { recursive: true });
-      writeFileSync(entryPath, buffer);
+    const entry = Manifest.safeEntry(manifest.entry ?? 'index.js');
+    const source = descriptor.source;
+    const origin = descriptor.installFrom;
+    if (origin.kind === 'path' && !existsSync(origin.path)) {
+      throw new AttestError(ErrorCode.NOT_FOUND, '插件源目录不存在');
     }
-    // 来源必须以**安装器判定**为准写进权威清单：运行期加载器据此决定是否进 Worker 沙箱。
-    // 若沿用清单自带字段，远程包只要不写 source 就能被当成本地可信插件（审查 P1-1）。
-    // R4/p02-2：同一判定还必须写进**宿主侧**信任记录——磁盘清单在默认工作区目录里可被
-    // `write_file` 改写，装载期只信「记录存在且摘要一致」的来源（本方法即记录唯一写入点）。
-    const authoritativeManifest: PluginManifest = { ...descriptor.manifest, source: descriptor.source };
-    const manifestText = JSON.stringify(authoritativeManifest, null, 2);
-    writeFileSync(join(target, 'attestkern.plugin.json'), manifestText, 'utf8');
-    this.ensureEsmMarker(target);
-    this.writeTrustRecord(pluginName, descriptor.source, manifestText);
-    return descriptor.manifest;
-  }
-
-  /**
-   * 写宿主信任记录（name → 安装来源 + 清单摘要）。
-   *
-   * 写失败只告警不失败：安装已完成，记录缺失的后果是「下次装载按不可信（Worker）处理」——
-   * 把它报成安装失败会产生半安装，更难恢复。
-   * @param name 安装目录名。
-   * @param source 安装器判定的来源。
-   * @param manifestText 已写盘的权威清单原文。
-   * @returns 无返回值。
-   */
-  private writeTrustRecord(
-    name: string,
-    source: PluginDescriptor['source'],
-    manifestText: string,
-  ): void {
-    const result = new PluginTrustStore(this.options.home).record(name, source, manifestText);
-    for (const warning of result.warnings) {
-      log.warn('plugin.trust.record_failed', { plugin: name, warning });
+    const files = origin.kind === 'path'
+      ? this.store.artifacts.read(origin.path, signal)
+      : new Map([[entry, await timeout.wait(this.download(origin.url))]]);
+    if (entry === PluginArtifacts.MANIFEST || !files.has(entry)) {
+      throw new AttestError(ErrorCode.NOT_FOUND, '插件入口文件缺失或与清单冲突');
     }
-  }
-
-  /**
-   * 确保插件目录按 ESM 解析。
-   *
-   * 安装目录通常没有 package.json，Node 会按 CommonJS 解析 .js，
-   * 导致 `export default` 语法报错；补一个 {"type":"module"} 标记即可。
-   * 源目录若自带 package.json 则原样保留，不覆盖其配置。
-   
-   * @returns 无返回值。
-   */
-  private ensureEsmMarker(dir: string): void {
-    const markerPath = join(dir, 'package.json');
-    if (existsSync(markerPath)) {
-      return;
-    }
-    writeFileSync(markerPath, `${JSON.stringify({ type: 'module' }, null, 2)}\n`, 'utf8');
+    files.set(PluginArtifacts.MANIFEST, Buffer.from(JSON.stringify({ ...manifest, source }, null, 2)));
+    if (!files.has('package.json')) files.set('package.json', Buffer.from('{"type":"module"}\n'));
+    const artifact = this.store.artifacts.digest(files);
+    return {
+      files, manifest,
+      identity: {
+        version: manifest.version, source, entry, artifact,
+        permissions: manifest.permissions ?? [], dataVersion: manifest.dataVersion ?? 'legacy',
+        signature: signature ? 'verified' : 'unsigned',
+      },
+    };
   }
 
   /** 移除已安装插件。isLoaded 返回 true 时拒绝移除，避免破坏运行中的实例。
    * @returns 无返回值。
    */
-  public async remove(name: string, isLoaded?: (name: string) => boolean): Promise<void> {
+  public async remove(name: string, isLoaded?: (name: string) => boolean, expectedRelease?: string): Promise<void> {
     if (isLoaded?.(name) === true) {
       throw new AttestError(ErrorCode.CONFLICT, `插件 "${String(name)}" 当前已加载，请先卸载再移除`);
     }
-    const target = join(this.options.pluginsDir, PluginRegistry.safeName(name));
+    const target = this.store.directory(name);
     if (!existsSync(target)) {
       throw new AttestError(ErrorCode.NOT_FOUND, `未安装插件: ${String(name)}`);
     }
-    rmSync(target, { recursive: true, force: true });
-  }
-
-  /**
-   * 插件名白名单：只允许字母数字开头、字母数字/点/下划线/连字符，最长 64。
-   * @param name 清单或调用方给的名字
-   * @returns 原名（合法时）
-   */
-  private static safeName(name: string): string {
-    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(name)) {
-      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `插件名非法（拒绝路径穿越）: ${String(JSON.stringify(name))}`);
+    const writer = await this.store.lease(name, 'write');
+    try {
+      const runtime = await this.store.lease(name, 'runtime');
+      try {
+        if (expectedRelease && (this.store.pending().includes(name) || this.store.current(name)?.id !== expectedRelease)) {
+          throw new AttestError(ErrorCode.CONFLICT, '组合安装的插件代次已变更，拒绝删除');
+        }
+        this.store.recover(name);
+        this.store.current(name);
+        if (!this.store.trust.revoke(name)) throw new AttestError(ErrorCode.CONFLICT, '插件信任记录撤销失败');
+        rmSync(target, { recursive: true, force: true });
+        this.store.forget(name);
+      } finally {
+        runtime.release();
+      }
+    } finally {
+      writer.release();
     }
-    return name;
   }
 
   /**
@@ -248,38 +287,4 @@ export class PluginRegistry {
     return name;
   }
 
-  /**
-   * 安装入口相对路径白名单：拒绝绝对路径、反斜杠与 `..`/`.` 段。
-   * @param entry 清单 entry 字段
-   * @returns 规范化后的相对路径
-   */
-  private static safeEntry(entry: string): string {
-    if (entry === '' || isAbsolute(entry) || entry.includes('\\')) {
-      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `插件入口非法（拒绝路径穿越）: ${String(JSON.stringify(entry))}`);
-    }
-    const parts = entry.split('/');
-    if (parts.some((part) => part === '' || part === '.' || part === '..')) {
-      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `插件入口非法（拒绝路径穿越）: ${String(JSON.stringify(entry))}`);
-    }
-    return parts.join('/');
-  }
-
-  /**
-   * copyDirRecursive — module-level helper moved into PluginRegistry.
-   * @param {string} source - source
-   * @param {string} target - target
-   * @returns {void} - result
-   */
-  public copyDirRecursive(source: string, target: string): void {
-    mkdirSync(target, { recursive: true });
-    for (const entry of readdirSync(source, { withFileTypes: true })) {
-      const sourcePath = join(source, entry.name);
-      const targetPath = join(target, entry.name);
-      if (entry.isDirectory()) {
-        this.copyDirRecursive(sourcePath, targetPath);
-      } else {
-        copyFileSync(sourcePath, targetPath);
-      }
-    }
-  }
 }

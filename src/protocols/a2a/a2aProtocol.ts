@@ -14,6 +14,11 @@ export class A2aProtocol {
 
   private constructor() {}
 
+  /** 可识别的方法名快照。实际启用能力由服务的 Agent Card 声明。 */
+  public static knownMethods(): readonly string[] {
+    return [...A2aProtocol.KNOWN_METHODS];
+  }
+
   /** @param method 线上方法名。@returns 标准方法；未知或旧版方法返回 undefined。 */
   public static normalizeMethod(method: string): string | undefined {
     return A2aProtocol.KNOWN_METHODS.has(method) ? method : undefined;

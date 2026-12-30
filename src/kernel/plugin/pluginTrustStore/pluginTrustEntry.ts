@@ -13,4 +13,6 @@ export interface PluginTrustEntry {
   readonly manifestDigest: string;
   /** 安装时间（ISO）。 */
   readonly installedAt: string;
+  /** 安装器写入的受管代次。旧版清单记录不包含此字段。 */
+  readonly releaseId?: string | undefined;
 }

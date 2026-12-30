@@ -272,6 +272,16 @@ export class AgUiEventMapper {
     return this.activityMapper.eventsFor(event);
   }
 
+  /** 仅收尾客户端正在显示的活动，不推断底层调用结果，也不回写会话历史。 */
+  public interruptTools(): readonly AgUiEvent[] {
+    const events: AgUiEvent[] = [];
+    for (const callId of this.activityMapper.pending()) {
+      const failure = { callId, ok: false, error: '未收到工具结果，执行状态未知' };
+      events.push(...this.toolResultEvents(failure), ...this.activityMapper.finish(failure));
+    }
+    return events;
+  }
+
   /**
    * 整份会话状态变化 → STATE_SNAPSHOT（首个）或 STATE_DELTA（JSON Patch）。
    *

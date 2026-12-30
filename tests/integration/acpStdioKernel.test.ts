@@ -70,6 +70,16 @@ test('ACP 双向 JSON-RPC 流完成协商、建会、提示、续跑和关闭，
       assert.equal(update.sessionId, sessionId);
     }
     assert.equal((await storage.load(sessionId)).filter(event => event.type === 'user').length, 2);
+    const reference = { sessionId, cwd: workspaceRoot, mcpServers: [] };
+    const before = updates.length;
+    assert.deepEqual(await exchange('session/resume', reference), {});
+    assert.equal(updates.length, before);
+    assert.deepEqual(await exchange('session/load', reference), {});
+    const replay = updates.slice(before);
+    assert.equal(replay.filter(event => JSON.stringify(event).includes('user_message_chunk')).length, 2);
+    const listing = await exchange('session/list', {});
+    assert.ok(JSON.stringify(listing).includes(sessionId));
+    assert.equal((await storage.load(sessionId)).filter(event => event.type === 'user').length, 2);
     assert.deepEqual(await exchange('session/close', { sessionId }), {});
   } finally {
     client.close();

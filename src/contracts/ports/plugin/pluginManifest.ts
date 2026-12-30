@@ -12,6 +12,18 @@ export interface PluginManifest {
   readonly name: string;
   /** 语义化版本。 */
   readonly version: string;
+  /** 声明精确匹配的宿主发行版、插件 API 版本。旧包可以省略。 */
+  readonly compatibility?: { readonly hostVersion: string; readonly apiVersion: string };
+  /** 受管 plugin-store 键值数据版本；缺省表示旧包未声明。 */
+  readonly dataVersion?: string;
+  /** 受管存储的声明式键迁移。只在批准后的副本上执行。 */
+  readonly migration?: {
+    readonly from: string;
+    readonly rename: Readonly<Record<string, string>>;
+    readonly remove?: readonly string[];
+  };
+  /** 声明则必须与启动后实际登记的集合一致。 */
+  readonly contributions?: { readonly tools: readonly string[]; readonly rpc: readonly string[] };
   /** 一句话描述。 */
   readonly description?: string;
   /** 作者。 */
@@ -26,14 +38,8 @@ export interface PluginManifest {
   /** 入口文件（相对插件目录），默认 index.js。 */
   readonly entry?: string;
   /**
-   * **安全相关**：装载器据此选择隔离档（`bundled`/`local` ⇒ 宿主进程内 import；
-   * `remote`/缺失 ⇒ Worker + OS 沙箱）。
-   *
-   * **磁盘上的值不可信**（R4/p02-2）：清单在 `<workspaceRoot>/.attestkern/plugins` 里、
-   * 工作区内可写，模型一次 `write_file` 就能把 `remote` 翻成 `local`。因此缺省的默认目录
-   * 必须由宿主侧安装记录（`<AttestHome>/plugin-trust.json`：安装来源 + 清单摘要）背书才
-   * 按 `bundled`/`local` 处理；记录缺失/损坏/摘要不符一律降级为不可信（Worker）。
-   * 只有运维显式指定的自定义 `plugin.dir`（非默认工作区路径）才认可自述值。
+   * 安装器将实际来源写入清单。宿主仅对有匹配代次与制品摘要的受管本地插件开放进程内装载。
+   * 所有目录的裸清单与旧式清单摘要只能用于受限装载，不能自行授予宿主信任。
    */
   readonly source?: 'bundled' | 'local' | 'remote';
 }

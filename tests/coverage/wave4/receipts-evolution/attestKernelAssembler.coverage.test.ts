@@ -20,6 +20,8 @@ import { AsciiTempDirectory } from '../../../fixtures/asciiTempDirectory.ts';
 import { attestKernelAssembler } from '../../../../src/kernel/bootstrap/attestKernelAssembler.ts';
 import { Runtime } from '../../../../src/kernel/composition/runtime.ts';
 import { ConfigPathResolver } from '../../../../src/kernel/config/configPathResolver.ts';
+import { LocalDirSource } from '../../../../src/kernel/plugin/localDirSource.ts';
+import { PluginRegistry } from '../../../../src/kernel/plugin/pluginRegistry.ts';
 import { PluginManager } from '../../../../src/kernel/plugin/pluginManager.ts';
 import { WorkbenchServer } from '../../../../src/kernel/workbench/workbenchServer.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
@@ -436,11 +438,14 @@ test('workspaceRoot 回落：input 缺省时取 config.workspaceRoot', async () 
 test('插件装载成功：逐件告警不断链，装载后仍返回装配产物', async () => {
   const pluginsRoot = new AsciiTempDirectory().create('attestkern-cov-p-plugins-');
   dirs.push(pluginsRoot);
-  const pluginDir = join(pluginsRoot, 'demo');
+  const workspaceRoot = workspace();
+  const source = join(pluginsRoot, 'source');
+  const pluginsDir = join(pluginsRoot, 'installed');
+  const pluginDir = join(source, 'demo');
   mkdirSync(pluginDir, { recursive: true });
   writeFileSync(
     join(pluginDir, 'attestkern.plugin.json'),
-    JSON.stringify({ name: 'demo', entry: 'index.mjs', source: 'local' }),
+    JSON.stringify({ name: 'demo', version: '1', entry: 'index.mjs' }),
     'utf8',
   );
   writeFileSync(
@@ -448,15 +453,28 @@ test('插件装载成功：逐件告警不断链，装载后仍返回装配产�
     'export default { meta: { name: "demo" }, apply: () => undefined };\n',
     'utf8',
   );
-  const parts = await assembleParts({
-    workspaceRoot: workspace(),
-    config: { plugin: { enabled: true, dir: pluginsRoot } },
+  const registry = new PluginRegistry({
+    home: pluginsRoot, workspaceRoot, pluginsDir, sources: [new LocalDirSource(source)],
   });
+  await registry.install('demo');
+  // 自述 local 的裸目录不能取得宿主授权，也不影响后续已批准插件的装载。
+  mkdirSync(join(pluginsDir, 'bad'));
+  writeFileSync(join(pluginsDir, 'bad', 'attestkern.plugin.json'), '{"name":"bad","source":"local"}');
+  vi.stubEnv('ATTESTKERN_HOME', join(pluginsRoot, '.attestkern'));
   try {
-    assert.ok(parts.config.pluginStack !== undefined);
-    assert.deepEqual(parts.config.pluginStack.names(), ['demo'], '插件必须真的被装载（loaded>0 路径）');
+    const parts = await assembleParts({
+      workspaceRoot,
+      config: { plugin: { enabled: true, dir: pluginsDir } },
+    });
+    try {
+      assert.ok(parts.config.pluginStack !== undefined);
+      assert.deepEqual(parts.config.pluginStack.names(), ['demo'], '插件必须真的被装载（loaded>0 路径）');
+    } finally {
+      await parts.config.pluginStack?.disposeAll();
+      await closeParts(parts);
+    }
   } finally {
-    await closeParts(parts);
+    vi.unstubAllEnvs();
   }
 });
 

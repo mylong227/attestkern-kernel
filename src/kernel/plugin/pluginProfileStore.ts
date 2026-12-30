@@ -1,3 +1,5 @@
+import { InstalledPluginLoader } from './installedPluginLoader.ts';
+import { Manifest } from './manifest.ts';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ApplyProfileResult } from '../../contracts/ports/plugin/applyProfileResult.ts';
@@ -184,61 +186,115 @@ export class PluginProfileStore {
     profile: PluginProfile,
     options?: ApplyProfileOptions,
   ): Promise<ApplyProfileResult> {
-    const targetSet = new Set(profile.plugins);
+    const target = [...new Set(profile.plugins.map((name) => Manifest.safeName(name)))];
+    const existing = manager.names();
     const installed: string[] = [];
+    const releases = new Map<string, string>();
+    const removeInstallation = (name: string) => registry.remove(name, undefined, releases.get(name)!);
     const missing: string[] = [];
-
-    // 1) 确保安装
-    for (const name of profile.plugins) {
-      if (manager.names().includes(name)) {
-        continue;
-      }
-      const dir = join(pluginsDir, name);
-      const alreadyOnDisk = existsSync(join(dir, 'attestkern.plugin.json'));
-      if (!alreadyOnDisk) {
-        try {
-          await registry.install(name);
-          installed.push(name);
-          options?.onInstall?.(name);
-        } catch (error) {
-          missing.push(name);
-          options?.onError?.(name, error);
+    const toLoad = target.filter((name) => !existing.includes(name));
+    const loader = registry.loader ?? new InstalledPluginLoader(PluginLoader.remotePluginsAllowed());
+    const context = {
+      workspaceRoot: options?.workspaceRoot ?? registry.options?.workspaceRoot ?? this.workspaceRoot,
+      trustHome: registry.options?.home,
+      requireCompatibility: registry.options?.requireCompatibility === true,
+    };
+    const reserved = new Set<string>();
+    for (const name of target) {
+      if (existing.includes(name) && !manager.isStarted(name)) continue;
+      try {
+        if (!existing.includes(name) && !existsSync(join(pluginsDir, name, 'attestkern.plugin.json'))) {
+          await registry.install(name, manager, (id) => {
+            releases.set(name, id);
+            installed.push(name);
+          });
+          if (releases.has(name)) options?.onInstall?.(name);
         }
+        const checked = await loader.load(manager, pluginsDir, {
+          ...context, only: [name], preflight: true,
+          expectedRelease: releases.get(name),
+          checkTarget: (id, declared) => {
+            releases.set(name, id);
+            if (!declared) return;
+            for (const id of [...declared.tools.map(key => 'tool/' + key), ...declared.rpc.map(key => 'rpc/' + key)]) {
+              if (reserved.has(id)) throw new AttestError(ErrorCode.CONFLICT, '组合目标声明的能力冲突');
+              reserved.add(id);
+            }
+          },
+        });
+        if (!checked.includes(name)) throw new AttestError(ErrorCode.NOT_FOUND, '组合目标缺失');
+      } catch (error) {
+        missing.push(name);
+        options?.onError?.(name, error);
       }
     }
-    if (missing.length > 0) {
-      throw new AttestError(ErrorCode.INTERNAL_ERROR, 
-        `无法激活 profile "${String(profile.name)}"：以下插件无法解析：${String(missing.join(', '))}`,
-      );
+    if (missing.length) {
+      for (const name of [...installed].reverse()) await removeInstallation(name);
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `无法激活 profile "${profile.name}"：以下插件无法解析：${missing.join(', ')}`);
     }
-
-    // 2) 卸载非目标插件
+    const activated: string[] = [];
     const deactivated: string[] = [];
-    for (const name of [...manager.names()]) {
-      if (!targetSet.has(name)) {
+    const failed: string[] = [];
+    const unrestored: string[] = [];
+    const started = (): string[] => manager.names().filter((name) => manager.isStarted?.(name) !== false);
+    const original = started();
+    const load = async (name: string): Promise<void> => {
+      const expectedRelease = releases.get(name);
+      if (!expectedRelease) throw new AttestError(ErrorCode.NOT_READY, '无法自动恢复未受管的插件实例');
+      const loaded = await loader.load(manager, pluginsDir, { ...context, only: [name], expectedRelease });
+      if (!loaded.includes(name)) throw new AttestError(ErrorCode.NOT_READY, '组合目标未能启动');
+    };
+    let changing = '';
+    try {
+      for (const name of existing.filter((key) => target.includes(key))) {
+        changing = name;
+        if (!original.includes(name)) throw new AttestError(ErrorCode.NOT_READY, '组合已有插件尚未就绪');
+      }
+      for (const name of existing.filter((key) => !target.includes(key))) {
+        changing = name;
+        const previous = manager.inspect(name).releaseId;
+        if (previous) releases.set(name, previous);
         await manager.uninstall(name);
         deactivated.push(name);
         options?.onUnload?.(name);
       }
+      for (const name of toLoad) {
+        changing = name;
+        await load(name);
+        activated.push(name);
+        options?.onLoad?.(name);
+      }
+      if (typeof manager.isStarted === 'function' && !Manifest.sameSet(started(), target)) {
+        changing = target.find((name) => !manager.isStarted(name)) ?? changing;
+        throw new AttestError(ErrorCode.NOT_READY, '组合实际启动集合不符');
+      }
+    } catch (error) {
+      failed.push(changing);
+      options?.onError?.(changing, error);
+      const undo = async (name: string, action: () => Promise<void>): Promise<void> => {
+        try {
+          await action();
+        } catch (failure) {
+          unrestored.push(name);
+          options?.onError?.(name, failure);
+        }
+      };
+      for (const name of [...activated].reverse()) await undo(name, () => manager.uninstall(name));
+      for (const name of [...deactivated].reverse()) await undo(name, () => load(name));
+      for (const name of [...installed].reverse()) await undo(name, () => removeInstallation(name));
     }
-
-    // 3) 加载目标中尚未加载的插件（only 白名单，避免重触其余已安装插件）
-    const toLoad = profile.plugins.filter((name) => !manager.names().includes(name));
-    const activated: string[] =
-      toLoad.length === 0
-        ? []
-        : await PluginLoader.loadInstalledPlugins(
-            manager,
-            pluginsDir,
-            options?.onError,
-            toLoad,
-            // R4/p02-2：默认工作区插件目录必须凭宿主信任记录装载（防「profile 激活」绕过）。
-            options?.workspaceRoot,
-          );
-    for (const name of activated) {
-      options?.onLoad?.(name);
+    const actual = started();
+    if (failed.length) {
+      for (const name of new Set([...original, ...manager.names()])) {
+        if ((actual.includes(name) !== original.includes(name) || manager.quarantined?.(name)) &&
+            !unrestored.includes(name)) unrestored.push(name);
+      }
     }
-
-    return { activated, deactivated, installed, missing };
+    return {
+      activated: failed.length ? activated.filter((name) => actual.includes(name)) : activated,
+      deactivated: failed.length ? deactivated.filter((name) => !actual.includes(name)) : deactivated,
+      installed: failed.length ? installed.filter((name) => actual.includes(name)) : installed,
+      missing, started: actual, failed, unrestored,
+    };
   }
 }

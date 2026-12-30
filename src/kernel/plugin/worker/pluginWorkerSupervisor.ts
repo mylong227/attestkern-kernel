@@ -104,7 +104,11 @@ export class PluginWorkerSupervisor {
     this.onTool = onTool;
     await this.spawnWorker();
     try {
-      await this.request('plugin.activate', {}, this.activationTimeoutMs);
+      const permissions = this.options.approvedPermissions;
+      const activation = permissions === undefined ? {} : {
+        name: this.options.pluginName, version: this.options.pluginVersion, permissions,
+      };
+      await this.request('plugin.activate', activation, this.activationTimeoutMs);
       this.state = 'ready';
       this.metrics.record(this.options.pluginName, 'activation');
     } catch (error) {
@@ -165,7 +169,10 @@ export class PluginWorkerSupervisor {
       const timer = setTimeout(grace.resolve, PluginWorkerLimits.SHUTDOWN_GRACE_MS);
       await Promise.race([this.exited, grace.promise]);
       clearTimeout(timer);
-      this.child = undefined;
+      if (this.child) {
+        this.state = 'failed';
+        throw new AttestError(ErrorCode.TIMEOUT, '插件 Worker 未确认退出，保留隔离');
+      }
     }
     this.rejectPending('Worker 已停止');
     if (failed) return;

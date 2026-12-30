@@ -19,6 +19,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
+import { ConformanceEvidence } from './conformanceEvidence.ts';
 
 import { AttestKernel } from '../dist/index.js';
 import { ConformanceBaselineGuard, ConformanceProjection } from '../dist/eval.js';
@@ -71,6 +72,7 @@ class OfficialConformanceRun {
       : undefined;
     let kernel: Awaited<ReturnType<typeof AttestKernel.create>> | undefined;
     try {
+      const evidence = new ConformanceEvidence();
       let url = parsed.url;
       if (url === undefined) {
         kernel = await AttestKernel.create({
@@ -82,6 +84,7 @@ class OfficialConformanceRun {
         url = kernel.mcpServe?.url;
         if (url === undefined) throw new Error('AttestKernel mcpServe 未发布 URL');
       }
+      const capabilities = kernel ? await evidence.discover(url) : undefined;
       const child = await OfficialConformanceRun.execute(
         OfficialConformanceRun.cliArgs(url, output, parsed.timeoutMs),
       );
@@ -90,7 +93,7 @@ class OfficialConformanceRun {
         if (child.stderr !== '') console.error(child.stderr.slice(-2000));
         return 2;
       }
-      const { checks, requiredChecks } = OfficialConformanceRun.readChecks(output);
+      const { checks, requiredChecks } = OfficialConformanceRun.readChecks(output, evidence);
       const requirementsHash = createHash('sha256')
         .update(readFileSync(OfficialConformanceRun.REQUIREMENTS_PATH))
         .digest('hex');
@@ -110,7 +113,13 @@ class OfficialConformanceRun {
         }
       }
       const report = ConformanceBaselineGuard.compare(baseline, observation);
-      if (report.ok && parsed.updateBaseline) writeFileSync(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`, 'utf8');
+      const serialized = parsed.updateBaseline ? JSON.stringify(baseline, null, 2) + '\n' : readFileSync(baselinePath, 'utf8');
+      const record = evidence.report(observation, report, {
+        runner: OfficialConformanceRun.PACKAGE_PATH, capabilities, timeoutMs: parsed.timeoutMs,
+        baseline: serialized, cliStatus: child.status,
+      });
+      writeFileSync(join(output, 'evidence.json'), JSON.stringify(record, null, 2) + '\n', 'utf8');
+      if (report.ok && parsed.updateBaseline) writeFileSync(baselinePath, serialized, 'utf8');
       OfficialConformanceRun.printReport(report, output, checks.length);
       return report.ok ? 0 : 1;
     } catch (error) {
@@ -212,7 +221,7 @@ class OfficialConformanceRun {
   }
 
   /** 按冻结清单逐场景取证。只匹配完整的场景名，不把相同前缀的扩展场景计入。 */
-  private static readChecks(directory: string): {
+  private static readChecks(directory: string, evidence: ConformanceEvidence): {
     checks: ConformanceCheck[]; requiredChecks: Record<string, string[]>;
   } {
     const parsed: unknown = parseYaml(readFileSync(OfficialConformanceRun.REQUIREMENTS_PATH, 'utf8'));
@@ -231,6 +240,7 @@ class OfficialConformanceRun {
       const ids = entries.filter((c) => c.status !== 'INFO' && c.status !== 'SKIPPED').map((c) => c.id);
       if (!ids.length) throw new Error(`场景无计分项：${name}`);
       requiredChecks[name] = ids.sort();
+      evidence.collect(name, entries);
       checks.push(...entries);
     }
     return { checks, requiredChecks };

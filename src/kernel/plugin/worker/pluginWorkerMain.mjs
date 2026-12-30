@@ -156,14 +156,28 @@ class PluginWorkerMain {
   }
 
   /** 激活插件。 */
-  async activate() {
+  async activate(approval) {
     if (this.activateStarted) return;
+    if (approval?.name !== undefined) {
+      const meta = this.plugin.meta;
+      const declared = meta.permissions ?? [];
+      const allowed = new Set(approval.permissions);
+      if (meta.name !== approval.name ||
+          (meta.version !== undefined && meta.version !== approval.version) ||
+          !Array.isArray(declared) || declared.length !== allowed.size ||
+          new Set(declared).size !== declared.length || declared.some(permission => !allowed.has(permission))) {
+        throw new Error('INVALID_TOOL: Worker 实际导出与批准清单不符');
+      }
+    }
     this.activateStarted = true;
     if (typeof this.plugin.activate === 'function') {
       await this.plugin.activate(this.contextV2());
-      return;
+    } else {
+      await this.plugin.apply(this.contextLegacy());
     }
-    await this.plugin.apply(this.contextLegacy());
+    if (this.plugin.healthCheck !== undefined && await this.plugin.healthCheck() !== true) {
+      throw new Error('INVALID_TOOL: Worker 健康检查失败');
+    }
   }
 
   /** 停用插件（幂等）。 */
@@ -230,7 +244,7 @@ class PluginWorkerMain {
     if (message?.kind !== 'req') return;
     try {
       if (message.method === 'plugin.activate') {
-        await this.activate();
+        await this.activate(message.params);
         this.respond(message.id, true, { ok: true });
         return;
       }

@@ -9,6 +9,8 @@ export interface PluginWorkerSupervisorOptions {
   readonly entryPath: string;
   /** 插件版本（握手用）。 */
   readonly pluginVersion?: string;
+  /** RemotePlugin 的批准快照，启动和重启都须先核对真实导出。 */
+  readonly approvedPermissions?: readonly string[];
   /** Worker 入口（测试可注入；缺省同目录 `pluginWorkerMain.mjs`）。 */
   readonly workerEntry?: string;
   /** 激活超时（毫秒，默认 10s）。 */

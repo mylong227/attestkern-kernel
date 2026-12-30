@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import { AttestHome } from '../util/api/home.ts';
+import { FileLock } from '../util/api/locks.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import { TextBom } from '../../foundation/textBom.ts';
@@ -20,13 +22,12 @@ import type { TrustLoadResult } from "./pluginTrustStore/trustLoadResult.ts";
  * 缺省是 `<workspaceRoot>/.attestkern/plugins`——**模型一次 write_file 就能把 remote 翻成
  * local**，从而把「工作区写文件」升级成「宿主进程内执行任意代码」（绕过 Worker 与 OS 沙箱）。
  * 安装期由 `PluginRegistry.install` 写进本记录的是**安装器判定**的来源与清单摘要；装载期
- * 只信「记录存在 且 磁盘清单摘要与记录一致」的来源。
+ * 还需把记录中的代次、来源和安装目录制品逐一核对。
  *
  * ## 诚实边界
  *
  * 与 `WorkspaceTrustStore` 同型：这不是「防篡改」存储——能改用户级文件的人已拥有该用户
- * 权限。它防的是「工作区内可写清单自述换档」这一具体提权路径。记录缺失/损坏/摘要不符
- * **一律按不可信处理并留日志**（不静默、也不拒绝加载——拒绝会把本地开发插件一并打死）。
+ * 权限。缺失或损坏记录不得提升信任，受管安装隔离，旧版插件仅可受限装载。
  */
 export class PluginTrustStore {
   /** 记录文件名（用户级）。 */
@@ -38,6 +39,7 @@ export class PluginTrustStore {
     source: Shape.literal('bundled', 'local', 'remote'),
     manifestDigest: Shape.matching(/^[0-9a-f]{64}$/u),
     installedAt: Shape.isString,
+    releaseId: Shape.optional(Shape.matching(/^[a-f0-9-]{36}$/u)),
   });
 
   /** 记录文件绝对路径。 */
@@ -46,7 +48,7 @@ export class PluginTrustStore {
   /**
    * @param home 用户家目录（**测试隔离注入**；缺省走归属根裁决，见 `AttestHome`）。
    */
-  public constructor(home?: string) {
+  public constructor(home?: string, private readonly scope?: string) {
     this.path = join(AttestHome.dir(home), PluginTrustStore.FILE_NAME);
   }
 
@@ -70,7 +72,7 @@ export class PluginTrustStore {
     if (loaded.problem !== undefined) {
       return { trusted: false, code: loaded.problem, detail: loaded.detail };
     }
-    const entry = loaded.entries[name];
+    const entry = loaded.entries[this.key(name)];
     if (entry === undefined) {
       return {
         trusted: false,
@@ -88,14 +90,16 @@ export class PluginTrustStore {
           `记录 ${entry.manifestDigest.slice(0, 12)}…）：清单内容在安装后被改写`,
       };
     }
-    return { trusted: true, source: entry.source };
+    return {
+      trusted: true, source: entry.source,
+      ...(entry.releaseId ? { releaseId: entry.releaseId } : {}),
+    };
   }
 
   /**
    * 写入/更新一条安装记录（原子写 0600）。
    *
-   * 失败**不抛**：安装已完成，记录写不进去只影响「下次装载按不可信处理」——返回告警由调用方
-   * 落日志，避免把「记录不可写」报成「插件安装失败」（半安装更难恢复）。
+   * 以结果返回冲突或写入失败，受管安装器必须检查并撤销未完成的操作。
    * @param name 安装目录名。
    * @param source 安装器判定的来源。
    * @param manifestText 写盘的清单原文。
@@ -107,21 +111,26 @@ export class PluginTrustStore {
     source: PluginDescriptor['source'],
     manifestText: string,
     now: Date = new Date(),
+    releaseId?: string,
   ): { readonly ok: boolean; readonly warnings: readonly string[] } {
-    const loaded = this.load();
-    const entries: Record<string, PluginTrustEntry> = { ...loaded.entries };
-    entries[name] = {
-      source,
-      manifestDigest: PluginTrustStore.digestOf(manifestText),
-      installedAt: now.toISOString(),
-    };
-    const rebuilt =
-      loaded.problem === undefined
-        ? []
-        : [`旧记录不可用（${loaded.problem}），已由本次安装重建：${String(loaded.detail)}`];
+    const rebuilt: string[] = [];
     try {
-      this.write(entries);
-      return { ok: true, warnings: rebuilt };
+      const lock = new FileLock(this.path);
+      const ok = lock.withLock((guard) => {
+        const loaded = this.load();
+        if (this.scope && loaded.problem) throw new AttestError(ErrorCode.VERIFICATION_FAILED, '无法覆盖损坏的受管信任记录');
+        const entries: Record<string, PluginTrustEntry> = { ...loaded.entries };
+        entries[this.key(name)] = {
+          source,
+          manifestDigest: PluginTrustStore.digestOf(manifestText),
+          installedAt: now.toISOString(),
+          ...(releaseId ? { releaseId } : {}),
+        };
+        if (loaded.problem) rebuilt.push(`旧记录不可用（${loaded.problem}），已由本次安装重建：${String(loaded.detail)}`);
+        guard();
+        this.write(entries);
+      });
+      return { ok, warnings: ok ? rebuilt : ['信任记录写入等待超时'] };
     } catch (error) {
       return {
         ok: false,
@@ -133,10 +142,23 @@ export class PluginTrustStore {
     }
   }
 
-  /**
-   * 读取记录表；缺文件 = 空表（全部不可信），损坏 = 空表 + 原因码。
-   * @returns 记录表与问题码。
-   */
+  private key(name: string): string {
+    return this.scope ? this.scope + '/' + name : name;
+  }
+
+  /** 在写锁内只撤销当前安装目录的记录。损坏的记录需要由宿主单独核对。 */
+  public revoke(name: string): boolean {
+    return new FileLock(this.path).withLock((guard) => {
+      const loaded = this.load();
+      if (loaded.problem) throw new AttestError(ErrorCode.VERIFICATION_FAILED, '插件信任记录损坏');
+      const entries = { ...loaded.entries };
+      if (!Object.hasOwn(entries, this.key(name))) return;
+      delete entries[this.key(name)];
+      guard();
+      this.write(entries);
+    });
+  }
+
   private load(): TrustLoadResult {
     if (!existsSync(this.path)) {
       return { entries: {} };

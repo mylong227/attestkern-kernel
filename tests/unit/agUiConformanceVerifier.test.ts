@@ -53,3 +53,20 @@ test('conformance stream：RUN_STARTED 首且唯一、终事件末且唯一', ()
   assert.equal(AgUiConformanceVerifier.verify(baseline, sha, []).reasons.includes('EMPTY_STREAM'), true);
   assert.equal(AgUiConformanceVerifier.verify(null, sha, stream).conformant, false);
 });
+
+test('R44 并行工具逐 ID 配对，乱序、缺失、重复结果和空 ID 全部拒绝', () => {
+  const call = (id: string) => ['START', 'ARGS', 'END', 'RESULT'].map(key => ({
+    type: 'TOOL_CALL_' + key, toolCallId: id,
+  }));
+  const [a, args, end, result] = call('a');
+  const check = (events: readonly unknown[]) =>
+    AgUiConformanceVerifier.verify(baseline, sha, [stream[0], ...events, stream.at(-1)]);
+  assert.equal(check([a, ...call('b'), args, args, end, result]).conformant, true);
+  for (const events of [
+    [a, end], [a, result, end], [a, a], [a, end, args, result], [args], [result],
+    [a, end, result, result], [{ type: 'TOOL_CALL_START' }], call(' '), [a, ...call('b')],
+  ]) assert.deepEqual(check(events).reasons, ['TOOL_CALL_SEQUENCE']);
+  for (const value of [null, 1, {}, { type: 'TOOL_CALL_START', toolCallId: 3 }]) {
+    assert.equal(check([value]).conformant, false);
+  }
+});

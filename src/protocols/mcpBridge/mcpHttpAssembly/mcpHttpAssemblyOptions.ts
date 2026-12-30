@@ -4,10 +4,14 @@ import type { McpInputRequiredPort } from "../../../contracts/ports/mcp/mcpInput
 import type { McpTaskPort } from "../../../contracts/ports/mcp/mcpTaskPort.ts";
 import type { McpToolObserverPort } from "../../../contracts/ports/mcp/mcpToolObserverPort.ts";
 import type { SkillRegistryPort } from "../../../contracts/ports/skill/skillRegistryPort.ts";
+import type { McpServerOptions } from '../../../contracts/ports/mcp/mcpServerOptions.ts';
 import type { McpHttpServerConfig } from '../../mcp/mcpHttpSupport/mcpHttpServerConfig.ts';
 
 /** 装配选项。 */
 export interface McpHttpAssemblyOptions {
+  /** 只为显式装配的受信后端声明能力，不从工作区自动推断。 */
+  readonly resources?: McpServerOptions['resources'];
+  readonly prompts?: McpServerOptions['prompts'];
   /** 监听配置（host 必填；port 0 = 内核分配）。 */
   readonly http: McpHttpServerConfig;
   /** 会话上下文（服务端为每个 MCP 会话持有的工具上下文）。 */

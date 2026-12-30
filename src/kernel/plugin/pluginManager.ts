@@ -1,3 +1,6 @@
+import { PluginActivation } from './pluginActivation.ts';
+import { ALL_PERMISSIONS } from './permission.ts';
+import { Manifest, type PluginManifest } from './manifest.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { ServiceKeys } from '../../contracts/ports/composition/serviceKeys.ts';
 import type { ContainerPort } from '../../contracts/ports/runtime/containerPort.ts';
@@ -14,12 +17,11 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
  * 插件管理器：注册/启动/卸载；依赖注入"就绪后再启动"，effect 逆序清理。
  */
 export class PluginManager {
-  private readonly plugins = new Map<string, Plugin>();
   private readonly started = new Set<string>();
   private readonly starting = new Set<string>();
   private readonly pending = new Map<string, (() => void)[]>();
   /** 记录每个插件 apply 期间注册的工具名（用于卸载时精准回收，避免孤儿工具残留）。 */
-  private readonly pluginTools = new Map<string, Set<string>>();
+  private readonly activations = new Map<string, PluginActivation>();
   /** 插件贡献的 RPC 方法（manifest 须声明 'rpc.register' 危险权限；卸载时随插件回收）。 */
   private readonly pluginRpc = new Map<
     string,
@@ -52,15 +54,52 @@ export class PluginManager {
     return [...this.pluginRpc].map(([method, owner]) => ({ method, plugin: owner.plugin }));
   }
 
+  /** 导入之前对照宿主上限，注册时复核实际加载元数据。 */
+  public assertAllowed(manifest: PluginManifest): void {
+    const permissions = Manifest.validateManifestPermissions(manifest);
+    this.gate?.assertAllowed(manifest.name, permissions);
+  }
+
+  public permissions(): readonly string[] {
+    return ALL_PERMISSIONS.filter((permission) => this.gate?.check([permission]).allowed !== false);
+  }
+
+  public inspect(name: string, declared?: PluginManifest['contributions']) {
+    const active = this.activations.get(name);
+    const tools = [...(active?.tools ?? [])].sort();
+    const rpc = this.rpcMethods().filter((entry) => entry.plugin === name).map((entry) => entry.method).sort();
+    const existing = this.tryGetTools()?.list().map((tool) => tool.name) ?? [];
+    const conflicts = [
+      ...(declared?.tools ?? []).filter((tool) => !tools.includes(tool) && existing.includes(tool)),
+      ...(declared?.rpc ?? []).filter((method) =>
+        this.reservedRpcProvider?.().has(method) || (!rpc.includes(method) && this.pluginRpc.has(method))),
+    ];
+    return {
+      tools, rpc, conflicts, inFlight: active?.inFlight ?? 0,
+      artifact: active?.binding?.artifact, releaseId: active?.binding?.releaseId, permissions: active?.meta.permissions ?? [],
+    };
+  }
+
   /** 注册插件；先过权限门禁，依赖就绪则立即启动（await 等待启动完成）。
    * @returns 无返回值。
    */
-  public async register(plugin: Plugin): Promise<void> {
-    if (this.plugins.has(plugin.meta.name)) {
-      throw new AttestError(ErrorCode.ALREADY_EXISTS, `插件重复注册: ${String(plugin.meta.name)}`);
+  public async register(plugin: Plugin, binding?: PluginActivation['binding'], manifest?: PluginManifest): Promise<void> {
+    const meta = { ...plugin.meta };
+    const { name } = meta;
+    const permissions = Object.freeze([...(meta.permissions ?? [])]);
+    if (manifest && (name !== manifest.name ||
+        (meta.version !== undefined && meta.version !== manifest.version) ||
+        !Manifest.sameSet(permissions, manifest.permissions ?? []))) {
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, '插件加载元数据与批准的清单不一致');
     }
-    this.gate?.assertAllowed(plugin.meta.name, plugin.meta.permissions);
-    this.plugins.set(plugin.meta.name, plugin);
+    if (this.activations.has(name)) {
+      throw new AttestError(ErrorCode.ALREADY_EXISTS, `插件重复注册: ${String(name)}`);
+    }
+    this.gate?.assertAllowed(name, permissions);
+    const activation = new PluginActivation(plugin, {
+      meta: { ...meta, permissions }, contributions: manifest?.contributions,
+    }, binding);
+    this.activations.set(name, activation);
     await this.tryStartAll();
   }
 
@@ -79,37 +118,44 @@ export class PluginManager {
    * @returns 无返回值。
    */
   public async uninstall(name: string): Promise<void> {
-    const plugin = this.plugins.get(name);
-    if (plugin === undefined) {
+    const activation = this.activations.get(name);
+    if (activation === undefined) {
       return;
     }
-    if (this.started.has(name) && plugin.effect !== undefined) {
-      await plugin.effect();
-    }
-    // 精准回收该插件注册的工具（registry 不自动回收，须显式 unregister）。
-    const owned = this.pluginTools.get(name);
-    if (owned !== undefined) {
-      const tools = this.tryGetTools();
-      if (tools !== undefined) {
-        for (const toolName of owned) {
-          tools.unregister?.(toolName);
-        }
-      }
-      this.pluginTools.delete(name);
-    }
+    if (this.starting.has(name)) throw new AttestError(ErrorCode.CONFLICT, '插件正在启动');
+    if (this.started.has(name) || activation.quarantined) await activation.stop();
+    if (this.activations.get(name) === activation) this.release(name);
+  }
+
+  /** 清理尚未结束的启动不可被当作未安装，直到宿主确认其终止。 */
+  public quarantined(name: string): boolean {
+    return this.activations.get(name)?.quarantined === true;
+  }
+
+  private withdraw(name: string): void {
+    const activation = this.activations.get(name)!;
+    const tools = this.tryGetTools();
+    for (const toolName of activation.tools) tools?.unregister?.(toolName);
+    activation.tools.clear();
     // RPC 面同步回收（M25：插件贡献的方法随卸载消失，宿主分发不得再命中）。
     for (const [method, owner] of [...this.pluginRpc]) {
       if (owner.plugin === name) this.pluginRpc.delete(method);
     }
     this.started.delete(name);
-    this.plugins.delete(name);
+  }
+
+  private release(name: string): void {
+    const activation = this.activations.get(name)!;
+    this.withdraw(name);
+    activation.release();
+    this.activations.delete(name);
   }
 
   /** 卸载全部插件（宿主停机路径；逆序清理，worker 一并停止）。
    * @returns 无返回值。
    */
   public async disposeAll(): Promise<void> {
-    for (const name of [...this.plugins.keys()].reverse()) {
+    for (const name of [...this.activations.keys()].reverse()) {
       await this.uninstall(name);
     }
   }
@@ -125,88 +171,53 @@ export class PluginManager {
 
   /** 是否已启动。 */
   public isStarted(name: string): boolean {
-    return this.started.has(name);
+    return this.started.has(name) && this.activations.get(name)?.accepting === true;
   }
 
   /** 已注册插件名。 */
   public names(): string[] {
-    return [...this.plugins.keys()];
+    return [...this.activations.keys()];
   }
 
   /** 尝试启动所有依赖已就绪且未启动的插件。
    * @returns 无返回值。
    */
   private async tryStartAll(): Promise<void> {
-    for (const plugin of [...this.plugins.values()]) {
-      if (!this.started.has(plugin.meta.name) && this.dependenciesReady(plugin)) {
-        try {
-          await this.start(plugin);
-        } catch (error) {
-          // M25 实测：启动失败的插件若留在注册表，会毒化后续每一次 tryStartAll——
-          // 后续注册任意插件都会重放这条旧错误。fail-closed 收敛为「移除 + 抛出」。
-          this.plugins.delete(plugin.meta.name);
-          throw error;
-        }
+    for (const [name, activation] of [...this.activations]) {
+      if (this.activations.get(name) !== activation || this.started.has(name) ||
+          this.starting.has(name) || activation.quarantined ||
+          activation.meta.inject?.some((key) => !this.container.has(key))) continue;
+      this.starting.add(name);
+      try {
+        await activation.start(
+          () => activation.plugin.apply(this.createContext(activation)),
+          () => ({
+            tools: [...activation.tools],
+            rpc: this.rpcMethods().filter((owner) => owner.plugin === name).map((owner) => owner.method),
+          }),
+        );
+        this.started.add(name);
+      } catch (error) {
+        this.withdraw(name);
+        await activation.stop();
+        this.release(name);
+        throw error;
+      } finally {
+        this.starting.delete(name);
       }
-    }
-  }
-
-  /** 依赖服务是否全部就绪。 */
-  private dependenciesReady(plugin: Plugin): boolean {
-    for (const dependency of plugin.meta.inject ?? []) {
-      if (!this.container.has(dependency)) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  /** 启动插件（幂等 + 防重入）。
-   * @returns 无返回值。
-   */
-  private async start(plugin: Plugin): Promise<void> {
-    if (this.started.has(plugin.meta.name) || this.starting.has(plugin.meta.name)) {
-      return;
-    }
-    this.starting.add(plugin.meta.name);
-    const tools = this.tryGetTools();
-    const hasTools =
-      tools !== undefined && typeof (tools as { list?: unknown }).list === 'function';
-    const before = hasTools ? (tools as ToolPort).list().map((d) => d.name) : [];
-    try {
-      await plugin.apply(this.createContext(plugin));
-      // 计算本插件 apply 期间新增的工具名（快照增量），供卸载精准回收。
-      const after = hasTools ? (tools as ToolPort).list().map((d) => d.name) : [];
-      const owned = new Set(after.filter((name) => !before.includes(name)));
-      this.pluginTools.set(plugin.meta.name, owned);
-      this.started.add(plugin.meta.name);
-    } catch (error) {
-      // 2026-11-07 审计 P1-54：apply 失败时已注册的工具不能成孤儿——按增量回收后再抛。
-      if (hasTools) {
-        const after = (tools as ToolPort).list().map((d) => d.name);
-        for (const name of after) {
-          if (before.includes(name)) continue;
-          (tools as ToolPort).unregister?.(name);
-        }
-      }
-      // 2026-11-10 审计：RPC 登记同样按归属回收，否则方法名被已卸载插件永久占用
-      // （修复后的同名插件再注册仍抛「已由已卸载插件注册」）。
-      for (const [method, entry] of [...this.pluginRpc]) {
-        if (entry.plugin === plugin.meta.name) this.pluginRpc.delete(method);
-      }
-      throw error;
-    } finally {
-      this.starting.delete(plugin.meta.name);
     }
   }
 
   /** 构造插件上下文。 */
-  private createContext(plugin: Plugin): PluginApplyContext {
+  private createContext(activation: PluginActivation): PluginApplyContext {
     // 主动读取和订阅通知共用受限视图，回调绝不接收原始工具端口。
-    const services = new PluginServiceContainer(this.container, ServiceKeys);
+    const { meta } = activation;
+    const services = new PluginServiceContainer(this.container, ServiceKeys, activation);
     return {
       services,
-      onService: (name, handler) => this.onService(name, () => handler(services.get(name))),
+      onService: (name, handler) => this.onService(name, () => {
+        if (this.activations.get(meta.name) === activation && !activation.quarantined) handler(services.get(name));
+      }),
       registerService: (name, service) => {
         services.assertWritable(name);
         // 必须接住拒绝：`Container.register` 对重名服务**直接抛错**（fail-closed），而这里若是
@@ -214,7 +225,7 @@ export class PluginManager {
         // 插件注册失败应记成一条可观测告警，而不是把宿主带走。
         void this.registerService(name, service).catch((error: unknown) => {
           log.warn('plugin.service.registerFailed', {
-            plugin: plugin.meta.name,
+            plugin: meta.name,
             service: name,
             error: ErrorMessage.of(error),
           });
@@ -223,22 +234,26 @@ export class PluginManager {
       // RPC 面（M25 自应用侧收编的能力开放）：前提 = manifest 声明 'rpc.register'（危险权限，
       // 白名单缺省拒绝）；方法名与宿主保留集/其他插件冲突即抛错（插件加载失败，宿主不受影响）。
       registerRpc: (method, handler) => {
-        if (!(plugin.meta.permissions ?? []).includes('rpc.register')) {
+        activation.assertContribution('rpc', method);
+        if (!(meta.permissions ?? []).includes('rpc.register')) {
           throw new AttestError(ErrorCode.CONFLICT, 
-            `插件 "${String(plugin.meta.name)}" 调用了 registerRpc("${String(method)}") 但未声明 'rpc.register' 权限`,
+            `插件 "${String(meta.name)}" 调用了 registerRpc("${String(method)}") 但未声明 'rpc.register' 权限`,
           );
         }
         const reserved = this.reservedRpcProvider?.();
         if (reserved?.has(method) === true) {
-          throw new AttestError(ErrorCode.CONFLICT, `插件 "${String(plugin.meta.name)}" 的 RPC 方法 "${String(method)}" 与宿主内置方法冲突`);
+          throw new AttestError(ErrorCode.CONFLICT, `插件 "${String(meta.name)}" 的 RPC 方法 "${String(method)}" 与宿主内置方法冲突`);
         }
         const existing = this.pluginRpc.get(method);
         if (existing !== undefined) {
           throw new AttestError(ErrorCode.CONFLICT, 
-            `插件 "${String(plugin.meta.name)}" 的 RPC 方法 "${String(method)}" 已被插件 "${String(existing.plugin)}" 注册`,
+            `插件 "${String(meta.name)}" 的 RPC 方法 "${String(method)}" 已被插件 "${String(existing.plugin)}" 注册`,
           );
         }
-        this.pluginRpc.set(method, { plugin: plugin.meta.name, handler });
+        this.pluginRpc.set(method, {
+          plugin: meta.name,
+          handler: (params) => activation.invoke(() => handler(params)),
+        });
       },
     };
   }

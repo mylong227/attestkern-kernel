@@ -356,6 +356,15 @@ test('start：握手超时 ⇒ ACTIVATION_TIMEOUT（spawnWorker 内计时器）'
   assert.equal(supervisor.snapshot().crashes, 1);
 });
 
+test('stop：未收到退出事件时不得清除旧 Worker 或允许第二次启动', async () => {
+  const supervisor = supervisorOf({ activationTimeoutMs: 20 });
+  await assert.rejects(supervisor.start(() => undefined), /ACTIVATION_TIMEOUT/u);
+  await assert.rejects(supervisor.stop(), /未确认退出/u);
+  await assert.rejects(supervisor.start(() => undefined), /尚未停止/u);
+  childOf().exit(1, 'SIGKILL');
+  await supervisor.stop();
+});
+
 test('start：ready 的 nonce 不匹配 ⇒ VERSION_MISMATCH', async () => {
   const supervisor = supervisorOf({ activationTimeoutMs: 2_000 });
   const cursor = { value: 0 };
@@ -627,11 +636,13 @@ test('每次停机独立等待退出，超过宽限期的旧进程事件不改�
   vi.useFakeTimers();
   try {
     let finished = false;
-    const stopping = supervisor.stop().then(() => { finished = true; });
+    const stopping = assert.rejects(supervisor.stop(), /未确认退出/u).then(() => { finished = true; });
     await vi.advanceTimersByTimeAsync(PluginWorkerLimits.SHUTDOWN_GRACE_MS - 1);
     assert.equal(finished, false);
     await vi.advanceTimersByTimeAsync(1);
     await stopping;
+    await assert.rejects(supervisor.start(() => undefined), /尚未停止/u);
+    old.exit(1);
   } finally {
     vi.useRealTimers();
   }

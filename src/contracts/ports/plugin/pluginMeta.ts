@@ -8,6 +8,8 @@ import type { PluginPermission } from './pluginPermission.ts';
  */
 export interface PluginMeta {
   readonly name: string;
+  /** 声明时须与安装清单版本相同。 */
+  readonly version?: string;
   readonly inject?: readonly string[] | undefined;
   /** 插件声明的权限（需在白名单内才允许注册启动，缺省=无能力声明）。 */
   readonly permissions?: readonly PluginPermission[] | undefined;

@@ -59,11 +59,7 @@ export class PluginLoader {
    * - 仅加载未注册过的插件（按目录名去重），重复调用幂等，不重复注册工具。
    * - **远程源插件默认不加载**（`source==='remote'`）：VM 只是纵深防御，不是安全边界；
    *   需 `ATTESTKERN_ALLOW_REMOTE_PLUGINS=1` 显式放行，放行后仍走受限 VM。
-   * - 本地/内置源走普通动态 import（同源可信）——但**默认工作区目录**下必须由宿主信任记录
-   *   背书（R4/p02-2）：该目录在 `<workspaceRoot>/.attestkern/plugins`，`write_file` 可写，
-   *   磁盘清单的 `source` 自述不可信；记录缺失/损坏/摘要不符 ⇒ 按不可信（Worker）处理并告警。
-   *   自定义 `plugin.dir`（非默认工作区路径）视为**运维托管**：清单自述 bundled/local 即可
-   *   宿主 import（保住本地开发工作流）。
+   * - 只有匹配安装代次、清单与制品的本地和内置源可以宿主导入。其余裸目录仅走受限 Worker。
    * - 单插件坏不影响其余：onError 回调上报，否则整轮抛错。
    * - 绑定到与 Agent 同一 `port.tools` 的容器时，插件 apply 内 `get('port.tools').register(...)`
    *   注册的工具直接进 Agent 工具表——这就是「市场安装 → 运行时可用」的闭环。
@@ -72,7 +68,7 @@ export class PluginLoader {
    * @param pluginsDir 插件目录（`plugin.dir` 或默认工作区路径）。
    * @param onError 单件失败回调（缺省抛错）。
    * @param only 仅加载指定插件名（Profile 激活子集用）；缺省加载全部已安装。
-   * @param workspaceRoot 工作区根：用于识别「默认插件目录必须凭宿主记录」；缺省视为自定义目录。
+   * @param workspaceRoot 受管插件的数据根所属工作区。
    * @param trustHome 信任记录归属根（测试注入；缺省 `AttestHome`）。
    * @returns 本次新加载的插件名列表。
    */

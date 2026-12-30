@@ -3,7 +3,7 @@ import type { McpResourceContent, McpResourceDescriptor, McpResourceTemplate } f
 /**
  * @beta
  * 资源后端端口：MCP 服务端以此把宿主资源（文件、文档、KV 等）暴露为 resources/list + resources/read。
- * 可选；未注入时服务端对 resources/* 返回空列表（符合协议，不伪造数据）。
+ * 未注入时不声明 resources 能力，对 resources/* 请求返回 -32601。
  */
 export interface ResourcePort {
   readonly name: string;

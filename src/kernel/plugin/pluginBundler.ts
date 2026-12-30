@@ -15,6 +15,7 @@ import { DigestEquals } from '../../foundation/digestEquals.ts';
 import { Ed25519PublicKey } from '../../foundation/ed25519PublicKey.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import { atomicFileWriter } from '../util/api/fileAccess.ts';
+import { PluginReleaseStore } from './pluginReleaseStore.ts';
 import { CanonicalManifest } from './canonicalManifest.ts';
 import type { BundlePluginRef } from "./pluginBundler/bundlePluginRef.ts";
 import { Zip, type ZipEntry } from './zip.ts';
@@ -377,7 +378,7 @@ export class PluginBundler {
 
     // 还原插件目录（仅 plugins/ 前缀的条目）：CR2 H1 载荷完整性、CR2 M18 staging、CR3 换入顺序，
     // 详见 `installPayload`。
-    const installed = this.installPayload(entries, manifest.plugins, options.pluginsDir, publisherAnchored);
+    const installed = await this.installPayload(entries, manifest.plugins, { options, publisherAnchored });
 
     // 写入补丁层（config 覆盖），供运行时合并
     const patchDir = join(options.workspaceDir, '.attestkern', 'bundle-patches');
@@ -431,16 +432,18 @@ export class PluginBundler {
    * 走宿主 import 还是 Worker 隔离）——否则一份未签名包安装后即在宿主进程内执行。
    * @param entries zip 条目。
    * @param refs 清单里的插件引用（来自外部 JSON，形状未受信）。
-   * @param pluginsDir 插件安装目录。
-   * @param publisherAnchored 发布者公钥是否命中调用方的信任清单。
+   * @param target 安装目录、宿主根及发布者信任结论。
    * @returns 本次安装的插件名列表。
    */
-  private installPayload(
+  private async installPayload(
     entries: readonly ZipEntry[],
     refs: readonly BundlePluginRef[],
-    pluginsDir: string,
-    publisherAnchored: boolean,
-  ): string[] {
+    target: { options: UnpackBundleOptions; publisherAnchored: boolean },
+  ): Promise<string[]> {
+    const { options, publisherAnchored } = target;
+    const { pluginsDir, home, workspaceDir: workspaceRoot } = options;
+    const releases = new PluginReleaseStore({ pluginsDir, home, workspaceRoot });
+    const locks: Awaited<ReturnType<PluginReleaseStore['lease']>>[] = [];
     // 还原插件目录（仅 plugins/ 前缀的条目）。
     // 2026-12-12 CR2 H1：签名只覆盖清单，必须按清单里的文件摘要逐条核对载荷；
     // CR2 M18：先写 staging，全部校验通过后再逐个原子换入（失败不留半装目录）。
@@ -517,6 +520,13 @@ export class PluginBundler {
           this.downgradeSelfDeclaredTrust(join(stagingRoot, pluginName, 'attestkern.plugin.json'));
         }
       }
+      // 在第一项发生替换之前检查整个包。受管插件只能经过审批和迁移链切换。
+      for (const name of [...installed].sort()) {
+        locks.push(await releases.lease(name, 'write'));
+        if (releases.current(name) || releases.pending().includes(name)) {
+          throw new AttestError(ErrorCode.CONFLICT, `受管插件须通过 upgrade 升级: ${name}`);
+        }
+      }
       for (const pluginName of installed) {
         const from = join(stagingRoot, pluginName);
         const to = join(pluginsDir, pluginName);
@@ -541,6 +551,7 @@ export class PluginBundler {
         }
       }
     } finally {
+      for (const lock of locks.reverse()) lock.release();
       rmSync(stagingRoot, { recursive: true, force: true });
     }
     return installed;

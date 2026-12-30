@@ -4,18 +4,18 @@
  * 攻击面（修复前）：默认插件目录 `<workspaceRoot>/.attestkern/plugins` 在工作区内、`write_file`
  * 可写；把清单 `source` 从 `remote` 改成 `local`，装载器就改走宿主 `import()`（全权限同进程），
  * 绕过 Worker 与 OS 沙箱。修复：`PluginRegistry.install` 把「安装器判定的来源 + 清单摘要」写进
- * 用户级信任记录（`AttestHome`），装载期只信「记录存在 且 磁盘清单摘要一致」。
+ * 用户级信任记录（`AttestHome`），装载期还需复核当前批准代次和整个制品摘要。
  *
  * 本套用例钉住：
  *  1. install 写记录（name → source + 摘要），记录在临时家目录（不污染真实 `~/.attestkern`）；
  *  2. 默认工作区目录：无记录 / 摘要不符 / 记录损坏 ⇒ 按不可信（Worker）处理 **且留日志**；
- *  3. 默认工作区目录：记录命中且摘要一致 ⇒ 宿主 import（本地已安装插件照常工作）；
- *  4. 自定义 `plugin.dir`（运维托管）⇒ 清单自述 local 即可宿主 import（保住本地开发工作流）。
+ *  3. 旧式记录和自定义目录均不能只凭清单取得宿主信任。
  */
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { PluginReleaseStore } from '../../src/kernel/plugin/pluginReleaseStore.ts';
 import { afterEach, test, vi } from 'vitest';
 
 import { PluginLoader } from '../../src/kernel/plugin/pluginLoader.ts';
@@ -26,8 +26,6 @@ import type { PluginManager } from '../../src/kernel/plugin/pluginManager.ts';
 import type { Plugin } from '../../src/contracts/ports/plugin/plugin.ts';
 import type { RegistrySource } from '../../src/kernel/plugin/registrySourcesShared.ts';
 
-const fixturesRoot = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'fixtures');
-
 const roots: string[] = [];
 
 afterEach(() => {
@@ -37,9 +35,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** 造临时根（**必须在仓库内**：vitest 的动态 import 解析不到项目外路径）。 */
 const workspaceOf = (): string => {
-  const root = mkdtempSync(join(fixturesRoot, 'plugin-trust-'));
+  const root = mkdtempSync(join(tmpdir(), 'plugin-trust-'));
   roots.push(root);
   return root;
 };
@@ -123,17 +120,20 @@ test('install 写宿主信任记录：name → 安装器判定来源 + 清单摘
     readonly version?: unknown;
     readonly plugins?: Record<string, { readonly source?: unknown; readonly manifestDigest?: unknown }>;
   };
+  const store = new PluginReleaseStore({ pluginsDir, home });
+  const key = store.scope + '/installed-one';
   assert.equal(record.version, 1);
-  assert.equal(record.plugins?.['installed-one']?.source, 'local');
+  assert.equal(record.plugins?.[key]?.source, 'local');
   assert.equal(
-    record.plugins?.['installed-one']?.manifestDigest,
+    record.plugins?.[key]?.manifestDigest,
     PluginTrustStore.digestOf(installedManifest),
     '记录里的摘要必须等于写盘清单正文的摘要',
   );
   // 决策面与记录一致。
-  const decision = new PluginTrustStore(home).decide('installed-one', installedManifest);
+  const decision = store.trust.decide('installed-one', installedManifest);
   assert.equal(decision.trusted, true);
   assert.equal(decision.source, 'local');
+  assert.equal(decision.releaseId, store.current('installed-one')?.id);
 });
 
 test('默认工作区目录：无记录 ⇒ 按不可信（Worker）处理且留日志（一次 write_file 无法换档）', async () => {
@@ -164,12 +164,13 @@ test('默认工作区目录：无记录 ⇒ 按不可信（Worker）处理且留
   assert.ok(stderr.lines.some((line) => line.includes('record-missing')));
 });
 
-test('默认工作区目录：记录命中且摘要一致 ⇒ 宿主 import（已安装插件照常工作）', async () => {
+test('默认工作区目录：仅有旧式清单摘要 ⇒ 降权 Worker，入口字节不能擅自获批', async () => {
   const workspace = workspaceOf();
   const home = workspaceOf();
   const pluginsDir = defaultPluginsDirOf(workspace);
   const manifestText = writePlugin(pluginsDir, 'trusted-one', 'local');
   new PluginTrustStore(home).record('trusted-one', 'local', manifestText);
+  writeFileSync(join(pluginsDir, 'trusted-one', 'index.mjs'), 'throw new Error("unapproved")');
   const { manager, registered } = managerOf();
   const stderr = captureStderr();
 
@@ -186,14 +187,14 @@ test('默认工作区目录：记录命中且摘要一致 ⇒ 宿主 import（�
   assert.equal(registered.length, 1);
   assert.equal(
     registered[0] instanceof RemotePlugin,
-    false,
-    '记录与摘要一致 ⇒ 同源可信，走宿主 import（保住本地已安装插件）',
+    true,
+    '未经制品审批的代码不能进宿主',
   );
   assert.equal(registered[0]?.meta.name, 'trusted-one');
   assert.equal(
     stderr.lines.some((line) => line.includes('plugin.load.untrusted_source')),
-    false,
-    '可信路径不得产生降档告警',
+    true,
+    '旧式记录降权时必须告警',
   );
 });
 
@@ -251,7 +252,7 @@ test('默认工作区目录：记录损坏 ⇒ 全部按不可信处理并告警
   assert.ok(stderr.lines.some((line) => line.includes('record-corrupt')));
 });
 
-test('自定义 plugin.dir（运维托管）⇒ 清单自述 local 可宿主 import，无需记录（本地开发工作流）', async () => {
+test('自定义 plugin.dir ⇒ 清单自述 local 不能取得宿主信任', async () => {
   const workspace = workspaceOf();
   const opsDir = join(workspace, 'ops-plugins');
   writePlugin(opsDir, 'dev-plugin', 'local');
@@ -267,10 +268,10 @@ test('自定义 plugin.dir（运维托管）⇒ 清单自述 local 可宿主 imp
   );
 
   assert.deepEqual(loaded, ['dev-plugin']);
-  assert.equal(registered[0] instanceof RemotePlugin, false, '运维托管目录不查记录');
+  assert.equal(registered[0] instanceof RemotePlugin, true, '裸目录只允许 Worker');
 });
 
-test('记录写入失败不连坐安装：插件照装、只告警，下次装载按不可信处理（fail-closed）', async () => {
+test('宿主无法保存记录时首装失败，不能留下看似可用的插件', async () => {
   const workspace = workspaceOf();
   const home = workspaceOf();
   // 把 <home>/.attestkern 做成普通文件 ⇒ 记录目录建不出来（不可写场景的确定性替身）。
@@ -288,26 +289,10 @@ test('记录写入失败不连坐安装：插件照装、只告警，下次装�
       source: 'local' as const,
     }),
   } satisfies RegistrySource;
-  const stderr = captureStderr();
-
-  const installed = await new PluginRegistry({
-    pluginsDir,
-    registryUrl: '',
-    sources: [source],
-    home,
-  }).install('no-record');
-
-  assert.equal(installed.name, 'no-record', '记录失败不得报成安装失败（避免半安装）');
-  assert.ok(existsSync(join(pluginsDir, 'no-record', 'index.js')), '插件文件仍应就位');
-  assert.ok(
-    stderr.lines.some((line) => line.includes('plugin.trust.record_failed')),
-    '记录写入失败必须留日志（不得静默）',
-  );
-  const installedManifest = readFileSync(
-    join(pluginsDir, 'no-record', 'attestkern.plugin.json'),
-    'utf8',
-  );
-  const decision = new PluginTrustStore(home).decide('no-record', installedManifest);
+  const registry = new PluginRegistry({ pluginsDir, registryUrl: '', sources: [source], home });
+  await assert.rejects(registry.install('no-record'));
+  assert.equal(existsSync(join(pluginsDir, 'no-record')), false);
+  const decision = new PluginTrustStore(home).decide('no-record', '');
   assert.equal(decision.trusted, false, '没有记录 ⇒ 下次装载按不可信处理');
   assert.equal(decision.code, 'record-missing');
 });

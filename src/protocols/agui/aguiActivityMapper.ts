@@ -85,7 +85,11 @@ export class AgUiActivityMapper {
    * @param payload 事件负载（callId / ok / error）。
    * @returns ACTIVITY_DELTA；没有对应开始事件时为空数组。
    */
-  private finish(payload: Readonly<Record<string, unknown>>): readonly AgUiEvent[] {
+  public pending(): IterableIterator<string> {
+    return this.active.keys();
+  }
+
+  public finish(payload: Readonly<Record<string, unknown>>): readonly AgUiEvent[] {
     const toolCallId = this.textOf(payload, 'callId');
     const activity = this.active.get(toolCallId);
     if (activity === undefined) {

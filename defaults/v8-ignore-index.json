@@ -2611,7 +2611,7 @@
   },
   {
     "file": "src/protocols/agui/aguiEventMapper.ts",
-    "line": 398,
+    "line": 408,
     "directive": "/* v8 ignore next 3 */",
     "target": "return typeof masked === 'object' && masked !== null && !Array.isArray(masked)\n      ? (masked as Record<string, unknown>)\n      : {};",
     "owner": "src/protocols/agui",

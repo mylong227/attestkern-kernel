@@ -21,6 +21,8 @@ import { BundledSource } from '../../../src/kernel/plugin/bundledSource.ts';
 import { FileRegistrySource } from '../../../src/kernel/plugin/fileRegistrySource.ts';
 import { LocalDirSource } from '../../../src/kernel/plugin/localDirSource.ts';
 import { PluginLoader } from '../../../src/kernel/plugin/pluginLoader.ts';
+import { PluginManager } from '../../../src/kernel/plugin/pluginManager.ts';
+import { Container } from '../../../src/kernel/composition/container.ts';
 import { PluginProfileStore } from '../../../src/kernel/plugin/pluginProfileStore.ts';
 import { PluginRegistry } from '../../../src/kernel/plugin/pluginRegistry.ts';
 import { PluginSignature } from '../../../src/kernel/plugin/pluginSignature.ts';
@@ -328,23 +330,25 @@ test('PluginLoader：import/清单容错/远程开关/安装扫描（only、去�
 test('PluginProfileStore.applyProfile：安装缺失 / 卸载非目标 / 加载缺省插件', async () => {
   const workspace = makeTempDir();
   const pluginsDir = join(workspace, 'plugins');
-  writePlugin(pluginsDir, 'keep', { source: 'local' });
-  writePlugin(pluginsDir, 'to-load', { source: 'local' });
-
-  const manager = managerOf(['already-loaded', 'keep']);
+  const sources = join(workspace, 'sources');
+  const registry = new PluginRegistry({
+    pluginsDir, home: workspace, workspaceRoot: workspace, sources: [new LocalDirSource(sources)],
+  });
+  for (const name of ['keep', 'to-load', 'fresh']) {
+    writePlugin(sources, name, { source: 'local' }, `export default { meta: { name: "${name}" }, apply() {} };`);
+    if (name !== 'fresh') await registry.install(name);
+  }
+  const manager = new PluginManager(new Container());
+  await manager.register({ meta: { name: 'already-loaded' }, apply: () => undefined });
+  await registry.loader.load(manager, pluginsDir, { only: ['keep'], workspaceRoot: workspace, trustHome: workspace });
   const unloadedFromManager: string[] = [];
   const originalUninstall = manager.uninstall;
-  const registry = {
-    install: async (name: string) => {
-      assert.fail(`不应安装 ${name}`);
-    },
-  };
   const events: string[] = [];
   const profileStore = new PluginProfileStore(workspace);
   const result = await profileStore.applyProfile(
-    manager as never,
+    manager,
     pluginsDir,
-    registry as never,
+    registry,
     { name: 'p', plugins: ['keep', 'to-load'] },
     {
       onUnload: (name) => {
@@ -381,32 +385,29 @@ test('PluginProfileStore.applyProfile：安装缺失 / 卸载非目标 / 加载�
   assert.deepEqual(installCalls, ['ghost']);
   assert.ok(events.includes('install-error'));
 
-  const installManager = managerOf([]);
-  const installs: string[] = [];
+  const installManager = new PluginManager(new Container());
+  const installs = vi.spyOn(registry, 'install');
   const installedResult = await profileStore.applyProfile(
-    installManager as never,
+    installManager,
     pluginsDir,
-    {
-      install: async (name: string) => {
-        installs.push(name);
-        writePlugin(pluginsDir, name, { source: 'local' });
-      },
-    } as never,
+    registry,
     { name: 'install', plugins: ['fresh'] },
     { onInstall: (name) => events.push(`install:${name}`) },
   );
-  assert.deepEqual(installs, ['fresh']);
+  assert.deepEqual(installs.mock.calls.map(([name]) => name), ['fresh']);
   assert.deepEqual(installedResult.installed, ['fresh']);
   assert.deepEqual(installedResult.activated, ['fresh']);
   assert.ok(events.includes('install:fresh'));
 
   const emptyLoad = await profileStore.applyProfile(
-    managerOf(['keep']) as never,
+    manager,
     pluginsDir,
-    { install: async () => undefined } as never,
+    registry,
     { name: 'empty', plugins: ['keep'] },
   );
   assert.deepEqual(emptyLoad.activated, []);
+  await installManager.disposeAll();
+  await manager.disposeAll();
 });
 
 // ------------------------------ PluginRegistry ------------------------------

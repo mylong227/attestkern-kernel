@@ -27,5 +27,11 @@ export interface PluginRegistryOptions {
    * 写进 `<home>/plugin-trust.json`，装载期据此决定是否允许宿主内 import（R4/p02-2）。
    * 测试注入临时家目录，避免污染真实 `~/.attestkern`。
    */
-  readonly home?: string;
+  readonly home?: string | undefined;
+  /** 受管 plugin-store 所属工作区。 */
+  readonly workspaceRoot?: string | undefined;
+  /** 宿主要求升级目标显式声明兼容性。 */
+  readonly requireCompatibility?: boolean;
+  /** 宿主审批策略的版本引用（不保存策略原文）。 */
+  readonly policyRef?: string;
 }

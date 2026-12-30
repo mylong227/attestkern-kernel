@@ -54,10 +54,11 @@ export class RemotePlugin implements Plugin {
     private readonly metrics = new PluginWorkerCounters(),
   ) {
     this.requireOsSandbox = options.requireOsSandbox ?? adapterEnvironment.raw(ENV.pluginRequireOsSandbox) !== '0';
-    this.meta = {
+    this.meta = Object.freeze({
       name: options.name,
-      permissions: options.permissions as readonly PluginPermission[] | undefined,
-    };
+      ...(options.version !== undefined ? { version: options.version } : {}),
+      permissions: options.permissions ? Object.freeze([...options.permissions]) as readonly PluginPermission[] : undefined,
+    });
     const policy = options.restart === false ? { maxAttempts: 0 } : (options.restart ?? {});
     this.recovery = new PluginWorkerRecovery(
       {
@@ -93,6 +94,7 @@ export class RemotePlugin implements Plugin {
     this.recovery.begin();
     this.supervisor = new PluginWorkerSupervisor({
       pluginName: this.options.name,
+      approvedPermissions: this.meta.permissions ?? [],
       entryPath: this.options.entryPath,
       ...(this.options.version !== undefined ? { pluginVersion: this.options.version } : {}),
       ...(this.options.activationTimeoutMs !== undefined
@@ -104,7 +106,7 @@ export class RemotePlugin implements Plugin {
       ...(this.options.workerEntry !== undefined ? { workerEntry: this.options.workerEntry } : {}),
       broker: new WorkerCapabilityBroker(
         this.options.workspaceRoot ?? process.cwd(),
-        (this.options.permissions ?? []) as readonly PluginPermission[],
+        this.meta.permissions ?? [],
         join(
           this.options.workspaceRoot ?? process.cwd(),
           '.attestkern',

@@ -13,5 +13,7 @@ import type { PluginApplyContext } from './pluginApplyContext.ts';
 export interface Plugin {
   readonly meta: PluginMeta;
   apply(context: PluginApplyContext): void | Promise<void>;
+  /** 启动后可选的就绪探测，失败时拒绝提交。 */
+  healthCheck?: () => boolean | Promise<boolean>;
   effect?: (() => void | Promise<void>) | undefined;
 }

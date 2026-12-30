@@ -1,9 +1,8 @@
 // M23 plugin 端到端通电判据——断线清偿：此前开启 plugin.enabled 只装配句柄、不装载任何插件。
 // 覆盖：AttestKernel.create 启动即装载（仓库内 fixture 插件 → 工具落注册表）、坏插件逐件告警
 // 不断链、capabilities() 三栈如实汇报、plugin/capability 入 passthroughSections（可读副本）。
-// 为什么 fixture 放仓库内而不是临时目录：vitest（vite）会把动态 import 拦进自身模块图，
-// 项目外路径（%TEMP%）解析必败；生产 node 无此限制（dist 冒烟已验证全链）。
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
+import { PluginRegistry, LocalDirSource } from '../../src/kernel/plugin/pluginRegistry.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,12 +16,23 @@ import type { AttestConfig } from '../../src/contracts/ports/config/attestConfig
 
 const fixturesRoot = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'fixtures');
 
+const installFixture = async (root: string, source: string, name: string): Promise<string> => {
+  const pluginsDir = join(root, 'installed');
+  const home = join(root, 'home');
+  vi.stubEnv('ATTESTKERN_HOME', join(home, '.attestkern'));
+  const registry = new PluginRegistry({
+    pluginsDir, home, workspaceRoot: root, sources: [new LocalDirSource(join(fixturesRoot, source))],
+  });
+  await registry.install(name);
+  return pluginsDir;
+};
+
 test('AttestKernel.create：plugin.enabled ⇒ 启动即装载（create() 内 await pluginStack.loadInstalled()），插件工具落注册表，capabilities 如实汇报', async () => {
   const root = mkdtempSync(join(tmpdir(), 'plugin-e2e-'));
   try {
     const kernel = await AttestKernel.create({
       workspaceRoot: root,
-      config: { plugin: { enabled: true, permissions: ['fs.read'], dir: join(fixturesRoot, 'plugins') } },
+      config: { plugin: { enabled: true, permissions: ['fs.read'], dir: await installFixture(root, 'plugins', 'hello') } },
     });
     try {
       const capabilities = kernel.capabilities();
@@ -37,6 +47,7 @@ test('AttestKernel.create：plugin.enabled ⇒ 启动即装载（create() 内 aw
       await kernel.close();
     }
   } finally {
+    vi.unstubAllEnvs();
     rmSync(root, { recursive: true, force: true });
   }
 });
@@ -46,7 +57,7 @@ test('AttestKernel.create：坏插件逐件告警不断链（内核照常启动�
   try {
     const kernel = await AttestKernel.create({
       workspaceRoot: root,
-      config: { plugin: { enabled: true, permissions: ['fs.read'], dir: join(fixturesRoot, 'plugins-broken') } },
+      config: { plugin: { enabled: true, permissions: ['fs.read'], dir: await installFixture(root, 'plugins-broken', 'broken') } },
     });
     try {
       const names = kernel.runtime.tools.list().map((definition) => definition.name);
@@ -56,6 +67,7 @@ test('AttestKernel.create：坏插件逐件告警不断链（内核照常启动�
       await kernel.close();
     }
   } finally {
+    vi.unstubAllEnvs();
     rmSync(root, { recursive: true, force: true });
   }
 });

@@ -10,6 +10,7 @@ import type { PluginTrustProblemCode } from "./pluginTrustProblemCode.ts";
 export interface PluginTrustDecision {
   /** 记录存在且磁盘清单摘要与安装时一致。 */
   readonly trusted: boolean;
+  readonly releaseId?: string;
   /** 记录里声明的**安装来源**（trusted 时给出）。 */
   readonly source?: PluginDescriptor['source'] | undefined;
   /** 不可信原因码（trusted 时缺省）。 */

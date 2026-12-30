@@ -155,9 +155,12 @@ test('RPC：声明权限后注册；rpcMethods/rpcHandlerOf 可内省；卸载�
     ),
   );
   assert.deepEqual(manager.rpcMethods(), [{ method: 'rpc-plugin.echo', plugin: 'rpc-plugin' }]);
-  assert.equal(manager.rpcHandlerOf('rpc-plugin.echo'), handler);
+  const guarded = manager.rpcHandlerOf('rpc-plugin.echo');
+  assert.ok(guarded);
+  assert.equal(await guarded({}), 'ok');
   assert.equal(manager.rpcHandlerOf('missing'), undefined);
   await manager.uninstall('rpc-plugin');
+  await assert.rejects(guarded({}), /停止接收/u);
   assert.deepEqual(manager.rpcMethods(), []);
 });
 

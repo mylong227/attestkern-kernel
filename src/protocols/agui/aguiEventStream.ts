@@ -1,4 +1,5 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
+import { StepCancellation } from '../../foundation/stepCancellation.ts';
 import { CancellationClassifier } from '../../foundation/cancellationClassifier.ts';
 import { AgUiEventMapper } from './aguiEventMapper.ts';
 import type { AgUiEventStreamOptions } from "./aguiEventStream/agUiEventStreamOptions.ts";
@@ -34,7 +35,7 @@ export class AgUiEventStream {
   /**
    * 逐条产出 AG-UI 事件（异步生成器）。
    * @param events 源会话事件流（Agent 运行器产出）。
-   * @param signal 取消信号（aborted 后在下一条事件前收尾为 RUN_ERROR/CANCELLED）。
+   * @param signal 取消信号（中止挂起的读取并以 RUN_ERROR/CANCELLED 收尾）。
    * @returns AG-UI 事件异步迭代器。
    */
   public async *run(
@@ -45,57 +46,53 @@ export class AgUiEventStream {
     // 2026-10-29：STEP 事件此前只在协议里声明、从不产生；这里以一次 run 为粗粒度 step，
     // 保证 STARTED/FINISHED 严格成对（取消/错误路径也先 FINISHED 再 RUN_ERROR）。
     yield this.mapper.step('started', 'run');
+    let terminal: AgUiEvent;
     try {
-      if (this.isAborted(signal)) {
-        yield this.mapper.step('finished', 'run');
-        yield this.mapper.runError(`已取消`, 'CANCELLED');
-        return;
-      }
-      for (const snapshot of this.mapper.messagesSnapshot(this.messages)) {
-        yield snapshot;
-      }
-      // 前端传入的 state 不再被忽略：非空时作为首个 STATE_SNAPSHOT 发给客户端（AG-UI 恢复语义）。
+      StepCancellation.throwIfCancelled(signal);
+      for (const snapshot of this.mapper.messagesSnapshot(this.messages)) yield snapshot;
       if (this.initialState !== undefined) {
         for (const stateEvent of this.mapper.initialState(this.initialState)) yield stateEvent;
       }
-      for await (const event of events) {
-        if (this.isAborted(signal)) {
-          yield this.mapper.step('finished', 'run');
-          yield this.mapper.runError(`已取消`, 'CANCELLED');
-          return;
-        }
+      for await (const event of this.read(events, signal)) {
         for (const mapped of this.mapper.map(event)) yield mapped;
         for (const activity of this.mapper.activities(event)) yield activity;
       }
-      if (this.isAborted(signal)) {
-        yield this.mapper.step('finished', 'run');
-        yield this.mapper.runError(`已取消`, 'CANCELLED');
-        return;
-      }
-      yield this.mapper.step('finished', 'run');
-      yield this.mapper.runFinished();
+      StepCancellation.throwIfCancelled(signal);
+      terminal = this.mapper.runFinished();
     } catch (error) {
-      yield this.mapper.step('finished', 'run');
-      // 2026-11-12 审计 P1：runner 以抛错表达 abort（AbortSignal 约定的 AbortError 等）
-      // 时必须归类 CANCELLED——分类单一真源 CancellationClassifier，与事件边界检查同口径；
-      // 旧实现一律 RUN_ERROR，客户端无法区分真实失败与用户取消。
-      const cancelled = CancellationClassifier.isCancelled(error, signal);
-      yield this.mapper.runError(
+      terminal = this.mapper.runError(
         error instanceof Error ? error.message : String(error),
-        cancelled ? 'CANCELLED' : 'RUN_ERROR',
+        CancellationClassifier.isCancelled(error, signal) ? 'CANCELLED' : 'RUN_ERROR',
       );
     }
+    const interrupted = this.mapper.interruptTools();
+    yield* interrupted;
+    yield this.mapper.step('finished', 'run');
+    yield interrupted.length && terminal.type === 'RUN_FINISHED'
+      ? this.mapper.runError('事件源结束时未收到工具结果', 'RUN_ERROR')
+      : terminal;
   }
 
-  /**
-   * 判断取消信号是否已触发。
-   *
-   * 独立成方法而不是内联比较：TypeScript 的控制流会把首次 `signal?.aborted === true`
-   * 守卫后的值窄化成 `false | undefined`，内联的后续比较会被判成「恒假」。
-   * @param signal 取消信号（可缺省）。
-   * @returns 已取消时为 true。
-   */
-  private isAborted(signal: AbortSignal | undefined): boolean {
-    return signal?.aborted === true;
+  /** 先结束读取再生成唯一终态。不合作的事件源仍须自行响应 signal 释放底层资源。 */
+  private async *read(events: AsyncIterable<SessionEvent>, signal?: AbortSignal): AsyncGenerator<SessionEvent> {
+    const iterator = events[Symbol.asyncIterator]();
+    let exhausted = false;
+    try {
+      while (!exhausted) {
+        StepCancellation.throwIfCancelled(signal);
+        // 源可能在 next 内同步取消并给出具体失败原因。已就绪的读取错误优先于通用取消文案。
+        const reading = iterator.next();
+        const next = await Promise.race([reading, StepCancellation.wait(reading, signal)]);
+        StepCancellation.throwIfCancelled(signal);
+        if (next.done) exhausted = true;
+        else yield next.value;
+      }
+    } finally {
+      if (!exhausted && iterator.return) {
+        const cleanup = iterator.return();
+        if (signal?.aborted) void Promise.allSettled([cleanup]);
+        else await StepCancellation.wait(cleanup, signal);
+      }
+    }
   }
 }

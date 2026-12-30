@@ -1,22 +1,23 @@
 import { join } from 'node:path';
 import type { Plugin } from '../../contracts/ports/plugin/plugin.ts';
-import type { PluginManifest } from './manifest.ts';
+import { Manifest, type PluginManifest } from './manifest.ts';
 import type { PluginManager } from './pluginManager.ts';
 import { pluginFiles, type PluginFiles } from './pluginFiles.ts';
-import { PluginRegistry } from './pluginRegistry.ts';
+import { PluginReleaseStore } from './pluginReleaseStore.ts';
+import { PluginDeadline } from './pluginDeadline.ts';
+import type { AsyncFileLock } from '../util/api/locks.ts';
 import { log } from '../util/api/logging.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { pluginHost, type PluginHost } from './pluginHost.ts';
 import { PluginWorkerMetrics } from './worker/pluginWorkerMetrics.ts';
 import { PluginWorkerCounters } from './worker/pluginWorkerCounters.ts';
-import type { PluginTrustStore } from './pluginTrustStore.ts';
 
 /** 按本次装配的远程策略装载插件。目录、清单原文和信任记录每次重新读取。 */
 export class InstalledPluginLoader {
   private readonly metrics = new PluginWorkerCounters(PluginWorkerMetrics);
 
   public constructor(
-    private readonly remoteAllowed: boolean,
+    public readonly remoteAllowed: boolean,
     private readonly files: Pick<PluginFiles, 'entries' | 'exists' | 'readManifestText' | 'parseManifest'> = pluginFiles,
     private readonly host: Pick<PluginHost, 'importPlugin' | 'createWorker' | 'trustStore'> = pluginHost,
   ) {}
@@ -31,8 +32,15 @@ export class InstalledPluginLoader {
       readonly only?: readonly string[] | undefined;
       readonly onError?: ((name: string, error: unknown) => void) | undefined;
       readonly onMissing?: () => void;
+      readonly preflight?: boolean;
+      readonly expectedRelease?: string | undefined;
+      readonly checkTarget?: (id: string, declared: PluginManifest['contributions']) => void;
+      readonly writer?: AsyncFileLock;
+      readonly requireCompatibility?: boolean;
     } = {},
   ): Promise<string[]> {
+    const store = new PluginReleaseStore({ pluginsDir, workspaceRoot: options.workspaceRoot, home: options.trustHome });
+    if (!options.writer) await store.reconcile();
     const entries = this.files.entries(pluginsDir);
     if (entries === undefined) {
       options.onMissing?.();
@@ -40,11 +48,11 @@ export class InstalledPluginLoader {
     }
     const { only, onError, workspaceRoot, trustHome } = options;
     const allow = only === undefined ? undefined : new Set(only);
-    const trustStore = this.host.trustStore(pluginsDir, workspaceRoot, trustHome);
+    const legacy = this.host.trustStore(trustHome);
     const loaded: string[] = [];
     const existing = new Set(manager.names());
     for (const entry of entries) {
-      if (existing.has(entry)) {
+      if (existing.has(entry) && !options.preflight) {
         continue;
       }
       if (allow !== undefined && !allow.has(entry)) {
@@ -55,53 +63,98 @@ export class InstalledPluginLoader {
       if (!this.files.exists(manifestPath)) {
         continue;
       }
-      const manifestText = this.files.readManifestText(manifestPath);
-      const manifest = this.files.parseManifest(manifestText);
+      let runtime: AsyncFileLock | undefined;
+      let writer: AsyncFileLock | undefined;
       try {
+        if (store.current(entry)) {
+          if (!options.writer) writer = await store.lease(entry, 'write');
+          if (!existing.has(entry)) runtime = await store.lease(entry, 'runtime');
+        }
+        const release = store.current(entry);
+        if (options.expectedRelease && options.expectedRelease !== release?.id) {
+          throw new AttestError(ErrorCode.CONFLICT, '组合插件代次已变更，拒绝启动');
+        }
+        const directory = release ? store.verified(entry, release) : dir;
+        const manifestText = this.files.readManifestText(join(directory, 'attestkern.plugin.json'));
+        if (!release && (store.pending().includes(entry) || store.trust.decide(entry, manifestText ?? '').releaseId || options.preflight)) {
+          throw new AttestError(ErrorCode.VERIFICATION_FAILED, '缺失受管插件批准记录');
+        }
+        const raw = this.files.parseManifest(manifestText);
+        const manifest = { name: entry, version: '', ...raw };
+        Manifest.check(manifest, options.requireCompatibility);
+        if (manifest.name !== entry || (release && !Manifest.sameSet(release.permissions, manifest.permissions ?? []))) {
+          throw new AttestError(ErrorCode.VERIFICATION_FAILED, '安装身份或批准范围不符');
+        }
+        manager.assertAllowed?.(manifest);
+        if (manager.inspect?.(entry, manifest.contributions).conflicts.length) {
+          throw new AttestError(ErrorCode.CONFLICT, '插件工具或 RPC 所有权冲突');
+        }
         const entryFile = this.checkedEntry(manifest.entry ?? 'index.js', manifest.source);
-        // 信任判定：默认工作区目录只认宿主安装记录；运维托管目录认可清单自述 bundled/local。
-        const trust = this.hostTrustOf(entry, { source: manifest.source, text: manifestText ?? '' }, trustStore);
-        if (trustStore !== undefined && !trust.trusted) {
+        if (!this.files.exists(join(directory, entryFile))) throw new AttestError(ErrorCode.NOT_FOUND, '插件入口文件缺失');
+        if (options.preflight) {
+          if (existing.has(entry) && manager.inspect(entry).releaseId !== release?.id) {
+            throw new AttestError(ErrorCode.VERIFICATION_FAILED, '运行插件与批准的制品不一致');
+          }
+          options.checkTarget?.(release!.id, manifest.contributions);
+          loaded.push(entry);
+          continue;
+        }
+        options.writer?.guard();
+        const trusted = release && release.source !== 'remote';
+        if (!trusted) {
+          const decision = legacy?.decide(entry, manifestText ?? '');
           log.warn('plugin.load.untrusted_source', {
             plugin: entry,
             isolation: 'worker',
-            reason: trust.reason,
+            reason: decision?.code ?? '未取得宿主制品授权',
           });
         }
-        const plugin: Plugin = trust.trusted
-          ? await this.host.importPlugin(join(dir, entryFile))
-          : this.host.createWorker({
-              // 2026-11-12 审计 P2（M52）：manifest.name 是不可信 JSON——不过 safeName 白名单
-              // 就进 plugin-store 路径（`../` 逃逸）；安装路径已有 safeName，此处对齐。
-              name: PluginRegistry.sanitizeName(manifest.name ?? entry),
-              entryPath: join(dir, entryFile),
-              ...(manifest.version !== undefined ? { version: manifest.version } : {}),
-              ...(manifest.permissions !== undefined ? { permissions: manifest.permissions } : {}),
-              ...(workspaceRoot !== undefined ? { workspaceRoot } : {}),
-            }, this.metrics);
-        await manager.register(plugin);
+        let plugin: Plugin;
+        if (trusted) {
+          const loading = this.host.importPlugin(join(directory, entryFile));
+          try {
+            plugin = await new PluginDeadline().wait(loading);
+          } catch (error) {
+            const retained = runtime!;
+            runtime = undefined;
+            void Promise.allSettled([loading]).then(() => retained.release());
+            throw error;
+          }
+        } else {
+          plugin = this.host.createWorker({
+            name: manifest.name,
+            entryPath: join(directory, entryFile),
+            ...(raw.version !== undefined ? { version: raw.version } : {}),
+            ...(manifest.permissions !== undefined ? { permissions: manifest.permissions } : {}),
+            ...(workspaceRoot !== undefined ? { workspaceRoot } : {}),
+          }, this.metrics);
+        }
+        const binding = release && runtime
+          ? { artifact: release.artifact, releaseId: release.id, worker: !trusted, lease: runtime }
+          : undefined;
+        await manager.register(plugin, binding, manifest);
+        runtime = undefined;
+        if (manager.isStarted?.(entry) === false) {
+          await manager.uninstall(entry);
+          throw new AttestError(ErrorCode.NOT_READY, '插件依赖尚未就绪');
+        }
         loaded.push(entry);
       } catch (error) {
+        if (manager.quarantined?.(entry)) runtime = undefined;
         if (onError !== undefined) {
           onError(entry, error);
         } else {
           throw error;
         }
+      } finally {
+        runtime?.release();
+        writer?.release();
       }
     }
     return loaded;
   }
 
   private checkedEntry(entryFile: string, source: PluginManifest['source']): string {
-    // 2026-11-11 审计 P1：entry 直取自磁盘上的**不可信清单**——绝对路径 / `..` /
-    // 反斜杠 / shell 元字符都会进 spawn 命令行（wrapCommand 场景）或跨目录 import。
-    // 白名单：相对 POSIX 路径段，仅安全字符集（含 `..` 段拒绝）——越界一律拒绝加载。
-    // 注意：校验必须在 try 内，否则一个坏 entry 会让整轮装载直接抛出、onError 收不到。
-    if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*\/?[A-Za-z0-9._-]*$/u.test(entryFile) || entryFile.includes('..') || entryFile.includes('\\')) {
-      throw new AttestError(ErrorCode.INVALID_ARGUMENT,
-        `插件 entry 非法（含路径穿越、绝对路径、反斜杠或 shell 元字符）：${String(JSON.stringify(entryFile))}`,
-      );
-    }
     // `remote` 默认拒绝加载（需 `ATTESTKERN_ALLOW_REMOTE_PLUGINS=1` 显式放行）；**缺失/损坏的
     // source** 按不可信处理但仍在 Worker 中加载——手工放进 pluginsDir 的本地插件通常不写
     // source，直接拒绝会把「本地开发插件」一并打死（2026-10-21 口径修正）。
@@ -111,36 +164,5 @@ export class InstalledPluginLoader {
       );
     }
     return entryFile;
-  }
-
-  /**
-   * 该插件是否可在**宿主进程内** import。
-   *
-   * - 运维托管目录：清单自述 bundled/local 即可（既有本地开发口径）。
-   * - 默认工作区目录：只认宿主安装记录（记录命中 + 摘要一致 + 安装来源为 bundled/local）。
-   *   记录缺失/损坏/摘要不符/来源为 remote ⇒ 不可信（由调用方转 Worker 并留日志）。
-   * @param name 安装目录名（记录键）。
-   * @param manifest 磁盘清单自述来源及原文。
-   * @param store 信任记录（运维托管目录为 undefined）。
-   * @returns 是否可信 + 不可信原因。
-   */
-  private hostTrustOf(
-    name: string,
-    manifest: { readonly source: PluginManifest['source']; readonly text: string },
-    store: Pick<PluginTrustStore, 'decide'> | undefined,
-  ): { readonly trusted: boolean; readonly reason?: string | undefined } {
-    if (store === undefined) {
-      return { trusted: manifest.source === 'bundled' || manifest.source === 'local' };
-    }
-    const decision = store.decide(name, manifest.text);
-    if (decision.trusted && (decision.source === 'bundled' || decision.source === 'local')) {
-      return { trusted: true };
-    }
-    return {
-      trusted: false,
-      reason: decision.trusted
-        ? `信任记录来源为 ${String(decision.source)}：非宿主同源（bundled/local）`
-        : `信任记录未背书（${String(decision.code ?? 'unknown')}）：${String(decision.detail)}`,
-    };
   }
 }

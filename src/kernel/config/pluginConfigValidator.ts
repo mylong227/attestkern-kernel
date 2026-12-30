@@ -11,6 +11,7 @@ const permission = z.string({ error: permissionsError }).pipe(
 
 // 保留显式的空列表，目录与标识符只检查非空，交由插件装配器按原值解析。
 export const pluginSchema = z.strictObject({
+  requireCompatibility: z.boolean({ error: '必须是布尔值' }).optional(),
   enabled: z.boolean({ error: '必须是布尔值' }).optional(),
   dir: z.string({ error: '必须是非空字符串' }).regex(/\S/u, '必须是非空字符串').optional(),
   only: z.array(z.string({ error: onlyError }), { error: onlyError })

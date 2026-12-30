@@ -57,6 +57,8 @@ export class McpHttpAssembly {
         context,
         serverInfo: { name: 'attestkern', version: '0.1.0' },
         gate: runtime.gate,
+        resources: assembly.resources,
+        prompts: assembly.prompts,
         ...(toolObserver !== undefined ? { toolObserver } : {}),
         ...(assembly.inputRequired !== undefined
           ? { inputRequired: assembly.inputRequired }

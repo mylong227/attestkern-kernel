@@ -7,6 +7,7 @@
  * 装载时机由宿主驱动（`loadInstalled()`，async IO 不进同步工厂），与原应用侧 pluginHost 形态一致。
  */
 
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { join } from 'node:path';
 import { log } from '../util/api/logging.ts';
@@ -61,7 +62,8 @@ export class PluginStackAssembler {
             partial.workspaceRoot,
           )
         : this.resolvePath('plugin.dir', plugin.dir, partial.workspaceRoot);
-    const only = plugin.only;
+    const only = plugin.only?.slice();
+    const requireCompatibility = plugin.requireCompatibility === true;
     const workspaceRoot = partial.workspaceRoot;
     // 安装时固定权限和沙箱策略。延迟导入不能让后续环境变更放宽限制。
     const env = KernelEnv.capture();
@@ -70,8 +72,9 @@ export class PluginStackAssembler {
     const load = async (): Promise<readonly string[]> => {
       const { InstalledPluginLoader, PluginLoader } = await this.loaders();
       const loader = installed ??= new InstalledPluginLoader(PluginLoader.remotePluginsAllowed(env));
-      return KernelEnv.withSnapshot(env, () => loader.load(manager, pluginsDir, {
+      return loader.load(manager, pluginsDir, {
         only,
+        requireCompatibility,
         workspaceRoot,
         onMissing: () => {
           log.warn('plugin.dir.missing', {
@@ -83,25 +86,54 @@ export class PluginStackAssembler {
         onError: (name, error) => {
           log.warn('plugin.load.failed', { plugin: name, error: ErrorMessage.of(error) });
         },
-      }));
+      });
     };
     let loading: Promise<readonly string[]> | undefined;
+    let active: Promise<unknown> | undefined;
+    let closing: Promise<void> | undefined;
+    // 不排队过期审批。关闭先撤销入口，再等待唯一在途管理操作释放资源。
+    const manage = async <T>(names: readonly string[], operate: () => Promise<T>): Promise<T> => {
+      if (closing || active) throw new AttestError(ErrorCode.CONFLICT, '插件栈正在关闭或变更');
+      if (only && names.some(name => !only.includes(name))) {
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, '插件未列入 plugin.only');
+      }
+      const pending = Promise.resolve().then(() => KernelEnv.withSnapshot(env, operate));
+      active = pending;
+      try {
+        return await pending;
+      } finally {
+        active = undefined;
+      }
+    };
+    const registry = async (source?: string | { readonly localDir: string }) => {
+      const { InstalledPluginLoader, PluginLoader, PluginRegistry, LocalDirSource } = await this.loaders();
+      const loader = installed ??= new InstalledPluginLoader(PluginLoader.remotePluginsAllowed(env));
+      const options = typeof source === 'object' ? { sources: [new LocalDirSource(source.localDir)] }
+        : source ? { registryFile: source } : {};
+      return new PluginRegistry({ pluginsDir, workspaceRoot, requireCompatibility, ...options }, loader);
+    };
     return {
       pluginsDir,
+      previewUpgrade: (name, file, signal) => manage([name], async () =>
+        (await registry(file)).previewUpgrade(name, manager, signal)),
+      upgrade: (name, approval, file) => manage([name], async () =>
+        (await registry(file)).upgrade(name, manager, approval)),
+      applyProfile: (profile, file) => {
+        const target = { ...profile, plugins: [...profile.plugins] };
+        return manage(target.plugins, async () => {
+          const { PluginProfileStore } = await this.loaders();
+          return new PluginProfileStore(workspaceRoot).applyProfile(
+            manager, pluginsDir, await registry(file), target);
+        });
+      },
       loadInstalled: () => {
-        loading ??= load().finally(() => { loading = undefined; });
+        loading ??= manage([], load).finally(() => { loading = undefined; });
         return loading;
       },
-      registerService: (name, service) => manager.registerService(name, service),
+      registerService: (name, service) => manage([], () => manager.registerService(name, service)),
       names: () => manager.names(),
-      uninstall: (name) => manager.uninstall(name),
-      disposeAll: async () => {
-        try {
-          await loading;
-        } finally {
-          await manager.disposeAll();
-        }
-      },
+      uninstall: (name) => manage([name], () => manager.uninstall(name)),
+      disposeAll: () => closing ??= Promise.allSettled([active]).then(() => manager.disposeAll()),
     };
   }
 }
