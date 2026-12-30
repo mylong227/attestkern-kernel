@@ -2,6 +2,8 @@
 
 ## 0.1.0-alpha.67 — 2026-12-30
 
+> 发布回执（2026-12-30）：registry 回读 `alpha` → `0.1.0-alpha.67`；`latest` → `0.1.0-alpha.63`。
+
 ### Added
 
 - **P1 第四批（R44、R45）** 新增[逐方法兼容表](docs/PROTOCOL_COMPATIBILITY.md)和运行证据。宿主可预览插件内容、权限与数据变化，批准后切换并在重启时处理未完成的操作。旧安装和自动恢复的限制见[第四批实施记录](docs/P1_BATCH4_RESULTS.md)。
