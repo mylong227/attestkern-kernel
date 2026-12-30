@@ -9,6 +9,7 @@ import { generateKeyPairSync, sign as signSync, verify as verifySync } from 'nod
 import { test } from 'vitest';
 
 import { JoseReceiptSigner, ReceiptChain, type SessionEvent } from '../../src/index.ts';
+import { ReliabilityReports } from '../../src/eval.ts';
 import {
   AuditEvidenceComposer,
   AuditPacks,
@@ -92,6 +93,20 @@ test('m16-bundle-roundtrip：事件 + 回执 + 图 + 签名一次复核通过', 
   assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
   assert.equal(AuditBundles.digest(bundle), AuditBundles.digest(bundle));
   assert.equal(AuditBundles.digest(bundle).length, 64);
+
+  const report = ReliabilityReports.build({
+    runs: [{ ok: true, tokens: 30, wallMs: 100 }],
+    timeHorizon: { overall: { samples: 1 }, byTier: { L1: { samples: 1 }, L2: { samples: 0 }, L3: { samples: 0 } } },
+  }, new Date(bundle.exportedAt));
+  assert.equal(report.timeHorizon?.overall.samples, 1);
+  const reliability = ReliabilityReports.summaryForAat(report);
+  const withMetrics = { ...bundle, reliability };
+  const digest = AuditEvidenceComposer.coreDigest(withMetrics);
+  assert.notEqual(digest, AuditEvidenceComposer.coreDigest(bundle));
+  assert.notEqual(digest, AuditEvidenceComposer.coreDigest({ ...withMetrics, graph: undefined }));
+  assert.notEqual(digest, AuditEvidenceComposer.coreDigest({
+    ...withMetrics, reliability: { ...reliability, tokensPerSolved: 999 },
+  }));
 });
 
 test('m16-bundle-evidence：证据信封未带信任回调时 fail-closed，正确回调验证通过', async () => {

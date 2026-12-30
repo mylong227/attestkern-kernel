@@ -16,7 +16,8 @@ export class DeliveryReport {
       schemaVersion: 1 as const, sessionId: result.sessionId, exitCode, deliverable: exitCode === 0,
       reasons: reasons.map(entry => entry.reason), persisted: result.persisted ?? null,
       verification: verification?.state ?? 'unknown', review: review?.state ?? 'unknown',
-      coverage: review?.coverage ?? 'unknown', certificate: result.certificateError ? 'error' : 'not-evaluated',
+      coverage: review?.coverage ?? 'unknown',
+      certificate: result.certificateError !== undefined ? 'error' : result.certificateIssued === true ? 'issued' : 'not-evaluated',
     };
   }
 

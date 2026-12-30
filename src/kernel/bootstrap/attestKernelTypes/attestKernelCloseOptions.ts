@@ -12,4 +12,8 @@ export interface AttestKernelCloseOptions {
    * 并继续收口（在跑回合的收尾不再被等待）。
    */
   readonly drainTimeoutMs?: number | undefined;
+  /** 包含 drain、资源释放与审计刷新的总时限。默认沿用 drain 缺省时限。 */
+  readonly timeoutMs?: number | undefined;
+  /** 要求配置持久签名回执及签证，且必要出口全部成功收口。 */
+  readonly requireAudit?: boolean | undefined;
 }

@@ -1,6 +1,7 @@
 import { closeSync, existsSync, fstatSync, lstatSync, openSync, opendirSync, readSync, realpathSync } from 'node:fs';
 import { WorkspaceGuard } from '../../../util/api/workspace.ts';
 import { TestEvidenceVerdict } from './testEvidenceVerdict.ts';
+import { VerificationScope } from '../../../../foundation/verificationScope.ts';
 import { JavascriptEvidence } from './selfVerifyCommandDetector/javascriptEvidence.ts';
 import { VerificationEvidence } from './selfVerifyCommandDetector/verificationEvidence.ts';
 import type { VerificationPlan } from '../../../../contracts/ports/runtime/completionGate/verificationPlan.ts';
@@ -29,7 +30,7 @@ export class SelfVerifyCommandDetector {
 
   public plan(workspaceRoot: string, paths: readonly string[], explicitCommand?: string): VerificationPlan {
     if (!paths.length) return this.unavailable('no-inputs');
-    if (paths.length > 128) return this.unavailable('input-limit');
+    if (paths.length > VerificationScope.MAX_PATHS) return this.unavailable('input-limit');
     const probe = this.open(workspaceRoot);
     if (!probe) return this.unavailable('workspace-unavailable');
 

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { link, mkdir, mkdtemp, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { link, mkdir, mkdtemp, readFile, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, test } from 'vitest';
+import { afterEach, test, vi } from 'vitest';
 import type { FileSnapshot } from '../../src/contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
 import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
 import { CheckpointRollbackJournal } from '../../src/kernel/adapters/storage/checkpointRollbackJournal.ts';
@@ -38,6 +38,143 @@ const fixture = async () => {
   };
   return { parent, root, path, file, storage, snapshot, target, journal, interrupted };
 };
+
+test('回滚拒绝跳过项、错误会话和非法日志，释放会话锁后仍可写入', async () => {
+  const { root, path, storage, journal } = await fixture();
+  await assert.rejects(journal.apply('s', [], {
+    root, entries: [{ relPath: 'sample.txt', content: null, skipped: true }],
+  }), { code: 'CONFLICT' });
+  await assert.rejects(readFile(path), { code: 'ENOENT' });
+  const event = { id: 'other', sessionId: 'other', type: 'user', payload: 'other', timestamp: 't1', seq: 1 };
+  const valid = { version: 1, sessionId: 's', phase: 'committed', beforeEvents: [], afterEvents: [] };
+  for (const [value, code] of [
+    [{ ...valid, sessionId: 'other' }, 'INVALID_ARGUMENT'],
+    [{ ...valid, afterEvents: [event] }, 'STORAGE_CORRUPT'],
+    [{ ...valid, beforeFiles: { root } }, 'INVALID_ARGUMENT'],
+    [{ ...valid, workspaceIdentity: 'bad' }, 'INVALID_ARGUMENT'],
+    [{ ...valid, version: 2, operationId: 'bad' }, 'INVALID_ARGUMENT'],
+    [{ ...valid, phase: 'unexpected' }, 'INVALID_ARGUMENT'],
+    [{ ...valid, afterEvents: ['not-an-event'] }, 'INVALID_ARGUMENT'],
+  ] as const) {
+    await writeFile(path, JSON.stringify(value));
+    await assert.rejects(journal.recover('s'), { code });
+    assert.equal(await readFile(path, 'utf8'), JSON.stringify(value));
+  }
+  await storage.save('s', []);
+  assert.deepEqual(await storage.load('s'), []);
+});
+
+test('恢复遇到不可用适配器和错误的写后内容，拒绝给出已恢复结论', async () => {
+  const { root, path, file, target, storage, snapshot, interrupted, journal } = await fixture();
+  await writeFile(file, 'before');
+  await interrupted(target('after'), 'committed');
+  const original = await readFile(path);
+  const unavailable = new CheckpointRollbackJournal(path, storage, undefined, root);
+  await assert.rejects(unavailable.recover('s'), { code: 'NOT_CONFIGURED' });
+  const noop = new CheckpointRollbackJournal(path, storage, {
+    name: 'no-write', capture: workspace => snapshot.capture(workspace), restore: async () => undefined,
+  }, root);
+  await assert.rejects(noop.recover('s'), { code: 'CONFLICT' });
+  assert.deepEqual(await readFile(path), original);
+  assert.equal(await readFile(file, 'utf8'), 'before');
+  await journal.recover('s');
+  assert.equal(await readFile(file, 'utf8'), 'after');
+});
+
+test('回滚恢复正在提交时日志被替换，不得清理新操作的记录', async () => {
+  const { path, storage } = await fixture();
+  const original = JSON.stringify({ version: 1, sessionId: 's', phase: 'committed', beforeEvents: [], afterEvents: [] });
+  const changed = original.replace('committed', 'prepared');
+  await writeFile(path, original);
+  const journal = new CheckpointRollbackJournal(path, {
+    name: 'replaced', load: session => storage.load(session),
+    save: async (session, events) => {
+      await storage.save(session, events);
+      await writeFile(path, changed);
+    },
+  }, undefined, undefined);
+  await assert.rejects(journal.recover('s'), { code: 'CONFLICT' });
+  assert.equal(await readFile(path, 'utf8'), changed);
+});
+
+test('恢复时日志存在硬链接或写入后根目录换身，即使字节一致也不得确认成功', async () => {
+  const { parent, root, path, file, target, storage, snapshot, interrupted, journal } = await fixture();
+  await writeFile(file, 'before');
+  await interrupted(target('after'), 'committed');
+  const original = await readFile(path);
+  const linked = join(parent, 'duplicate-log');
+  await link(path, linked);
+  await assert.rejects(journal.recover('s'), { code: 'CONFLICT' });
+  assert.deepEqual(await readFile(linked), original);
+  await unlink(linked);
+  const switched = new CheckpointRollbackJournal(path, storage, {
+    name: 'switched-root', capture: workspace => snapshot.capture(workspace),
+    restore: async () => {
+      await rename(root, join(parent, 'previous'));
+      await mkdir(root);
+      await writeFile(file, 'after');
+    },
+  }, root);
+  await assert.rejects(switched.recover('s'), /回滚未能确认文件已就位/u);
+  assert.deepEqual(await readFile(path), original);
+  assert.equal(await readFile(file, 'utf8'), 'after');
+  assert.equal(await readFile(join(parent, 'previous', 'sample.txt'), 'utf8'), 'before');
+});
+
+test('带文件快照的检查点拒绝缺少适配器、错误工作区与不能独立读取的目标', async () => {
+  const { parent, root, file, target, storage, snapshot } = await fixture();
+  const stateDir = join(parent, 'state');
+  const snapshotter = {
+    name: snapshot.name, capture: async () => target('original'),
+    restore: snapshot.restore.bind(snapshot), preview: snapshot.preview.bind(snapshot),
+  };
+  await writeFile(file, 'original');
+  const manager = new CheckpointManager(storage, { stateDir, workspaceRoot: root, snapshotter });
+  await manager.snapshot('s', 'label');
+  const unsupported = new CheckpointManager(storage, { stateDir, workspaceRoot: root });
+  await assert.rejects(unsupported.rollback('s', 'label'), { code: 'NOT_CONFIGURED' });
+  for (const workspaceRoot of [undefined, parent]) {
+    const mismatched = new CheckpointManager(storage, { stateDir, snapshotter, ...(workspaceRoot && { workspaceRoot }) });
+    await assert.rejects(mismatched.preview('s', 'label'), { code: 'CONFLICT' });
+  }
+  await link(file, join(parent, 'linked'));
+  const preview = await manager.preview('s', 'label');
+  assert.equal(preview.previewId, undefined);
+  assert.equal(preview.entries[0]?.action, 'conflict');
+  assert.equal(await readFile(file, 'utf8'), 'original');
+});
+
+test('预览与回滚锁之间追加的事件不能被过时确认丢弃', async () => {
+  const { parent, root, file, target, storage, snapshot } = await fixture();
+  await writeFile(file, 'original');
+  const manager = new CheckpointManager(storage, {
+    stateDir: join(parent, 'state'), workspaceRoot: root,
+    snapshotter: {
+      name: snapshot.name, capture: async () => target('original'),
+      restore: snapshot.restore.bind(snapshot), preview: snapshot.preview.bind(snapshot),
+    },
+  });
+  await manager.snapshot('s', 'label');
+  const preview = await manager.preview('s', 'label');
+  assert.ok(preview.previewId);
+  const event = { id: 'new', sessionId: 's', type: 'user' as const, payload: 'new', timestamp: 't1', seq: 1 };
+  const load = storage.load.bind(storage);
+  let intervened = false;
+  const reader = vi.spyOn(storage, 'load').mockImplementation(async key => {
+    const head = await load(key);
+    if (key === 's' && !intervened) {
+      intervened = true;
+      await storage.save('s', [event]);
+    }
+    return head;
+  });
+  try {
+    await assert.rejects(manager.rollback('s', 'label', preview.previewId), /会话在确认预览后变化/u);
+  } finally { reader.mockRestore(); }
+  assert.ok(intervened);
+  assert.deepEqual(await storage.load('s'), [event]);
+  assert.equal(await readFile(file, 'utf8'), 'original');
+});
 
 for (const phase of ['prepared', 'committed'] as const) {
   test(phase + ' 旧版纯事件日志只接受前后两份历史，第三份历史保留且日志可再恢复', async () => {

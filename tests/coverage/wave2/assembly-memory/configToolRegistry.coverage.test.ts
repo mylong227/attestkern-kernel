@@ -302,9 +302,9 @@ test('withSelfVerify：写源码后跑受限测试并把假完成探测结果回
   const decorated = WriteChecks.withSelfVerify(inner, join(root, 'self-verify'), {
     policy: SelfVerifyPolicy.from({ command: 'node -e 0', cooldownMs: 60_000 }),
     runner: {
-      run: async (command: string) => {
-        runs.push(command);
-        return { exitCode: 0, output: 'all tests passed', timedOut: false };
+      run: async (...args) => {
+        runs.push(args[0]);
+        return { exitCode: 0, output: 'all tests passed', timedOut: false, attemptId: args[6]! };
       },
     },
   });

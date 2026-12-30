@@ -22,6 +22,25 @@ import type { AatRecord } from '../../src/receipts.ts';
 const AT = new Date(Date.now() + 60_000).toISOString();
 const AAT_CLOSE = new Date(Date.now() + 120_000).toISOString();
 
+test('验证审计导出区分中断、失败与正常返回，损坏或阶段不明的记录不报成功', () => {
+  const payloads = [
+    null, { schemaVersion: 1 }, { schemaVersion: 1, phase: 'invalid' },
+    { schemaVersion: 1, phase: 'interrupted', turnId: 'blocked' },
+    { schemaVersion: 1, phase: 'returned', verification: { state: 'failed' } },
+    { schemaVersion: 1, phase: 'returned', review: { state: 'error' } },
+    { schemaVersion: 1, phase: 'returned', verification: { state: 'passed', planId: 'ok' } },
+  ];
+  const { records } = AatExporter.build(payloads.map((payload, i) => ({
+    id: String(i), type: 'turn_verification' as const, sessionId: 's', seq: i + 1, timestamp: AT, payload,
+  })), { agentId: 'urn:agent:test', agentVersion: '1', principal: 'alice', trustLevel: 'L1', now: new Date(AAT_CLOSE) });
+  const turns = records.filter(record => record.actionDetail['event'] === 'turn_verification');
+  assert.deepEqual(turns.map(row => row.outcome),
+    ['failure', 'escalated', 'failure', 'escalated', 'failure', 'failure', 'success']);
+  assert.equal(turns[0]?.actionDetail['phase'], null);
+  assert.equal(turns[3]?.actionDetail['turn_id'], 'blocked');
+  assert.equal(turns[6]?.actionDetail['plan_id'], 'ok');
+});
+
 test('回合中断、恢复与执行结果保留阶段、请求号和失败标记', () => {
   const events = [
     { type: 'turn_interrupted', payload: { requestId: 'r1', reason: 'approval' } },

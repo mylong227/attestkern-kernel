@@ -15,6 +15,18 @@ const checkpoint = JSON.stringify({
   checkpointHash: 'b'.repeat(64),
 });
 
+test('默认传输只接受绑定本批摘要的有效回执，畸形响应不能冒充确认', async () => {
+  // 本地 data URL 经过实际 fetch 与 JSON 解码，不访问外部日志服务。
+  const receipt = { payloadHash: hash, anchors: [
+    { kind: 'rekor', value: checkpoint, anchoredAt: '2026-12-18T00:00:00.000Z' },
+  ] };
+  const data = JSON.stringify({ receipts: [receipt, { ...receipt, payloadHash: 'd'.repeat(64) }] });
+  const verified = new RekorV2AnchorAdapter({ endpoint: 'data:application/json,' + encodeURIComponent(data) });
+  assert.deepEqual(await verified.anchor([hash]), [receipt]);
+  const invalid = new RekorV2AnchorAdapter({ endpoint: 'data:application/json,broken' });
+  assert.deepEqual(await invalid.anchor([hash]), []);
+});
+
 /** 返回成功 JSON 的假传输。 */
 const transportOf = (payload: unknown): RekorV2Transport => ({
   post: async () => ({ ok: true, status: 200, json: async () => payload }),

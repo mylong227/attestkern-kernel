@@ -12,6 +12,48 @@ import { DurableJsonlAppender } from '../../src/kernel/util/api/jsonl.ts';
 import { AuditWindowReader } from '../../src/kernel/receipts/auditLog/auditWindowReader.ts';
 import { FileLock } from '../../src/kernel/util/concurrency/fileLock.ts';
 
+test('审计日志时间字段丢失时分段核验、轮转复读及重启续写均拒绝原签名', () => {
+  const root = mkdtempSync(join(tmpdir(), 'audit-missing-ts-'));
+  try {
+    const path = join(root, 'audit.log');
+    writeFileSync(path, '');
+    const log = new AuditLog({ path, rotation: true, maxReadBytes: 1 });
+    assert.equal(log.record({ type: 'entry', ts: '2026-12-30' }), 1);
+    const line = JSON.parse(readFileSync(path, 'utf8'));
+    const damaged = JSON.stringify({ ...line, ts: undefined }) + '\n';
+    writeFileSync(path, damaged);
+    const head = path + '.head.json';
+    writeFileSync(head, JSON.stringify({ seq: line.seq, prev: line.hash, size: Buffer.byteLength(damaged) }));
+    const verdict = log.verify();
+    assert.equal(verdict.ok, false);
+    assert.equal(verdict.brokenAt, 1);
+    assert.equal(log.record({ type: 'rotate' }), undefined);
+    rmSync(head);
+    assert.equal(log.record({ type: 'restore' }), undefined);
+    assert.equal(existsSync(head), false);
+    assert.equal(readFileSync(path, 'utf8'), damaged);
+    log.close();
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('末项缺失序号时使用有效链头定位断裂，不能当作可续写的旧记录', () => {
+  const root = mkdtempSync(join(tmpdir(), 'audit-missing-seq-'));
+  try {
+    const path = join(root, 'audit.log');
+    const log = new AuditLog({ path });
+    assert.equal(log.record({ type: 'entry' }), 1);
+    const valid = readFileSync(path, 'utf8');
+    const damaged = valid.replace('"seq":1', '"mis":1');
+    assert.notEqual(damaged, valid);
+    writeFileSync(path, damaged);
+    const report = log.verify();
+    assert.equal(report.ok, false);
+    assert.equal(report.brokenAt, 1);
+    assert.match(String(report.reason), /sidecar/u);
+    log.close();
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('AuditLog：追加、重启续链、sidecar 与完整性校验', () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-log-'));
   try {

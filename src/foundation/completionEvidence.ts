@@ -1,4 +1,5 @@
 import { Shape } from './shape/shape.ts';
+import { VerificationScope } from './verificationScope.ts';
 
 /** 交付报告与步骤历史共用的证据身份和完整性判据。这里只验证摘要，不执行命令。 */
 export class CompletionEvidence {
@@ -12,7 +13,7 @@ export class CompletionEvidence {
     attemptId: Shape.optional(Shape.matching(/^[a-zA-Z0-9_-]{1,128}$/u)),
     coverageId: Shape.optional(CompletionEvidence.digest),
     schemaVersion: Shape.literal(1), state: Shape.literal('passed'), reason: Shape.literal('confirmed-tests'),
-    source: Shape.literal('turn-end', 'after-write'), scope: Shape.literal('workspace-command'),
+    source: Shape.literal('turn-end', 'after-write', 'host-check'), scope: Shape.literal('workspace-command'),
     commandId: CompletionEvidence.digest, directory: Shape.literal('.'),
     before: CompletionEvidence.digest, revision: CompletionEvidence.digest,
     exitCode: Shape.literal(0), truncated: Shape.literal(false),
@@ -32,8 +33,40 @@ export class CompletionEvidence {
     })),
   });
 
+  private static readonly plan = Shape.objectOf({
+    schemaVersion: Shape.literal(2), source: Shape.literal('host-plan'),
+    state: Shape.literal('passed'), reason: Shape.literal('confirmed-checks'),
+    before: CompletionEvidence.digest, revision: CompletionEvidence.digest, planId: CompletionEvidence.digest,
+    environmentId: Shape.optional(CompletionEvidence.digest),
+    coverageId: CompletionEvidence.digest, checkSetId: CompletionEvidence.digest,
+    requiredChecks: Shape.isNonNegativeInt, completedChecks: Shape.isNonNegativeInt,
+    checks: Shape.nonEmptyArrayOf(Shape.objectOf({
+      directory: Shape.matching(/^(?:\.|(?!\/)(?!.*(?:^|\/)\.{1,2}(?:\/|$))[^\\:\0\r\n]+)$/u),
+      verification: CompletionEvidence.testRun,
+    })),
+  });
+
   public static confirmed(value: unknown): boolean {
-    if (!this.testRun(value)) return false;
+    if (!this.plan(value)) return this.confirmedRun(value);
+    if (value.before !== value.revision || value.completedChecks !== value.requiredChecks
+      || value.requiredChecks !== value.checks.length) return false;
+    const attempts = new Set<string>();
+    const scopes = new Set<string>();
+    const checks = [];
+    for (const { directory, verification } of value.checks) {
+      const key = JSON.stringify([directory, verification.commandId]);
+      if (!this.confirmedRun(verification, true) || verification.planId !== value.planId
+        || verification.revision !== value.revision || !verification.attemptId
+        || attempts.has(verification.attemptId) || scopes.has(key)) return false;
+      attempts.add(verification.attemptId);
+      scopes.add(key);
+      checks.push({ directory, commandId: verification.commandId, coverageId: verification.coverageId! });
+    }
+    return value.checkSetId === VerificationScope.checks(value.planId, value.coverageId, checks);
+  }
+
+  private static confirmedRun(value: unknown, nested = false): boolean {
+    if (!this.testRun(value) || (value.source === 'host-check') !== nested) return false;
     if (!value.planId || !value.attemptId || !value.coverageId ||
         value.completedChecks !== 1 || value.requiredChecks !== 1) return false;
     return value.before === value.revision

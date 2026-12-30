@@ -12,7 +12,7 @@
  * ④ close 幂等语义保持（两次调用同一 promise；带选项的首次调用决定 drain 上限）。
  */
 import assert from 'node:assert/strict';
-import { afterEach, test } from 'vitest';
+import { afterEach, test, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -102,6 +102,57 @@ afterEach(() => {
 /** 在飞判据：drain 契约的语义面——close 解析时刻，running 与 reserve 两表必须都空。 */
 const inFlightNow = (kernel: AttestKernel): number =>
   kernel.agent.runningSessionIds().length + kernel.agent.reservedSessionIds().length;
+
+test('总关闭时限覆盖非协作资源，迟到完成不改写超时与未确认出口', async () => {
+  const { kernel, workspaceRoot } = await buildKernel(new GatedModel());
+  cleanups.push(() => rmSync(workspaceRoot, { recursive: true, force: true }));
+  assert.equal(kernel.shutdownReport().state, 'open');
+  await assert.rejects(kernel.close({ timeoutMs: 0 }), { code: 'INVALID_ARGUMENT' });
+  await assert.rejects(kernel.close({ drainTimeoutMs: Number.NaN }), { code: 'INVALID_ARGUMENT' });
+  assert.equal(kernel.shutdownReport().state, 'open');
+  assert.equal(typeof kernel.runtime.dispose, 'function');
+  const runtime = kernel.runtime as { dispose: NonNullable<typeof kernel.runtime.dispose> };
+  const dispose = runtime.dispose.bind(runtime);
+  const pending = Promise.withResolvers<void>();
+  const entered = Promise.withResolvers<void>();
+  const call = vi.spyOn(runtime, 'dispose').mockImplementation(() => {
+    entered.resolve();
+    return pending.promise;
+  });
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  try {
+    const closing = kernel.close({ timeoutMs: 100 });
+    assert.equal(closing, kernel.close());
+    assert.equal(kernel.shutdownReport().state, 'closing');
+    await entered.promise;
+    await vi.advanceTimersByTimeAsync(99);
+    assert.equal(kernel.shutdownReport().state, 'closing');
+    await vi.advanceTimersByTimeAsync(1);
+    await closing;
+    assert.equal(call.mock.calls.length, 1);
+    const report = kernel.shutdownReport();
+    assert.equal(report.state, 'partial');
+    assert.equal(report.steps.lsp, 'timeout');
+    assert.equal(report.auditConfirmed, false);
+    pending.resolve();
+    await kernel.close();
+    assert.deepEqual(kernel.shutdownReport(), report);
+  } finally {
+    vi.useRealTimers();
+    pending.resolve();
+    call.mockRestore();
+    await dispose();
+  }
+});
+
+test('未配置审计时强制关闭不能静默成功', async () => {
+  const { kernel, workspaceRoot } = await buildKernel(new GatedModel());
+  cleanups.push(() => rmSync(workspaceRoot, { recursive: true, force: true }));
+  const result = kernel.close({ requireAudit: true });
+  await assert.rejects(result, { code: 'VERIFICATION_FAILED' });
+  assert.equal(result, kernel.close());
+  assert.equal(kernel.shutdownReport().steps.receipts, 'not-configured');
+});
 
 test('m116-close-drain: close 等在跑回合收尾（契约钉板：close 解析时在飞表必空）', async () => {
   const model = new GatedModel();

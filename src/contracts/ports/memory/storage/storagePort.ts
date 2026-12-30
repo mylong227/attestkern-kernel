@@ -7,7 +7,12 @@ import type { SessionEvent } from '../../runtime/event/sessionEvent.ts';
 export interface StoragePort {
   /** Apply the backend at-rest protection to durable rollback recovery state. */
   readonly journalCodec?: TextCodec;
-  /** Serialize a multi-step operation with ordinary session writes. */
+  /**
+   * 同会话的独立调用串行。在 operation 返回前，本调用链对同一会话的 load/save/append、
+   * 嵌套 withSessionLock 及 rewind 必须可重入，返回或抛错后释放并撤销重入资格。
+   * 不得以全局持锁标记授权其他调用者。不同会话的长操作应隔离，底层事务可短暂共享库锁。
+   * 无法保证时不可提供此能力；需要该能力的操作应明确拒绝。
+   */
   withSessionLock?<T>(sessionId: string, operation: () => Promise<T>): Promise<T>;
   /** 新建、续跑与审批恢复共用同一执行租约。读历史前取得，失去租约时通知宿主取消。 */
   reserveCreation?(sessionId: string, onLost?: () => void): Promise<() => void>;

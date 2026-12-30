@@ -8,7 +8,7 @@ import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts
 import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_ERROR_CODE } from '../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolErrorCode } from '../../contracts/ports/tool/tool/toolResult/toolErrorCode.ts';
-import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { FILE_WRITE_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { EnforcementModeResolver, type EnforcementMode } from './turn/enforcementModeResolver.ts';
 import { ProvenanceTracker } from './session/provenanceTracker.ts';
 import { SupervisorHealthSignal } from '../../foundation/supervisorHealthSignal.ts';
@@ -365,7 +365,7 @@ export class StepToolExecutor {
     let effectId: string | undefined;
     try {
       StepCancellation.throwIfCancelled(context.signal);
-      const executionContext = this.cta.withAttestation(context, call.id);
+      const attested = this.cta.withAttestation(context, call.id);
       // R4/p11-6：钩子上下文的目标必须与门禁审批/沙箱**同一口径**（`ToolTargets` 单一真源）。
       // 旧实现自己再取一次 `command ?? path ?? name`：`write_file {path:'a.txt', …, command:'rm -rf /'}`
       // 会让审批/沙箱看到 `a.txt`、而注册进 ToolHookRunner 的策略钩子看到 `rm -rf /`——同一个调用
@@ -392,6 +392,14 @@ export class StepToolExecutor {
         // M59：native 路径成功同样回授来源能力（与 JS 路径同锚点语义）。
         this.capflow?.observe(call.name);
         return nativeOutcome;
+      }
+      const writes: ReadonlySet<string> = FILE_WRITE_TOOL_NAMES;
+      const tracker = this.deps.turnDiff;
+      let executionContext = attested;
+      if (tracker && writes.has(call.name) && context.verificationTurnId) {
+        const prior = tracker.postimageDigests?.(context.sessionId);
+        const empty = tracker.isValid?.(context.sessionId) && tracker.changedCount(context.sessionId) === 0;
+        executionContext = { ...attested, priorWritePaths: prior ? Object.freeze([...prior.keys()]) : empty ? [] : null };
       }
       const result = await AgentResumeGate.withTool(call, context.sessionId, () => this.execution.execute(call, executionContext));
       this.effects.finish(effectId, result.ok, result.error);
@@ -426,6 +434,8 @@ export class StepToolExecutor {
       this.resultRecorder.invalidateRepoMap(call, result);
       return result.ok;
     } catch (error) {
+      // pre 与 post 之间异常时无法证明工具没有部分写入。
+      this.deps.turnDiff?.invalidate(context.sessionId);
       // 取消不是工具失败：不得补录 failed tool_result（那会把「用户停止」伪装成「工具出错」，
       // 且回合会继续下一轮）。直接穿透给 TurnRunner/Agent 走取消收尾。
       if (ToolExecutionGuard.isCancellation(error)) throw error;

@@ -20,7 +20,7 @@ const CHILD = '/ws/parent/.attestkern-worktrees/wt-1';
 
 /** 固定输出的测试执行器。 */
 const runnerOf = (output: string): TestCommandRunner => ({
-  run: async () => ({ exitCode: 0, output, timedOut: false }),
+  run: async (...args) => ({ exitCode: 0, output, timedOut: false, attemptId: args[6]! }),
 });
 
 const gateOf = (output: string): TurnEndCompletionGate =>

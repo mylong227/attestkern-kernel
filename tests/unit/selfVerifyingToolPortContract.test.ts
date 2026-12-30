@@ -103,12 +103,14 @@ class FakeRunner implements TestCommandRunner {
     maxOutputBytes: number,
     sessionId: string,
     signal?: AbortSignal | undefined,
+    attemptId?: string,
   ): ReturnType<TestCommandRunner['run']> {
     this.calls.push({ command, cwd, timeoutMs, maxOutputBytes, sessionId, signal });
     const next = this.queue.shift();
     if (next?.throws !== undefined) throw next.throws;
     const exitCode = next?.exitCode;
     return {
+      ...(attemptId && { attemptId }),
       exitCode: exitCode === undefined ? 0 : exitCode,
       output: next?.output ?? '',
       timedOut: next?.timedOut === true,
@@ -376,10 +378,10 @@ test('③ 测试失败：回灌失败类别，隐藏非本次目标的堆栈路�
   const path = 'src/index.ts';
   const context = { ...ctxOf('s1'), workspaceRoot: process.cwd() };
   let calls = 0;
-  const runner: TestCommandRunner = { run: async () => {
+  const runner: TestCommandRunner = { run: async (...args: Parameters<TestCommandRunner['run']>) => {
     calls++;
-    if (calls === 1) return { exitCode: 1, output: FAILING_OUTPUT, timedOut: false };
-    return { exitCode: 0, output: '', timedOut: false, attemptId: 'run-' + calls,
+    if (calls === 1) return { exitCode: 1, output: FAILING_OUTPUT, timedOut: false, attemptId: args[6]! };
+    return { exitCode: 0, output: '', timedOut: false, attemptId: args[6]!,
       confirmedTests: { total: 1, passed: 1, failed: 0, ...(calls === 3 && { coveredPaths: [path] }) } };
   } };
   const port = new SelfVerifyingToolPort(new InnerPort(), {
@@ -681,7 +683,7 @@ test('⑭ 过程奖励：测试实际跑了才记样本（带 noul、真实结�
       toolName: 'edit',
       targets: ['src/calc.ts'],
       noul: 0.8,
-      passed: false,
+      passed: false, scope: 'command',
       exitCode: null,
       at: '2023-11-14T22:13:20.000Z',
     },

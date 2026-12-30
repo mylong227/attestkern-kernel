@@ -109,6 +109,13 @@ test('receipt-policy-witness：无锚 ⇒ quorum 未达；真实 TSA 令牌 ⇒ 
   assert.equal(without.ok, false);
   assert.ok(without.problems.some((problem) => problem.code === 'WITNESS_QUORUM_NOT_MET'));
 
+  // 旧外部回执可能缺少 anchors 字段。缺失不能被解读成满足见证要求。
+  const legacy = ReceiptPolicy.verify({
+    ...packOf(payload), receipts: [{ payload, signature: null } as never],
+  }, undefined, undefined, { witnessQuorum: { threshold: 1, trusts: [trust] } });
+  assert.equal(legacy.ok, false);
+  assert.ok(legacy.problems.some(problem => problem.code === 'WITNESS_QUORUM_NOT_MET'));
+
   const witnessedPack: AuditPack = {
     issuerId: payload.issuerId,
     exportedAt: payload.timestamp,

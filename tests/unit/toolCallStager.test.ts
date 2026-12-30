@@ -12,6 +12,18 @@ import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 
 const call = (id: string, name: string): ToolCall => ({ id, name, arguments: {} });
 
+test('异常退出时能识别已暂存的调用，普通写入错误不能被审计分支吞掉', () => {
+  const pending = new ToolCallStager();
+  const tool = call('write', 'write_file');
+  pending.stage(tool.id, { kind: 'toolResult', run: () => {} });
+  assert.equal(pending.hasToolCall(tool.id), false);
+  pending.stage(tool.id, { kind: 'toolCall', run: () => assert.fail('append failed') });
+  assert.equal(pending.hasToolCall(tool.id), true);
+  assert.throws(() => pending.flush(tool, 'failure'), /append failed/);
+  assert.equal(pending.hasToolCall(tool.id), false);
+  assert.equal(pending.hasToolResult(tool.id), false);
+});
+
 test('tool-call-stager: 按调用序 flush，同一调用的动作保持发生序', () => {
   const stager = new ToolCallStager();
   const order: string[] = [];

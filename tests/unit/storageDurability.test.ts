@@ -187,6 +187,15 @@ describe('SqliteStorage（2026-11-08 审计 P2）', () => {
       }
       await assert.rejects(storage.load('s'), /损坏事件/u);
 
+      // 合法 JSON 也必须符合事件结构。损坏行令锁内重入失败后，独立调用仍能再获得锁。
+      const malformed = openSqliteDirect(dbPath);
+      try {
+        malformed.prepare('UPDATE events SET data = ? WHERE session_id = ? AND seq = ?').run('{}', 's', 1);
+      } finally {
+        malformed.close();
+      }
+      await assert.rejects(storage.withSessionLock('s', () => storage.load('s')), { code: 'STORAGE_CORRUPT' });
+
       const db2 = openSqliteDirect(dbPath);
       try {
         db2.prepare('UPDATE events SET data = ? WHERE session_id = ?').run('{ broken', 's');

@@ -1,4 +1,5 @@
 import type { VerificationBudget } from '../verificationBudget.ts';
+import type { VerificationDispatch } from '../../../../../contracts/ports/runtime/verificationDispatch.ts';
 import type { TestCommandRunner } from "../../../../../contracts/ports/runtime/testCommandRunner.ts";
 import { SelfVerifyPolicy } from "../selfVerifyPolicy.ts";
 
@@ -12,6 +13,7 @@ export interface TurnEndCompletionGateDeps {
   readonly observeRevision?: ((signal?: AbortSignal) => Promise<string | undefined>) | undefined;
   /** 由运行时注入的受控命令执行器。 */
   readonly runner: TestCommandRunner;
+  readonly dispatch?: VerificationDispatch;
   /** 进程环境（缺省 `process.env`；可注入）。 */
   readonly env?: NodeJS.ProcessEnv | undefined;
 }

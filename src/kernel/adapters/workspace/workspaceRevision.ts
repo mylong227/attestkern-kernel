@@ -21,58 +21,66 @@ export class WorkspaceRevision {
   public async observe(
     workspaceRoot: string, signal?: AbortSignal, postimages?: ReadonlyMap<string, string>,
   ): Promise<string | undefined> {
+    return (await this.inspect(workspaceRoot, signal, postimages)).revision;
+  }
+
+  /** 对宿主说明版本的证据边界。安装标记只描述依赖元数据，不能确认实际执行环境。 */
+  public async inspect(
+    workspaceRoot: string, signal?: AbortSignal, postimages?: ReadonlyMap<string, string>,
+  ) {
+    const unavailable = (reason: string) => ({ revision: undefined, reason, scope: 'unavailable' as const });
     if (this.timeoutMs && this.timeoutMs > 0) {
       const timeout = AbortSignal.timeout(this.timeoutMs);
       signal = signal ? AbortSignal.any([signal, timeout]) : timeout;
     }
     signal?.throwIfAborted();
-    if (!workspaceRoot) return undefined;
+    if (!workspaceRoot) return unavailable('missing-root');
     try {
       const root = await realpath(workspaceRoot);
       const guard = new WorkspaceGuard(root, realpathSync.native);
       const expected = new Map<string, string>();
       for (const [name, digest] of postimages ?? []) {
         const path = guard.resolveSafe(name);
-        if (expected.has(path)) return undefined;
+        if (expected.has(path)) return unavailable('duplicate-postimage');
         expected.set(path, digest);
       }
       const repository = await this.exists(join(root, '.git'));
       const manifest = repository ? await this.git.manifest(root, signal) : undefined;
       const inventory = await this.inventory(guard, signal, manifest);
-      if (!inventory) return undefined;
+      if (typeof inventory === 'string') return unavailable(inventory);
       const { entries, missing } = inventory;
       const hash = createHash('sha256').update(JSON.stringify(root));
       let remaining = GitWorkspaceSnapshot.DEFAULT_MAX_TOTAL_BYTES;
       for (const [name, stat] of entries) {
         signal?.throwIfAborted();
         if (stat.isDirectory()) continue;
-        if (stat.size > remaining) return undefined;
+        if (stat.size > remaining) return unavailable('byte-limit');
         const path = guard.resolveSafe(name);
         const digest = await this.files.digest(path, stat, signal);
-        if (!digest) return undefined;
+        if (!digest) return unavailable('unreadable-file');
         remaining -= Number(stat.size);
-        if (expected.has(path) && expected.get(path) !== digest) return undefined;
+        if (expected.has(path) && expected.get(path) !== digest) return unavailable('postimage-changed');
         expected.delete(path);
         hash.update(JSON.stringify([name, this.files.identity(stat), digest]));
       }
-      if (expected.size > 0) return undefined;
+      if (expected.size > 0) return unavailable('unobserved-postimage');
       // 复核每个目录，捕获枚举结束后添加、替换或移除的路径。
       for (const [name, stat] of entries) {
         signal?.throwIfAborted();
         const current = await lstat(guard.resolveSafe(name), { bigint: true });
-        if (this.files.identity(stat) !== this.files.identity(current)) return undefined;
+        if (this.files.identity(stat) !== this.files.identity(current)) return unavailable('identity-changed');
       }
       signal?.throwIfAborted();
       for (const name of missing) {
         signal?.throwIfAborted();
-        if (await this.exists(guard.resolveSafe(name))) return undefined;
+        if (await this.exists(guard.resolveSafe(name))) return unavailable('path-reappeared');
       }
-      if (manifest !== undefined && manifest !== await this.git.manifest(root, signal)) return undefined;
-      if (root !== await realpath(workspaceRoot)) return undefined;
-      return hash.digest('hex');
+      if (manifest !== undefined && manifest !== await this.git.manifest(root, signal)) return unavailable('manifest-changed');
+      if (root !== await realpath(workspaceRoot)) return unavailable('root-changed');
+      return { revision: hash.digest('hex'), reason: 'observed', scope: repository ? 'git-manifest' as const : 'workspace' as const };
     } catch {
       signal?.throwIfAborted();
-      return undefined;
+      return unavailable('observation-failed');
     }
   }
 
@@ -96,13 +104,14 @@ export class WorkspaceRevision {
     const pending = [{ name: '.', depth: 0 }];
     if (manifest !== undefined) {
       const names = manifest.split('\0').filter(Boolean);
-      if (names.length > WorkspaceFileWalker.DEFAULT_MAX_FILES || manifest.includes('\ufffd')) return undefined;
+      if (names.length > WorkspaceFileWalker.DEFAULT_MAX_FILES) return 'file-limit' as const;
+      if (manifest.includes('\ufffd')) return 'invalid-manifest' as const;
       for (const name of names) {
         signal?.throwIfAborted();
         const path = guard.resolveSafe(name);
         try {
           const file = await lstat(path, { bigint: true });
-          if (!file.isFile() || file.nlink !== 1n) return undefined;
+          if (!file.isFile() || file.nlink !== 1n) return 'unsafe-entry' as const;
           entries.set(name, file);
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
@@ -116,10 +125,10 @@ export class WorkspaceRevision {
     let count = 0;
     while (pending.length > 0) {
       const dir = pending.pop();
-      if (!dir || dir.depth > WorkspaceFileWalker.DEFAULT_MAX_DEPTH) return undefined;
+      if (!dir || dir.depth > WorkspaceFileWalker.DEFAULT_MAX_DEPTH) return 'depth-limit' as const;
       const path = guard.resolveSafe(dir.name);
       const info = await lstat(path, { bigint: true });
-      if (!info.isDirectory()) return undefined;
+      if (!info.isDirectory()) return 'unsafe-directory' as const;
       entries.set(dir.name, info);
       if (dir.name === 'node_modules') {
         let installed = false;
@@ -128,7 +137,7 @@ export class WorkspaceRevision {
           const path = guard.resolveSafe(name);
           if (!await this.exists(path)) continue;
           const file = await lstat(path, { bigint: true });
-          if (!file.isFile() || file.nlink !== 1n) return undefined;
+          if (!file.isFile() || file.nlink !== 1n) return 'unsafe-dependency-marker' as const;
           entries.set(name, file);
           installed = true;
         }
@@ -136,16 +145,16 @@ export class WorkspaceRevision {
       }
       for await (const entry of await opendir(path)) {
         signal?.throwIfAborted();
-        if (++count > WorkspaceFileWalker.DEFAULT_MAX_FILES) return undefined;
+        if (++count > WorkspaceFileWalker.DEFAULT_MAX_FILES) return 'file-limit' as const;
         if (entry.name === '.git' || entry.name === '.attestkern') continue;
         const name = join(dir.name, entry.name);
         if (entry.isDirectory()) {
           pending.push({ name, depth: dir.depth + 1 });
         } else {
-          if (!entry.isFile()) return undefined;
+          if (!entry.isFile()) return 'unsafe-entry' as const;
           const file = await lstat(guard.resolveSafe(name), { bigint: true });
           if (!file.isFile() || file.nlink !== 1n) {
-            return undefined;
+            return 'unsafe-entry' as const;
           }
           entries.set(name, file);
         }

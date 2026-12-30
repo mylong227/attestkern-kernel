@@ -72,6 +72,60 @@ const withRoot = async (run: (root: string) => Promise<void>): Promise<void> => 
   }
 };
 
+test('跨目录额外命令按同一版本共享一次结果，收尾工作区变化后撤销主结果', async () => {
+  await withRoot(async root => {
+    for (const mode of ['shared', 'changed', 'unknown'] as const) {
+      let revision: string | undefined = mode === 'unknown' ? undefined : 'a';
+      let runs = 0;
+      const protocol = protocolOf({
+        root, verifyCommand: 'extra',
+        runner: { run: async () => { runs++; return { output: '', exitCode: 0, timedOut: false }; } },
+      });
+      const main = {
+        schemaVersion: 1, state: 'passed', source: 'turn-end', reason: 'confirmed-tests', commandId: 'main',
+        ...(revision && { before: revision, revision }),
+        ...(mode === 'changed' && { remainingRuns: 2 }),
+      } as const;
+      const extra = mode === 'changed' ? 'b' : 'a';
+      const check = new PreCompletionChecklist({
+        protocol, observeRevision: async () => revision,
+        inner: { kind: 'turn-end', verify: async () => assert.fail(), assess: async () => ({
+          verification: main, blocker: undefined,
+        }) },
+        evidence: {
+          commandId: value => value,
+          assess: () => ({ verification: {
+            schemaVersion: 1, state: 'passed', source: 'checklist', reason: 'confirmed-tests',
+            commandId: 'extra', revision: extra, before: extra,
+            ...(mode !== 'changed' && { remainingRuns: 1 }),
+          }, blocker: undefined }),
+        },
+      });
+      for (let n = 0; n < 2; n++) {
+        const result = await check.assess('s', undefined, { id: 'turn' });
+        assert.equal(result.verification.commandId, 'main');
+        assert.equal(result.verification.remainingRuns, mode === 'changed' ? 2 : 1);
+        assert.equal(result.verification.state, mode === 'shared' ? 'passed' : 'stale');
+      }
+      assert.equal(runs, mode === 'unknown' ? 2 : 1);
+      revision = 'c';
+      assert.equal((await check.progress())?.state, 'stale');
+      assert.equal(runs, mode === 'unknown' ? 2 : 1);
+    }
+  });
+});
+
+test('回灌长失败摘要保留尾部且不重新发起命令', async () => {
+  await withRoot(async root => {
+    const check = new PreCompletionChecklist({
+      protocol: protocolOf({ root }), lastFailure: () => 'omitted-' + 'x'.repeat(4000) + '-last',
+    });
+    const message = await check.verify('s');
+    assert.ok(message?.includes('-last'));
+    assert.equal(message?.includes('omitted-'), false);
+  });
+});
+
 test('kind 沿用内层闸门；lastFailure 非空 ⇒ 原样回灌且只用一次', async () => {
   await withRoot(async (root) => {
     const checklist = new PreCompletionChecklist({

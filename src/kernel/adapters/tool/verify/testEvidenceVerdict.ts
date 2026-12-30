@@ -1,6 +1,6 @@
 import { TestCountParser } from './testCountParser.ts';
 import type { TestCountReport } from './testCountParser.ts';
-import { createHash } from 'node:crypto';
+import { VerificationScope } from '../../../../foundation/verificationScope.ts';
 import { AttestError, ErrorCode } from '../../../../contracts/errors/attestError.ts';
 import type { TestRunOutcome } from '../../../../contracts/ports/runtime/testRunOutcome.ts';
 import type { VerificationPlan } from '../../../../contracts/ports/runtime/completionGate/verificationPlan.ts';
@@ -24,7 +24,7 @@ export class TestEvidenceVerdict {
   }
 
   public static commandId(command: string): string {
-    return createHash('sha256').update(command).digest('hex');
+    return VerificationScope.digest(command);
   }
 
   /**
@@ -32,7 +32,7 @@ export class TestEvidenceVerdict {
    * @param command 实际执行的验证命令（回灌文本里要给出可执行线索）。
    */
   public static coverageId(paths: readonly string[]): string {
-    return this.commandId(JSON.stringify([...new Set(paths.map(path => path.replaceAll('\\', '/')))].sort()));
+    return VerificationScope.paths(paths);
   }
 
   /** 只对账已授权的尝试。计划有缺口或还有必跑项时不得推断成功。 */
@@ -77,6 +77,9 @@ export class TestEvidenceVerdict {
 
   /** 不把拒绝、命令不可用或异常消息伪装成用例失败。 */
   public static unavailable(source: 'after-write' | 'turn-end', error: Error | undefined): VerificationSummary {
+    if (error instanceof AttestError && error.code === ErrorCode.CONFLICT) {
+      return { schemaVersion: 1, source, state: 'stale', reason: 'changed-before-dispatch' };
+    }
     const denied = error instanceof AttestError && error.code === ErrorCode.PERMISSION_DENIED;
     return { schemaVersion: 1, source, state: 'inconclusive', reason: denied ? 'denied' : 'unavailable' };
   }

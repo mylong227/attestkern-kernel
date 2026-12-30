@@ -41,6 +41,7 @@ export class CiHost {
   #pending;
   #cancelFailed = false;
   #writeTimeout;
+  #deadline;
 
   constructor(kernel, { output = process.stdout, diagnostics = process.stderr, writeTimeoutMs = 5000 } = {}) {
     this.#kernel = kernel;
@@ -66,14 +67,15 @@ export class CiHost {
       });
       const host = new CiHost(kernel, options);
       host.#demo = true;
-      return await host.run('Answer without tools.', { signal: options.signal, strict: options.strict ?? false });
+      return await host.run('Answer without tools.', { signal: options.signal, strict: options.strict ?? false,
+        requireAudit: options.requireAudit, timeoutMs: options.timeoutMs });
     } finally {
       await rm(workspaceRoot, { recursive: true, force: true });
     }
   }
 
   /** A dropped connection is never permission to submit another run. */
-  async run(prompt, { strict = true, signal } = {}) {
+  async run(prompt, { strict = true, signal, requireAudit = false, timeoutMs } = {}) {
     if (this.#used) return 60;
     this.#used = true;
     const cancel = () => this.#stop('user');
@@ -89,25 +91,46 @@ export class CiHost {
     try {
       try {
         if (typeof strict !== 'boolean' || typeof prompt !== 'string' || !prompt.trim()
+          || typeof requireAudit !== 'boolean'
+          || (timeoutMs !== undefined && (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647))
           || !Number.isSafeInteger(this.#writeTimeout) || this.#writeTimeout < 1 || this.#writeTimeout > 2_147_483_647) {
           this.#diagnostics.write('ci: invalid-request\n');
           return 60;
         }
+        if (timeoutMs !== undefined) this.#deadline = Date.now() + timeoutMs;
         if (!await this.#emit('started', strict)) return 50;
         if (signal?.aborted || this.#stopped) {
           outcome = this.#failure(40, 'stopped');
+        } else if (this.#deadline !== undefined && Date.now() >= this.#deadline) {
+          outcome = this.#failure(50, 'task-not-dispatched');
         } else if (!this.#disconnected) {
           this.#phase = 'submitted';
-          const result = await this.#kernel.runTask(prompt, undefined, undefined, this.#sessionId);
-          this.#phase = 'returned';
-          const report = this.#kernel.deliveryReport(result, { verification: strict, review: strict });
-          outcome = this.#project(report, strict);
+          const result = await this.#bounded(
+            this.#kernel.runTask(prompt, undefined, undefined, this.#sessionId));
+          if (result === undefined) {
+            this.#stop('shutdown');
+            outcome = this.#failure(50, 'task-unconfirmed');
+          } else {
+            this.#phase = 'returned';
+            const report = this.#kernel.deliveryReport(result, { verification: strict, review: strict });
+            outcome = this.#project(report, strict);
+            if (requireAudit && outcome.certificate !== 'issued') {
+              outcome = this.#unconfirmed(outcome, 'certificate-unconfirmed');
+            }
+          }
         }
       } catch {
         outcome = this.#stopped ? this.#failure(40, 'stopped') : this.#failure(60, 'host-failed');
       } finally {
         try {
-          await this.#kernel.close();
+          const close = this.#kernel.close({
+            requireAudit, ...(this.#deadline !== undefined && { timeoutMs: Math.max(1, this.#deadline - Date.now()) }),
+          });
+          if (!await this.#bounded(close.then(() => true))) {
+            outcome = this.#unconfirmed(outcome, 'close-unconfirmed');
+          } else if (requireAudit && this.#kernel.shutdownReport?.().auditConfirmed !== true) {
+            outcome = this.#unconfirmed(outcome, 'audit-unconfirmed');
+          }
         } catch {
           outcome = this.#unconfirmed(outcome, 'close-failed');
         }
@@ -124,6 +147,21 @@ export class CiHost {
       signal?.removeEventListener('abort', cancel);
       this.#output.off('error', disconnect);
       this.#output.off('close', disconnect);
+    }
+  }
+
+  // 到达截止时间只表示结果未确认。取消由调用路径处理，绝不自动重发。
+  async #bounded(work) {
+    const deadline = this.#deadline;
+    if (deadline === undefined) return work;
+    let timer;
+    try {
+      const result = await Promise.race([work, new Promise(resolve => {
+        timer = setTimeout(() => resolve(undefined), Math.max(0, deadline - Date.now()));
+      })]);
+      return Date.now() >= deadline ? undefined : result;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -155,7 +193,7 @@ export class CiHost {
       && (report.reasons.length === 0) === report.deliverable
       && report.reasons.every(reason => reasons.has(reason))
       && [true, false, null].includes(report.persisted)
-      && ['error', 'not-evaluated'].includes(report.certificate)
+      && ['error', 'not-evaluated', 'issued'].includes(report.certificate)
       && ['unknown', 'not-run', 'inconclusive', 'failed', 'passed', 'stale', 'cancelled'].includes(report.verification)
       && ['unknown', 'not-needed', 'skipped', 'partial', 'completed', 'findings', 'error', 'stale'].includes(report.review)
       && ['unknown', 'complete', 'partial'].includes(report.coverage);
@@ -183,7 +221,9 @@ export class CiHost {
     try {
       return await new Promise(resolve => {
         this.#pending = resolve;
-        deadline = setTimeout(() => resolve(false), this.#writeTimeout);
+        // After the deadline give synchronous sinks one final chance, without another full write timeout.
+        const remaining = this.#deadline === undefined ? this.#writeTimeout : Math.max(0, this.#deadline - Date.now());
+        deadline = setTimeout(() => resolve(false), Math.min(this.#writeTimeout, remaining));
         this.#output.write(line + '\n', error => resolve(!error));
       });
     } catch {

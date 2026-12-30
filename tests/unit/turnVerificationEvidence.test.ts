@@ -58,11 +58,44 @@ test('装饰器内部无自验来源时，显式启用的回合末命令仍执�
   for (const port of [tools, cache, new ToolSubset(tools, new Set()), new ToolSubset(cache, new Set())]) {
     let calls = 0;
     const gate = TurnCompletionGateFactory.of({ tools: port, selfVerify, workspaceRoot },
-      { run: async (_command, cwd) => { assert.equal(cwd, workspaceRoot); calls++; return fail; } });
+      { run: async (...args: Parameters<TestCommandRunner['run']>) => {
+        assert.equal(args[1], workspaceRoot); calls++; return { ...fail, attemptId: args[6]! };
+      } });
     assert.equal(gate?.kind, 'turn-end');
     assert.equal((await gate?.assess?.('sess'))?.verification.state, 'failed');
     assert.equal(calls, 1);
     assert.equal(TurnCompletionGateFactory.of({ tools: port, workspaceRoot }, { run: async () => fail }), undefined);
+  }
+});
+
+test('无本轮改动时也不能吞掉旧失败或未决执行，且不能为只读回合补派命令', async () => {
+  for (const issue of ['previous-failure', 'pending-verification', 'budget-unavailable'] as const) {
+    for (const prior of ['failed', 'not-run'] as const) {
+      const judge = new TurnCompletionJudge({
+        recorder: recorder(), completionGate: {
+          kind: 'turn-end', priorIssue: async () => issue,
+          verify: async () => assert.fail('no changes'),
+        },
+      });
+      const claim: CompletionClaim = { gated: false, reviewed: false, verificationState: prior };
+      await judge.judge(claim, 'sess', 1, false);
+      assert.equal(claim.verification?.reason, issue);
+      assert.equal(claim.verificationState, prior === 'failed' || issue === 'previous-failure' ? 'failed' : 'unverified');
+    }
+  }
+});
+
+test('收尾重读不能把未绑定版本的通过报告当作成功，原失败仍然阻断', async () => {
+  const judge = new TurnCompletionJudge({ recorder: recorder() });
+  for (const state of ['failed', 'passed'] as const) {
+    const claim: CompletionClaim = {
+      gated: true, reviewed: false, verificationState: 'failed',
+      verification: { schemaVersion: 1, state, source: 'turn-end', reason: 'test',
+        ...(state === 'failed' && { revision: 'v0', before: 'v0' }) },
+    };
+    const final = await judge.finalEvidence(claim);
+    assert.equal(final?.state, 'stale');
+    assert.equal(claim.verificationState, state === 'failed' ? 'unverified' : 'failed');
   }
 });
 
@@ -176,7 +209,7 @@ test('同一回合待办提醒后只复用同一版本的已确认结果，版�
     const gate = TurnCompletionGateFactory.of({
       tools, workspaceRoot, selfVerify: { ...selfVerify, maxRunsPerSession: changed ? 2 : 1 },
       observeRevision: async () => revision,
-    }, { run: async () => { runs++; return success; } });
+    }, { run: async (...args: Parameters<TestCommandRunner['run']>) => { runs++; return { ...success, attemptId: args[6]! }; } });
     const turnDiff = new TurnDiffTracker();
     turnDiff.invalidate('sess');
     const judge = new TurnCompletionJudge({
@@ -200,7 +233,7 @@ test('回合末验证在不同闸门之间共用会话预算，冷却同步预�
   const gate = () => TurnCompletionGateFactory.of({
     tools, workspaceRoot, selfVerify: { ...selfVerify, cooldownMs: 100, maxRunsPerSession: 2 },
     observeRevision: async () => 'v1',
-  }, { run: async () => { runs++; return success; } }, budget);
+  }, { run: async (...args: Parameters<TestCommandRunner['run']>) => { runs++; return { ...success, attemptId: args[6]! }; } }, budget);
   const first = gate()?.assess?.('sess');
   assert.equal((await gate()?.assess?.('sess'))?.verification.reason, 'cooldown');
   assert.equal((await first)?.verification.state, 'passed');
@@ -228,7 +261,9 @@ test('预算预占先落盘，重建闸门和并发申请都不能超额，旧�
     const gate = () => TurnCompletionGateFactory.of({
       tools, workspaceRoot, selfVerify: { ...selfVerify, maxRunsPerSession: 1 },
       observeRevision: async () => 'v1',
-    }, { run: async () => { calls++; return fail; } }, new VerificationBudget(Date.now, new JsonlStorage(dir)));
+    }, { run: async (...args: Parameters<TestCommandRunner['run']>) => {
+      calls++; return { ...fail, attemptId: args[6]! };
+    } }, new VerificationBudget(Date.now, new JsonlStorage(dir)));
     const attempts = await Promise.all([gate()?.assess?.('sess'), gate()?.assess?.('sess')]);
     assert.equal(calls, 1);
     assert.equal(attempts.filter(item => item?.verification.state === 'failed').length, 1);
@@ -239,7 +274,7 @@ test('预算预占先落盘，重建闸门和并发申请都不能超额，旧�
     assert.ok(restarted?.blocker);
     const otherCommand = TurnCompletionGateFactory.of({
       tools, workspaceRoot, selfVerify: { ...selfVerify, command: 'different', maxRunsPerSession: 3 },
-    }, { run: async () => { calls++; return success; } }, new VerificationBudget(Date.now, new JsonlStorage(dir)));
+    }, { run: async (...args: Parameters<TestCommandRunner['run']>) => { calls++; return { ...success, attemptId: args[6]! }; } }, new VerificationBudget(Date.now, new JsonlStorage(dir)));
     const different = await otherCommand?.assess?.('sess');
     assert.equal(different?.verification.previous?.state, 'failed');
     assert.ok(different?.blocker);
@@ -257,7 +292,7 @@ test('不能独占预算或存储记录损坏时不派发命令、不覆盖原�
   const unsafe = { name: 'test', load: async () => [damaged], save: async () => assert.fail('must not overwrite') };
   for (const store of [unsafe, { ...unsafe, withSessionLock: async <T>(_id: string, operation: () => Promise<T>) => operation() }]) {
     const gate = TurnCompletionGateFactory.of({ tools, workspaceRoot, selfVerify },
-      { run: async () => { calls++; return success; } }, new VerificationBudget(Date.now, store));
+      { run: async (...args: Parameters<TestCommandRunner['run']>) => { calls++; return { ...success, attemptId: args[6]! }; } }, new VerificationBudget(Date.now, store));
     assert.equal((await gate?.assess?.('sess'))?.verification.reason, 'budget-unavailable');
   }
   assert.equal(calls, 0);
@@ -268,7 +303,7 @@ test('父子工具共享次数但不共享失败结论，模型在参数中伪�
   let calls = 0;
   const port = (maxRunsPerSession: number) => new SelfVerifyingToolPort(tools, {
     policy: SelfVerifyPolicy.from({ ...selfVerify, maxRunsPerSession }), workspaceRoot,
-    runner: { run: async () => { calls++; return fail; } },
+    runner: { run: async (...args) => { calls++; return { ...fail, attemptId: args[6]! }; } },
     budget: new VerificationBudget(Date.now, store), shouldVerify: () => true, observeRevision: async () => 'v1',
   });
   const call = { id: 'c', name: 'edit', arguments: { path: 'x.ts', verificationSessionId: 'bypass' } };
@@ -360,7 +395,7 @@ test('多段、跨运行器和重复计数不能拼接成通过，未确认的�
 
 test('写后验证在同一回合内透传，其他工作区以及同会话后续回合不复用', async () => {
   let runs = 0;
-  const runner: TestCommandRunner = { run: async () => { runs++; return success; } };
+  const runner: TestCommandRunner = { run: async (...args) => { runs++; return { ...success, attemptId: args[6]! }; } };
   const observeRevision = async (): Promise<string> => 'v1';
   const port = new SelfVerifyingToolPort(tools, {
     policy: SelfVerifyPolicy.from(selfVerify), workspaceRoot, runner, observeRevision, shouldVerify: () => true,
@@ -385,7 +420,9 @@ test('一次失败后仅新版本可复验，审查后的外部改动使证据�
     let runs = 0;
     const gate = TurnCompletionGateFactory.of({
       tools, selfVerify, workspaceRoot, observeRevision: async () => revision,
-    }, { run: async () => ++runs === 1 ? fail : success });
+    }, { run: async (...args: Parameters<TestCommandRunner['run']>) => ({
+      ...(++runs === 1 ? fail : success), attemptId: args[6]!,
+    }) });
     const turnDiff = new TurnDiffTracker();
     turnDiff.invalidate('sess');
     const judge = new TurnCompletionJudge({ recorder: recorder(), completionGate: gate, turnDiff });

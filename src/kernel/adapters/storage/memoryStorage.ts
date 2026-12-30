@@ -9,8 +9,8 @@ import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts
 export class MemoryStorage implements StoragePort {
   private readonly operations = new AsyncOperationQueue();
 
-  public withSessionLock<T>(_sessionId: string, operation: () => Promise<T>): Promise<T> {
-    return this.operations.run(operation);
+  public withSessionLock<T>(sessionId: string, operation: () => Promise<T>): Promise<T> {
+    return this.operations.run(sessionId, operation);
   }
   /** 适配器标识：用于端口注册与诊断日志归组（固定值 'memory'，不落盘）。 */
   public readonly name = 'memory';

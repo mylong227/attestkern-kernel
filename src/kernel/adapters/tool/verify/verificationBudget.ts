@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { StoragePort } from '../../../../contracts/ports/memory/storage/storagePort.ts';
 import type { SessionEvent } from '../../../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { VerificationSummary } from '../../../../contracts/ports/runtime/completionGate/verificationSummary.ts';
+import type { VerificationReconciliation } from '../../../../contracts/ports/runtime/completionGate/verificationReconciliation.ts';
 import { Shape } from '../../../../foundation/shape/shape.ts';
 import { AttestError, ErrorCode } from '../../../../contracts/errors/attestError.ts';
 import type { CompletionGate } from '../../../../contracts/ports/runtime/completionGate/completionGate.ts';
@@ -10,7 +11,7 @@ import type { SelfVerifyPolicy } from './selfVerifyPolicy.ts';
 /** 运行时内按会话预占验证命令，写后验证与回合末验证共用同一计数规则。 */
 export class VerificationBudget {
   public static readonly MAX_TRACKED_SESSIONS = 256;
-  private readonly sessions = new Map<string, { runs: number; at: number }>();
+  private readonly transient = new Map<string, readonly SessionEvent[]>();
 
   public constructor(private readonly now: () => number = Date.now, private readonly storage?: StoragePort) {}
 
@@ -22,38 +23,33 @@ export class VerificationBudget {
     readonly attemptId?: string;
   }> {
     const { owner, actor, root } = scope;
-    if (!this.storage) return this.reserve(owner, policy);
-    const store = this.storage;
     const denied = { runs: 0, reason: 'budget-unavailable' as const };
-    if (!store.withSessionLock) return denied;
     const key = 'verification_budget:' + this.identity(owner);
     try {
-      return await store.withSessionLock(key, async () => {
-        const history = await store.load(key);
+      return await this.update(key, (history, append) => {
         const current = this.read(key, history, this.identity(actor));
         const target = this.identity(JSON.stringify([root, policy.command]));
         if (current.failed && current.target !== target) {
           return { ...denied, runs: current.runs, failed: true };
         }
-        if (Array.from(current.pending.values()).some(entry => entry.actor === this.identity(actor))) {
-          const reason = current.runs >= policy.maxRunsPerSession ? 'budget-exhausted' as const : denied.reason;
-          return { reason, runs: current.runs, failed: current.failed };
+        const runs = current.runs;
+        if (!this.storage && !runs && this.transient.size >= VerificationBudget.MAX_TRACKED_SESSIONS) {
+          return { runs, reason: 'budget-capacity' as const };
         }
-        const previous = this.sessions.get(owner);
-        if (previous && current.runs < previous.runs) return denied;
-        // 持久化会话以独占锁内的账本为准。只在写入期间保留本实例的预占。
-        if (current.runs) this.sessions.set(owner, { runs: current.runs, at: current.at });
-        const reservation = this.reserve(owner, policy);
-        const at = this.sessions.get(owner)?.at;
-        this.sessions.delete(owner);
-        if (reservation.reason || at === undefined) return { ...reservation, failed: current.failed };
+        if (runs >= policy.maxRunsPerSession) return { runs, failed: current.failed, reason: 'budget-exhausted' as const };
+        const at = this.now();
+        if (runs && at - current.at < policy.cooldownMs) return { runs, failed: current.failed, reason: 'cooldown' as const };
+        if (Array.from(current.pending.values()).some(entry => entry.actor === this.identity(actor))) {
+          return { reason: denied.reason, runs, failed: current.failed };
+        }
+        const reservation = { runs: runs + 1 };
         const attemptId = randomUUID();
         const entry = this.event(key, history.length, {
           run: reservation.runs, at, actor: this.identity(actor), target, status: 'reserved', attemptId,
           ...(scope.turnId && { turnId: scope.turnId }),
           remainingRuns: policy.maxRunsPerSession - reservation.runs,
         });
-        await store.save(key, [...history, entry]);
+        append(entry);
         return { ...reservation, attemptId, failed: current.failed };
       });
     } catch {
@@ -61,7 +57,6 @@ export class VerificationBudget {
     }
   }
 
-  /** 额外检查使用同一会话的预占和结算规则，不能单独刷新次数。 */
   /** 收尾前读取上轮遗留的失败或未确认执行，不消耗新额度。 */
   public async blocker(owner: string): Promise<string | undefined> {
     const issue = await this.priorIssue(owner);
@@ -71,10 +66,9 @@ export class VerificationBudget {
   }
 
   public async priorIssue(owner: string, includeChecklist = false): ReturnType<NonNullable<CompletionGate['priorIssue']>> {
-    if (!this.storage) return undefined;
     const key = 'verification_budget:' + this.identity(owner);
     try {
-      const history = await this.storage.load(key);
+      const history = await this.load(key);
       const actors = includeChecklist ? [owner, this.checklistActor(owner)] : [owner];
       for (const name of actors) {
         const actor = this.identity(name);
@@ -106,25 +100,69 @@ export class VerificationBudget {
       }
       // 未收到终态时保留 pending。恢复必须先核对原执行。
       const result = await run(attemptId).catch(async (error: Error) => {
-        await this.settle(scope, runs, { schemaVersion: 1, source: 'checklist', state: 'inconclusive', reason: 'interrupted' });
+        await this.settle(scope, runs, { schemaVersion: 1, source: 'checklist', state: 'inconclusive',
+          reason: 'interrupted', attemptId: attemptId! });
         throw error;
       });
+      if (!this.matchesAttempt(attemptId, result.verification)) {
+        return { verification: this.mismatch('checklist'), blocker: '额外验证返回的尝试编号不匹配' };
+      }
       await this.settle(scope, runs, result.verification);
       return { ...result, verification: { ...result.verification, remainingRuns } };
     };
   }
 
-  public async settle(scope: { owner: string; actor: string }, run: number, outcome: VerificationSummary): Promise<void> {
-    const store = this.storage;
-    if (!store) return;
+  /** 先复验原失败目标，不能用另一个子包的成功清除它。锁内 claim 仍会核对实际状态。 */
+  public async retryIndex(owner: string, targets: readonly { root: string; command: string }[]): Promise<number> {
+    const key = 'verification_budget:' + this.identity(owner);
+    const current = this.read(key, await this.load(key), this.identity(owner));
+    return current.failed
+      ? targets.findIndex(item => this.identity(JSON.stringify([item.root, item.command])) === current.target)
+      : -1;
+  }
+
+  /** 运行器返回值必须回显本次编号，内部中断则由持有预占的一方带上原号。 */
+  public matchesAttempt(expected: string | undefined, outcome: { readonly attemptId?: string }): boolean {
+    return Boolean(expected) && expected === outcome.attemptId;
+  }
+
+  public mismatch(source: VerificationSummary['source']): VerificationSummary {
+    return { schemaVersion: 1, source, state: 'inconclusive', reason: 'attempt-mismatch' };
+  }
+
+  /** 只返回原预占的非秘密标识。未知执行不得因查询或时间推移自动解除。 */
+  public async pending(owner: string, actor = owner) {
+    const key = 'verification_budget:' + this.identity(owner);
+    const identity = this.identity(actor);
+    const current = this.read(key, await this.load(key), identity);
+    return [...current.pending].filter(([, row]) => row.actor === identity).map(([run, row]) => ({
+      run, attemptId: row.attemptId, turnId: row.turnId, targetId: row.target, remainingRuns: row.remainingRuns,
+    }));
+  }
+
+  /** 宿主核实外部执行已经停止后收尾。不得制造成功证据、退款或解除历史失败。 */
+  public async reconcile(owner: string, decision: VerificationReconciliation): Promise<void> {
+    const { run, attemptId, targetId, disposition } = decision;
+    if (!attemptId || !targetId || !Number.isSafeInteger(run) || run <= 0
+      || !['not-dispatched', 'confirmed-failed', 'ended-unverified'].includes(disposition)) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, '缺少可核对的原验证尝试或终止依据');
+    }
+    await this.settle({ owner, actor: decision.actor ?? owner, targetId }, run, {
+      schemaVersion: 1, source: 'turn-end', state: disposition === 'confirmed-failed' ? 'failed' : 'inconclusive',
+      reason: disposition, attemptId,
+    });
+  }
+
+  public async settle(scope: { owner: string; actor: string; targetId?: string }, run: number, outcome: VerificationSummary): Promise<void> {
     const key = 'verification_budget:' + this.identity(scope.owner);
     const actor = this.identity(scope.actor);
-    if (!store.withSessionLock) throw new AttestError(ErrorCode.CONFLICT, '验证预算缺少独占锁');
-    await store.withSessionLock(key, async () => {
-      const history = await store.load(key);
+    await this.update(key, (history, append) => {
       const current = this.read(key, history, actor);
       const reservation = current.pending.get(run);
-      if (reservation?.actor !== actor) throw new AttestError(ErrorCode.CONFLICT, '验证预算没有匹配的预占');
+      if (reservation?.actor !== actor || (scope.targetId !== undefined && scope.targetId !== reservation.target)
+        || !this.matchesAttempt(reservation.attemptId, outcome)) {
+        throw new AttestError(ErrorCode.CONFLICT, '验证预算没有匹配的预占');
+      }
       const status = outcome.state === 'passed' || outcome.state === 'failed' ? outcome.state : 'inconclusive';
       const entry = this.event(key, history.length, {
         ...reservation, run, at: this.now(), status,
@@ -132,7 +170,7 @@ export class VerificationBudget {
         ...(outcome.planId && { planId: outcome.planId }),
         ...(outcome.coverageId && { coverageId: outcome.coverageId }),
       });
-      await store.save(key, [...history, entry]);
+      append(entry);
     });
   }
 
@@ -193,23 +231,26 @@ export class VerificationBudget {
     return { runs, at, failed, target, pending };
   }
 
-  /** 先同步占用再开始异步验证，防止同一会话并发绕过次数与冷却。 */
-  public reserve(sessionId: string, policy: Pick<SelfVerifyPolicy, 'command' | 'cooldownMs' | 'maxRunsPerSession'>): {
-    readonly reason?: 'budget-exhausted' | 'cooldown' | 'budget-capacity';
-    readonly runs: number;
-  } {
-    const last = this.sessions.get(sessionId);
-    const runs = last?.runs ?? 0;
-    // 未结算的预算不能随缓存淘汰而重置。容量耗尽后只拒绝未登记的会话。
-    if (!last && this.sessions.size >= VerificationBudget.MAX_TRACKED_SESSIONS) {
-      return { runs, reason: 'budget-capacity' };
+  private async load(key: string): Promise<readonly SessionEvent[]> {
+    return this.storage ? this.storage.load(key) : this.transient.get(key) ?? [];
+  }
+
+  /** 两种后端共用账本规则。内存分支同步读改写，不在预占和提交之间让出执行权。 */
+  private async update<T>(key: string, mutate: (
+    history: readonly SessionEvent[], append: (entry: SessionEvent) => void,
+  ) => T): Promise<T> {
+    const store = this.storage;
+    if (!store) {
+      const history = this.transient.get(key) ?? [];
+      return mutate(history, entry => this.transient.set(key, [...history, entry]));
     }
-    if (runs >= policy.maxRunsPerSession) {
-      return { runs, reason: 'budget-exhausted' };
-    }
-    const at = this.now();
-    if (last && at - last.at < policy.cooldownMs) return { runs, reason: 'cooldown' };
-    this.sessions.set(sessionId, { runs: runs + 1, at });
-    return { runs: runs + 1 };
+    if (!store.withSessionLock) throw new AttestError(ErrorCode.CONFLICT, '验证预算缺少独占锁');
+    return store.withSessionLock(key, async () => {
+      const history = await store.load(key);
+      const additions: SessionEvent[] = [];
+      const result = mutate(history, entry => additions.push(entry));
+      if (additions.length) await store.save(key, [...history, ...additions]);
+      return result;
+    });
   }
 }

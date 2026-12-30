@@ -204,7 +204,9 @@ test('TurnCompletionGateFactory：显式命令 ⇒ turn-end 闸门；verify 经�
   const runner: TestCommandRunner = {
     run: (...args: unknown[]): Promise<TestRunOutcome> => {
       calls.push(args);
-      return Promise.resolve({ exitCode: 0, timedOut: false, output: '# tests 5\n# pass 5\n' } as TestRunOutcome);
+      const attemptId = args[6];
+      assert.ok(typeof attemptId === 'string' && attemptId.length > 0);
+      return Promise.resolve({ exitCode: 0, timedOut: false, output: '# tests 5\n# pass 5\n', attemptId });
     },
   };
   const root = await tempRoot();

@@ -4,6 +4,18 @@ import type { RoutineSchedule } from './routineSchedule.ts';
 /** 定时任务定义；scope 用于隔离多个驱动方。 */
 export interface Routine {
   readonly name: string;
+  /** 每次定义变更分配新身份，旧记录在首次调度时补齐。 */
+  readonly definitionId?: string | undefined;
+  /** 未决尝试所属的定义，不随编辑迁移。 */
+  readonly attemptDefinitionId?: string | undefined;
+  /** 最近一次对账的结果。重复通知不能推进其他周期。 */
+  readonly resolution?: {
+    readonly attemptId: string;
+    readonly definitionId?: string | undefined;
+    readonly at: number;
+    readonly ok: boolean;
+    readonly failure: string;
+  } | undefined;
   readonly prompt: string;
   readonly modelAdapter: ModelAdapterId;
   readonly schedule: RoutineSchedule;

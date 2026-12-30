@@ -92,6 +92,29 @@ test('Git 工作区按文件清单采样，忽略构建产物仍须解释所有�
   }
 });
 
+test('已有文件必须纳入总量，恰好到上限仍允许，额外一字节显示原因', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'revision-budget-'));
+  const reader = new WorkspaceRevision();
+  try {
+    await writeFile(join(root, 'existing'), Buffer.alloc(131));
+    const target = join(root, 'target');
+    await writeFile(target, 'x');
+    const rest = GitWorkspaceSnapshot.DEFAULT_MAX_TOTAL_BYTES - 131;
+    await truncate(target, rest - 1);
+    const below = await reader.inspect(root);
+    assert.equal(below.scope, 'workspace');
+    assert.ok(below.revision);
+    await truncate(target, rest);
+    const exact = await reader.inspect(root);
+    assert.ok(exact.revision);
+    assert.notEqual(exact.revision, below.revision);
+    await truncate(target, rest + 1);
+    assert.deepEqual(await reader.inspect(root), { revision: undefined, reason: 'byte-limit', scope: 'unavailable' });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('工作区拒绝超限、链接与已取消的采样，工作树根不串用', async () => {
   const root = await mkdtemp(join(tmpdir(), 'revision-'));
   const reader = new WorkspaceRevision();

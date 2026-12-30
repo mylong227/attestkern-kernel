@@ -2,6 +2,29 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { PairedSignificanceTest } from '../../src/kernel/eval/statistics/pairedSignificanceTest.ts';
 
+test('配对符号检验和符号秩检验均拒绝零样本和非法成功率，不发布显著结论', () => {
+  for (const compare of [PairedSignificanceTest.compareRates, PairedSignificanceTest.compareWilcoxonRates]) {
+    for (const [before, after, reason] of [
+      [[], [], 'EMPTY_SAMPLE'],
+      [[-0.1], [1], 'NOT_RATE'],
+      [[0], [Number.NaN], 'NOT_RATE'],
+    ] as const) {
+      const result = compare(before, after);
+      assert.ok(result.reasons.includes(reason));
+      assert.equal(result.totalPairs, 0);
+      assert.equal(result.pValue, 1);
+      assert.equal(result.sufficient, false);
+      assert.equal(result.significant, false);
+    }
+    for (const threshold of [-1, 0.5]) {
+      const bad = compare([0, 1], [1, 1], 0.05, threshold);
+      assert.ok(bad.reasons.includes('INVALID_MINIMUM_N'));
+      assert.equal(bad.significant, false);
+      assert.equal(bad.sufficient, false);
+    }
+  }
+});
+
 test('PairedSignificanceTest：完全一致时 p=1、delta=0、不显著', () => {
   const same = [1, 0, 1, 1, 0, 1, 0, 0, 1, 1];
   const result = PairedSignificanceTest.compare(same, [...same], 0.05, 5);

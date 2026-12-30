@@ -23,9 +23,19 @@ import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts
 export class SqliteStorage implements StoragePort {
   private readonly operations = new AsyncOperationQueue();
 
-  public withSessionLock<T>(_sessionId: string, operation: () => Promise<T>): Promise<T> {
-    if (this.location === ':memory:') return this.operations.run(operation);
-    return AsyncFileLock.run(this.location, async () => operation());
+  public withSessionLock<T>(sessionId: string, operation: () => Promise<T>): Promise<T> {
+    if (this.location === ':memory:') return this.operations.run(sessionId, operation);
+    return AsyncFileLock.run(this.sessionTarget(sessionId), async () => operation());
+  }
+
+  private sessionTarget(sessionId: string): string {
+    return this.location + '.' + createHash('sha256').update(sessionId).digest('hex');
+  }
+
+  /** 跨会话共享的库锁只包裹同步 SQL 访问，不覆盖上层等待的回滚与回执操作。 */
+  private async access<T>(sessionId: string, operation: () => Promise<T>): Promise<T> {
+    return this.withSessionLock(sessionId, () => this.location === ':memory:'
+      ? operation() : AsyncFileLock.run(this.location, operation));
   }
   public readonly reserveCreation?: NonNullable<StoragePort['reserveCreation']>;
   /** 适配器标识：用于端口注册与诊断日志归组（固定值 'sqlite'）。 */
@@ -47,7 +57,7 @@ export class SqliteStorage implements StoragePort {
     const DatabaseSyncImpl = SqliteStorage.loadDatabaseSync();
     this.location = filePath;
     if (filePath !== ':memory:') {
-      const lease = new FileSessionLease((id) => filePath + '.' + createHash('sha256').update(id).digest('hex'));
+      const lease = new FileSessionLease(id => this.sessionTarget(id));
       this.reserveCreation = lease.reserveCreation.bind(lease);
     }
     this.db = new DatabaseSyncImpl(filePath);
@@ -70,7 +80,7 @@ export class SqliteStorage implements StoragePort {
    * @returns 无返回值。
    */
   public async save(sessionId: string, events: readonly SessionEvent[]): Promise<void> {
-    return this.withSessionLock(sessionId, () => this.saveCommitted(sessionId, events));
+    return this.access(sessionId, () => this.saveCommitted(sessionId, events));
   }
 
   private async saveCommitted(sessionId: string, events: readonly SessionEvent[]): Promise<void> {
@@ -104,7 +114,7 @@ export class SqliteStorage implements StoragePort {
    * @throws AttestError 存档含损坏事件或序号不连续时（`STORAGE_CORRUPT`）。
    */
   public async load(sessionId: string): Promise<readonly SessionEvent[]> {
-    return this.withSessionLock(sessionId, () => this.loadCommitted(sessionId));
+    return this.access(sessionId, () => this.loadCommitted(sessionId));
   }
 
   private async loadCommitted(sessionId: string): Promise<readonly SessionEvent[]> {
@@ -146,7 +156,7 @@ export class SqliteStorage implements StoragePort {
     events: readonly SessionEvent[],
     fromCount: number,
   ): Promise<void> {
-    return this.withSessionLock(sessionId, () => this.appendCommitted(sessionId, events, fromCount));
+    return this.access(sessionId, () => this.appendCommitted(sessionId, events, fromCount));
   }
 
   private async appendCommitted(

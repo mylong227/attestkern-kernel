@@ -3,12 +3,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
-import { afterAll, beforeAll, test } from 'vitest';
+import { afterAll, beforeAll, test, vi } from 'vitest';
 import * as sdk from '../../src/index.ts';
 
-type HostKernel = Pick<sdk.AttestKernel, 'runTask' | 'deliveryReport' | 'close' | 'cancel'>;
+type HostKernel = Pick<sdk.AttestKernel, 'runTask' | 'deliveryReport' | 'close' | 'cancel'>
+  & Partial<Pick<sdk.AttestKernel, 'shutdownReport'>>;
 type Streams = { output: Writable; diagnostics: Writable; writeTimeoutMs?: number };
-type Options = { strict?: boolean; signal?: AbortSignal };
+type Options = { strict?: boolean; signal?: AbortSignal; requireAudit?: boolean; timeoutMs?: number };
 type TaskHost = { run(prompt: string, options?: Options): Promise<number> };
 const source = new URL('../../examples/ci.mjs', import.meta.url).href;
 const { CiHost } = await import(source) as {
@@ -67,6 +68,150 @@ const kernelWith = (overrides: Partial<HostKernel> = {}): HostKernel => ({
   cancel: () => undefined,
   close: async () => undefined,
   ...overrides,
+});
+
+test('强制审计必须经过真实签证与持久回执收口，后续收口失败不能被日志吞掉', async () => {
+  for (const fail of [false, true]) {
+    const root = await mkdtemp(join(workspaceRoot, 'audit-'));
+    const audited = await sdk.AttestKernel.create({
+      workspaceRoot: root,
+      model: { name: 'audit-local', generate: async () => ({ text: 'OK' }) },
+      storage: new sdk.MemoryStorage(), approvals: new sdk.DenyApproval(),
+      sandbox: new sdk.PolicySandbox({ workspaceRoot: root, allowCommands: false }),
+      receipts: { persist: true, certificates: true, issuerId: 'ci-audit' },
+      workbench: false, telemetry: false, config: { selfVerify: { enabled: false } },
+    });
+    const { lines, streams } = recording();
+    const runTask: HostKernel['runTask'] = async (...args) => {
+      const task = await audited.runTask(...args);
+      if (fail) vi.spyOn(audited.receipts!, 'flush').mockRejectedValueOnce(new Error(secret));
+      return task;
+    };
+    const host = new CiHost({
+      runTask, deliveryReport: audited.deliveryReport,
+      close: audited.close.bind(audited), cancel: audited.cancel.bind(audited),
+      shutdownReport: audited.shutdownReport.bind(audited),
+    }, streams);
+    const code = await host.run('Issue evidence.', { strict: false, requireAudit: true });
+    const last = events(lines, code);
+    assert.equal(last['certificate'], 'issued');
+    assert.equal(code, fail ? 50 : 0);
+    assert.equal(audited.shutdownReport().auditConfirmed, !fail);
+    assert.equal(audited.shutdownReport().steps.receipts, fail ? 'failed' : 'complete');
+    if (fail) {
+      assert.deepEqual(last['reasons'], ['close-failed']);
+      await assert.rejects(audited.close(), /强制审计/u);
+    }
+  }
+});
+
+test('签证核验拒绝不匹配的回执，关闭也需等待最后一次签证真正写回', async () => {
+  const root = await mkdtemp(join(workspaceRoot, 'audit-pending-'));
+  const audited = await sdk.AttestKernel.create({
+    workspaceRoot: root,
+    model: { name: 'audit-local', generate: async () => ({ text: 'OK' }) },
+    storage: new sdk.MemoryStorage(), approvals: new sdk.DenyApproval(),
+    sandbox: new sdk.PolicySandbox({ workspaceRoot: root, allowCommands: false }),
+    receipts: { persist: true, certificates: true, issuerId: 'ci-drain-certificate' },
+    workbench: false, telemetry: false, config: { selfVerify: { enabled: false } },
+  });
+  const receipts = audited.receipts!;
+  const release = Promise.withResolvers<void>();
+  try {
+    const binding = receipts.chain.summary();
+    const marker = vi.spyOn(receipts.chain, 'summary').mockReturnValue({ ...binding, issuerId: 'other' });
+    const invalid = await audited.runTask('Refuse an unrelated receipt.');
+    marker.mockRestore();
+    assert.equal(invalid.certificateIssued, undefined);
+    assert.match(invalid.certificateError ?? '', /自动签证核验未通过/u);
+    assert.equal(audited.deliveryReport(invalid).certificate, 'error');
+
+    const trust = vi.spyOn(receipts, 'trustStore').mockReturnValue({});
+    const unconfirmed = await audited.runTask('No trusted key.');
+    trust.mockRestore();
+    assert.equal(unconfirmed.certificateIssued, undefined);
+    assert.equal(audited.deliveryReport(unconfirmed).certificate, 'not-evaluated');
+
+    const entered = Promise.withResolvers<void>();
+    const flush = receipts.flush.bind(receipts);
+    vi.spyOn(receipts, 'flush').mockImplementationOnce(async () => {
+      entered.resolve();
+      await release.promise;
+      await flush();
+    });
+    const running = audited.runTask('Issue the final certificate.');
+    await entered.promise;
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    let closed = false;
+    const close = audited.close({ requireAudit: true }).then(() => { closed = true; });
+    await vi.advanceTimersByTimeAsync(100);
+    assert.equal(closed, false);
+    assert.equal(audited.shutdownReport().steps.drain, undefined);
+    release.resolve();
+    assert.equal((await running).certificateIssued, true);
+    await vi.advanceTimersByTimeAsync(100);
+    await close;
+    assert.equal(audited.shutdownReport().auditConfirmed, true);
+  } finally {
+    vi.useRealTimers();
+    release.resolve();
+    await audited.close();
+  }
+});
+
+test('缺签证或未确认落盘不允许作为强制审计成功，普通调用保留可选语义', async () => {
+  for (const requireAudit of [false, true]) {
+    for (const certificateError of [secret, undefined]) {
+      const { lines, streams } = recording();
+      const host = new CiHost(kernelWith({
+        runTask: async (_prompt, _images, _files, sessionId) => ({
+          sessionId: sessionId!, persisted: true, events: [], steps: 1, finalText: secret,
+          ...(certificateError && { certificateError }),
+        }),
+      }), streams);
+      const code = await host.run('local', { strict: false, requireAudit, timeoutMs: 3000 });
+      const last = events(lines, code);
+      assert.equal(code, requireAudit ? 50 : 0);
+      assert.equal(last['certificate'], certificateError ? 'error' : 'not-evaluated');
+      if (requireAudit) assert.deepEqual(last['reasons'], ['certificate-unconfirmed', 'audit-unconfirmed']);
+    }
+  }
+});
+
+test('CI 等待首条输出期间耗尽总时间，不得再提交任务，仍要请求关闭', async () => {
+  const { lines, streams } = recording();
+  const runTask = vi.fn(kernelWith().runTask);
+  const close = vi.fn(kernelWith().close);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    const output = new Writable({
+      write: (chunk, _encoding, done) => {
+        lines.push(String(chunk));
+        vi.setSystemTime(Date.now() + 1000);
+        done();
+      },
+    });
+    const host = new CiHost(kernelWith({ runTask, close }), { ...streams, output });
+    assert.equal(await host.run('local', { timeoutMs: 1000 }), 50);
+    assert.equal(runTask.mock.calls.length, 0);
+    assert.equal(close.mock.calls.length, 1);
+    const last = events(lines, 50);
+    assert.equal(last['phase'], 'not-dispatched');
+    assert.deepEqual(last['reasons'], ['task-not-dispatched', 'close-unconfirmed']);
+  } finally { vi.useRealTimers(); }
+});
+
+test.each(['runTask', 'close'])('CI 任务与关闭共用时限，超时标未知，不自动重发 %s', async stage => {
+  const { lines, streams } = recording();
+  const cancel = vi.fn();
+  const hanging = vi.fn(() => new Promise<never>(() => undefined));
+  const host = new CiHost(kernelWith({ cancel, [stage]: hanging }), streams);
+  const code = await host.run('local', { strict: false, timeoutMs: 40 });
+  const last = events(lines, code);
+  assert.equal(code, 50);
+  assert.equal(hanging.mock.calls.length, 1);
+  assert.equal(cancel.mock.calls.length, stage === 'runTask' ? 1 : 0);
+  assert.equal((last['reasons'] as string[])[0], stage === 'runTask' ? 'task-unconfirmed' : 'close-unconfirmed');
 });
 
 test('CI 默认离线 mock 可执行，严格模式缺少真实验证不得放行', async () => {

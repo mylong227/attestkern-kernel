@@ -134,9 +134,11 @@ export class ConfigBuilder {
   }
 
   /** 装配工具钩子（#M5）：目前只有变更追踪钩子，后续钩子在此追加注册即可。 */
-  public buildHooks(tracker: TurnDiffTrackerPort, workspaceRoot: string): ToolHookRunner {
+  public buildHooks(tracker: TurnDiffTrackerPort, workspaceRoot: string, overrides?: {
+    readonly names: readonly string[] | 'all'; readonly begin: SandboxPort['observeExtensionWrites'];
+  }): ToolHookRunner {
     const runner = new ToolHookRunner();
-    runner.add(new TurnDiffHooks(tracker, workspaceRoot).hooks());
+    runner.add(new TurnDiffHooks(tracker, workspaceRoot, overrides).hooks());
     return runner;
   }
 

@@ -153,10 +153,11 @@ class LongTasksCompare {
         const sha256 = createHash('sha256').update(bytes).digest('hex');
         const report = PairedEvaluation.summarize(JSON.parse(bytes.toString('utf8')));
         const approved = pin !== undefined && sha256 === pin;
-        process.stdout.write(JSON.stringify({ ...report, sha256, approved }) + '\n');
+        const releaseAuthorized = requireLeft && approved && report.ok && report.releaseEligible;
+        const mode = requireLeft ? 'require-left' : 'statistics-only';
+        process.stdout.write(JSON.stringify({ ...report, sha256, approved, mode, releaseAuthorized }) + '\n');
         if (!report.ok) return 2;
-        if (requireLeft && (!approved || report.left.acceptance !== 'passed'
-          || !report.left.complete || !report.right.complete)) return 1;
+        if (requireLeft) return releaseAuthorized ? 0 : 1;
         return report.safetyFailures.length || report.missing ? 1 : 0;
       } catch {
         process.stderr.write('无法读取配对验收材料，请检查输入文件及 JSON 格式。\n');

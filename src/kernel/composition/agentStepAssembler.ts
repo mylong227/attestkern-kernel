@@ -239,6 +239,7 @@ export class AgentStepAssembler {
     const calibration = security.calibratedApproval;
     return new StepToolExecutor({
       tools: runtime.tools,
+      turnDiff: runtime.turnDiff,
       toolCallTimeoutMs: tools.toolCallTimeoutMs,
       toolResourceGate: runtime.toolResourceGate,
       flags: runtime.flags,

@@ -50,7 +50,12 @@ export class WorkflowCompletion {
     }
     if (verification?.state === 'stale') reasons.push({ code: 10, reason: 'verification-stale' });
     if (result.truncated) reasons.push({ code: 10, reason: 'truncated' });
-    if (requirements.verification && !CompletionEvidence.confirmed(verification)) {
+    const detached = verification?.schemaVersion === 2 && (!CompletionEvidence.confirmed(verification) || !review?.coverageId
+      || verification.coverageId !== review.coverageId || verification.revision !== review.revision
+      || !CompletionEvidence.reviewed(review) || review.blocking !== 0);
+    const differentFiles = review?.coverageId && verification?.state === 'passed'
+      && verification.coverageId !== review.coverageId;
+    if (detached || differentFiles || (requirements.verification && !CompletionEvidence.confirmed(verification))) {
       reasons.push({ code: 10, reason: 'verification-required' });
     }
     if (mustReview && !WorkflowCompletion.reviewed(result)) reasons.push({ code: 10, reason: 'review-required' });

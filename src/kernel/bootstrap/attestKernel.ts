@@ -13,7 +13,6 @@ import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
-import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { SignedExecutionCertificate } from '../../contracts/ports/receipts/executionCertificate/signedExecutionCertificate.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { ReceiptSigner } from '../receipts/receiptChain.ts';
@@ -23,7 +22,14 @@ import type { AttestKernelAuditBundle } from './attestKernelTypes/attestKernelAu
 import type { AttestKernelAatBundle } from './attestKernelTypes/attestKernelAatBundle.ts';
 import { KernelCapabilityReader } from './kernelCapabilityReader.ts';
 import { DeliveryReport } from './deliveryReport.ts';
+import { KernelShutdown } from './kernelShutdown.ts';
+import type { RoutineSchedulerOptions } from '../../contracts/ports/schedule/routineSchedulerOptions.ts';
+import type { RoutineHost } from '../../contracts/ports/schedule/routineHost.ts';
+import type { VerificationHost } from '../../contracts/ports/runtime/completionGate/verificationHost.ts';
 import { selfVerifyCommandDetector } from '../adapters/tool/verify/selfVerifyCommandDetector.ts';
+import { SelfVerifyPolicy } from '../adapters/tool/verify/selfVerifyPolicy.ts';
+import { WorkspaceRevision } from '../adapters/workspace/workspaceRevision.ts';
+import { VerificationPlanRunner } from '../composition/verificationPlanRunner.ts';
 import type { AttestKernelCapabilities } from './attestKernelTypes/attestKernelCapabilities.ts';
 import type { AttestKernelDisclosurePack } from './attestKernelTypes/attestKernelDisclosurePack.ts';
 import type { AttestKernelDisclosureSelection } from './attestKernelTypes/attestKernelDisclosureSelection.ts';
@@ -49,7 +55,6 @@ import type { AuditDeliveryOptions } from '../receipts/auditDelivery/auditDelive
 import { DisclosurePacks } from '../receipts/disclosurePack/disclosurePacks.ts';
 import { attestKernelAssembler } from './attestKernelAssembler.ts';
 import { AttestKernelSupport } from './attestKernelSupport.ts';
-import { log } from '../util/logger.ts';
 import { A2aHost } from '../composition/a2aHost.ts';
 import { DefaultHostFacade } from '../composition/defaultHostFacade.ts';
 import type { A2aServerOptions } from '../../contracts/ports/a2aServerOptions.ts';
@@ -62,7 +67,7 @@ export class AttestKernel {
 
   /** 显式启动 A2A 1.0 HTTP 服务；绑定本内核 Agent 并纳入 close 生命周期。 */
   public serveA2a(options: Omit<A2aServerOptions, 'agent' | 'defaults' | 'hostFacade'> = {}): ReturnType<A2aHost['open']> {
-    if (this.closed !== undefined) throw new AttestError(ErrorCode.NOT_READY, '内核已关闭');
+    this.shutdown.assertOpen();
     return this.a2aHost.open(options);
   }
   /** 工作区根（工具 / 沙箱 / 存储的根）。 */
@@ -92,10 +97,11 @@ export class AttestKernel {
   /** 执行证书签名器（与回执共用；无签名器时不能签发证书）。 */
   private readonly certificateSigner: ReceiptSigner | undefined;
 
-  /** 本句柄最终生效的事件端口（已含工作台扇出与回执观察）。 */
-  private readonly events: EventPort;
-  /** close 的幂等缓存。 */
-  private closed: Promise<void> | undefined;
+  /** 受控计划执行与未决尝试对账，调用者不能直接访问内部账本。 */
+  public readonly verification: VerificationHost;
+  private readonly activeChecks = new Map<string, AbortController>();
+  private readonly shutdown: KernelShutdown;
+  private issuingCertificates = 0;
   /** 内核哨兵（M55，惰性单例）：随内核构造一次，uptimeMs = 内核存活时长。 */
   private sentinel: KernelSentinel | undefined;
 
@@ -107,7 +113,22 @@ export class AttestKernel {
     this.a2aHost = new A2aHost(this.agent, this.runtime.host ?? new DefaultHostFacade());
     this.model = parts.model;
     this.storage = parts.storage;
-    this.events = parts.events;
+    const options = this.config.selfVerify;
+    this.shutdown = new KernelShutdown(parts, this.a2aHost, {
+      checks: this.activeChecks, certificates: () => this.issuingCertificates,
+    });
+    this.verification = new VerificationPlanRunner(this.workspaceRoot, this.storage, {
+      checks: this.activeChecks, guardOpen: () => this.shutdown.assertOpen(),
+      busy: id => this.agent.runningSessionIds().includes(id) || this.agent.reservedSessionIds().includes(id),
+      revision: new WorkspaceRevision(options?.timeoutMs ?? SelfVerifyPolicy.DEFAULT_TIMEOUT_MS),
+      runner: options?.enabled ? this.runtime.verificationRunner : undefined,
+      policy: SelfVerifyPolicy.from({
+        ...(options?.maxRunsPerSession !== undefined && { maxRunsPerSession: options.maxRunsPerSession }),
+        ...(options?.cooldownMs !== undefined && { cooldownMs: options.cooldownMs }),
+        ...(options?.maxOutputBytes !== undefined && { maxOutputBytes: options.maxOutputBytes }),
+        ...(options?.timeoutMs !== undefined && { timeoutMs: options.timeoutMs }),
+      }), configuredCommand: options?.command,
+    });
     this.workbench = parts.workbench;
     this.mcp = parts.mcp;
     this.mcpServe = parts.mcpServe;
@@ -122,13 +143,34 @@ export class AttestKernel {
 
   /** 仅向宿主建议检查范围及命令，不申请权限、不派发，不写入事件或模型上下文。 */
   public planVerification(paths: readonly string[]) {
-    this.guardClosed();
+    this.shutdown.assertOpen();
     return selfVerifyCommandDetector.boundPlan(this.workspaceRoot, paths, this.config.selfVerify?.command);
+  }
+
+  /** 显式装入一个宿主驱动的调度器。打开不轮询，不隐式执行任务。close 负责停止领取和取消。 */
+  public async openRoutines(storePath: string, options: RoutineSchedulerOptions = {}): Promise<RoutineHost> {
+    this.shutdown.assertOpen();
+    if (!storePath?.trim()) throw new AttestError(ErrorCode.INVALID_ARGUMENT, '需要定时任务存储路径');
+    const { RoutineScheduler: Scheduler } = await import('../automation/routineScheduler.ts');
+    const scheduler = new Scheduler(storePath, options);
+    this.shutdown.attachRoutines(scheduler);
+    return {
+      add: routine => { this.shutdown.assertOpen(); scheduler.add(routine); },
+      remove: (name, scope) => { this.shutdown.assertOpen(); return scheduler.remove(name, scope); },
+      list: () => { this.shutdown.assertOpen(); return scheduler.list(); },
+      reconcile: (name, outcome, scope) => {
+        this.shutdown.assertOpen();
+        return scheduler.reconcile(name, outcome, scope);
+      },
+      start: (run, tickMs, scope) => { this.shutdown.assertOpen(); scheduler.start(run, tickMs, scope); },
+      tick: async (run, scope) => { this.shutdown.assertOpen(); await scheduler.tick(run, scope); },
+      stop: () => scheduler.stop(),
+    };
   }
 
   /** 只读查看检查点的覆盖范围与待核对文件。 */
   public previewRollback(sessionId: string, label?: string) {
-    this.guardClosed();
+    this.shutdown.assertOpen();
     return this.agent.previewRollback(sessionId, label);
   }
 
@@ -139,7 +181,8 @@ export class AttestKernel {
     files?: readonly FileAttachment[],
     sessionId?: string,
   ): Promise<AgentResult> {
-    this.guardClosed();
+    this.shutdown.assertOpen();
+    if (sessionId && this.activeChecks.has(sessionId)) throw new AttestError(ErrorCode.SESSION_BUSY, '会话正在验证');
     return this.issueCertificate(await this.agent.runTask(prompt, images, files, sessionId));
   }
 
@@ -150,7 +193,8 @@ export class AttestKernel {
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
   ): Promise<AgentResult> {
-    this.guardClosed();
+    this.shutdown.assertOpen();
+    if (this.activeChecks.has(sessionId)) throw new AttestError(ErrorCode.SESSION_BUSY, '会话正在验证');
     return this.issueCertificate(await this.agent.resume(sessionId, prompt, images, files));
   }
 
@@ -168,7 +212,8 @@ export class AttestKernel {
     sessionId: string,
     commands: readonly ResumeCommand[],
   ): Promise<AgentResult> {
-    this.guardClosed();
+    this.shutdown.assertOpen();
+    if (this.activeChecks.has(sessionId)) throw new AttestError(ErrorCode.SESSION_BUSY, '会话正在验证');
     return this.issueCertificate(await this.agent.resumeSuspended(sessionId, commands));
   }
 
@@ -179,12 +224,15 @@ export class AttestKernel {
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
   ): Promise<AgentResult> {
-    this.guardClosed();
+    this.shutdown.assertOpen();
     return this.issueCertificate(await this.agent.fork(sourceSessionId, prompt, images, files));
   }
 
   /** 取消在跑回合（缺省全部会话）。 */
   public cancel(reason: 'user' | 'timeout' | 'shutdown' = 'user', sessionId?: string): void {
+    for (const [id, controller] of this.activeChecks) {
+      if (sessionId === undefined || sessionId === id) controller.abort();
+    }
     this.agent.cancelCurrentRun(reason, sessionId);
   }
 
@@ -491,6 +539,7 @@ export class AttestKernel {
     if (!dir || result.persisted !== true) return result;
     const { sessionId, events } = result;
     const path = join(dir, AttestKernelSupport.certificateName(sessionId));
+    let verified = false;
     const issue = async (): Promise<void> => {
       const expected = this.storage.persistedView ? await this.storage.persistedView(sessionId, events) : events;
       const committedRoot = EventMerkle.build(expected).root;
@@ -499,7 +548,16 @@ export class AttestKernel {
         throw new AttestError(ErrorCode.CONFLICT, '会话提交版本已变化，未签发证书');
       }
       await this.receipts?.flush();
+      const receipt = this.receipts?.chain.summary();
       const signed = await this.signCertificateOf(stored, sessionId);
+      const trustStore = this.receipts?.trustStore();
+      if (receipt && trustStore && Object.hasOwn(trustStore, signed.signature.kid)) {
+        const verdict = ExecutionCertificates.verify(stored, signed, { trustStore, receipt });
+        if (!verdict.ok || !verdict.signatureChecked) {
+          throw new AttestError(ErrorCode.VERIFICATION_FAILED, '自动签证核验未通过');
+        }
+        verified = true;
+      }
       const previous = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
         if (error.code !== 'ENOENT') throw error;
         return undefined;
@@ -509,12 +567,15 @@ export class AttestKernel {
       }
       await atomicFileWriter.write(path, JSON.stringify(signed, null, 2) + '\n', { mode: 0o600, durable: true });
     };
+    this.issuingCertificates++;
     try {
       if (this.storage.withSessionLock) await this.storage.withSessionLock(sessionId, issue);
       else await AsyncFileLock.run(path, issue);
-      return result;
+      return verified ? { ...result, certificateIssued: true } : result;
     } catch (error) {
       return { ...result, certificateError: AttestKernelSupport.messageOf(error) };
+    } finally {
+      this.issuingCertificates--;
     }
   }
 
@@ -567,106 +628,14 @@ export class AttestKernel {
     return this.sentinel.report();
   }
 
-  /**
-   * 收尾（幂等）：取消在跑回合 → **drain（有界等待回合收尾，M116）** → 关 MCP 连接 →
-   * 落完回执 → 冲刷事件 → 关工作台。
-   *
-   * 顺序理由：先断外部输入（取消），再等在跑回合把尾部事件/回执落完——此前 cancel 后
-   * 立即关出口，`await close(); process.exit()` 会截断尾部持久化；然后才断远端工具（MCP），
-   * 最后才关事件出口——反过来的话，取消/工具结果会落在已经关闭的 SSE 上。
-   * drain 是**有界等待**（缺省 10s，`drainTimeoutMs` 可调，负值按 0）：超时落 warn 继续收口，
-   * 挂死回合由工具看门狗兜底——close 的契约是「尽力收尾」，不是「无限等」。
-   * 幂等语义（review-r20 P3）：同一实例多次 close 返回**同一个**收尾 promise——首次调用
-   * 的 options 恒生效，后续调用的 options 被忽略（想改 drain 上限请在首次 close 给）。
-   * @param options 收口选项（drain 上限；缺省 10,000ms）。
-   * @returns 全部资源释放完成。
-   */
+  /** 分出口报告关闭结果。强制审计还需核对本轮签证。 */
+  public shutdownReport() {
+    return this.shutdown.shutdownReport();
+  }
+
+  /** 首次调用确定策略，重复调用共享同一关闭结果。 */
   public close(options: AttestKernelCloseOptions = {}): Promise<void> {
-    this.closed ??= Promise.all([this.closeOnce(options), this.a2aHost.close()]).then(() => undefined);
-    return this.closed;
-  }
-
-  /** drain 有界等待缺省上限（毫秒）：挂死回合的兜底是工具看门狗，close 不做第二套长等待。 */
-  private static readonly DRAIN_TIMEOUT_MS_DEFAULT = 10_000;
-
-  /** drain 轮询间隔（毫秒）：取消收尾是异步协作式，轮询 runningSessionIds 清空即可。 */
-  private static readonly DRAIN_POLL_MS = 50;
-
-  /**
-   * drain：等在跑回合收尾（有界，M116）。cancel 信号到回合真正收尾之间有一段异步松绑期，
-   * 此前的 close 在松绑完成前就 flush/关出口，尾部持久化会被截断。
-   * review-r20 P2-4：双表轮询——running 之外还要等 reserve→open 的加载窗口
-   * （含 hydrate await，agentSessionRuntime.reservedIds），否则并发 runTask 的存档
-   * 加载期回合会在 flush 之后才落尾。
-   * @param timeoutMs 等待上限（毫秒，负值按 0 处理）；超时落 warn 并继续收口（不无限等）。
-   * @returns 全部在跑/预留会话已收尾（或超时放弃）。
-   */
-  private async drainRunningTurns(timeoutMs: number): Promise<void> {
-    const deadline = Date.now() + Math.max(0, timeoutMs);
-    const inFlight = (): number => this.agent.runningSessionIds().length + this.agent.reservedSessionIds().length;
-    while (inFlight() > 0) {
-      if (Date.now() >= deadline) {
-        log.warn('embed.close.drain_timeout', { sessions: inFlight() });
-        return;
-      }
-      await new Promise<void>((resolve) => setTimeout(resolve, AttestKernel.DRAIN_POLL_MS));
-    }
-  }
-
-  /** closed 后拒绝新回合（M116）：报错点名「内核已关闭」与重建出口，不落半初始化回合。 */
-  private guardClosed(): void {
-    if (this.closed !== undefined) {
-      throw new AttestError(ErrorCode.NOT_READY, `内核已关闭（close 已调用）——不能再发起 runTask/resume/fork；请重建内核实例（AttestKernel.create）`);
-    }
-  }
-
-  /**
-   * close 的实际动作（只执行一次）。
-   * @param options 收口选项（drain 上限）。
-   * @returns 全部资源释放完成。
-   */
-  private async closeOnce(options: AttestKernelCloseOptions): Promise<void> {
-    this.agent.cancelCurrentRun('shutdown');
-    await this.drainRunningTurns(options.drainTimeoutMs ?? AttestKernel.DRAIN_TIMEOUT_MS_DEFAULT);
-    try {
-      this.mcp?.bridge.close();
-    } catch (error) {
-      log.warn('embed.close.mcp_failed', { error: AttestKernelSupport.messageOf(error) });
-    }
-    try {
-      await this.mcpServe?.server.close();
-    } catch (error) {
-      log.warn('embed.close.mcp_serve_failed', { error: AttestKernelSupport.messageOf(error) });
-    }
-    // 2026-11-07 审计 P1-25：插件 worker 线程也属于内核资源——`disposeAll` 此前全仓零调用，
-    // close 后 Worker 线程仍活着（进程无法自然退出）。放在 MCP 之后、事件出口之前回收。
-    try {
-      await this.config.pluginStack?.disposeAll();
-    } catch (error) {
-      log.warn('embed.close.plugins_failed', { error: AttestKernelSupport.messageOf(error) });
-    }
-    // 2026-11-10 生命周期收尾：LSP 等常驻子进程由运行时统一释放（幂等）；
-    // 直接 Runtime.createRuntime 的嵌入方调用同一个 dispose 即可。
-    try {
-      await this.runtime.dispose?.();
-    } catch (error) {
-      log.warn('embed.close.lsp_failed', { error: AttestKernelSupport.messageOf(error) });
-    }
-    try {
-      await this.receipts?.flush();
-    } catch (error) {
-      log.warn('embed.close.receipts_failed', { error: AttestKernelSupport.messageOf(error) });
-    }
-    try {
-      await this.events.flush?.();
-    } catch (error) {
-      log.warn('embed.close.events_failed', { error: AttestKernelSupport.messageOf(error) });
-    }
-    try {
-      await this.workbench?.server.close();
-    } catch (error) {
-      log.warn('embed.close.workbench_failed', { error: AttestKernelSupport.messageOf(error) });
-    }
+    return this.shutdown.close(options);
   }
   /**
    * 一次调用装配内核的全部宿主侧能力。

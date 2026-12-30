@@ -50,6 +50,8 @@ export interface AgentResult {
   readonly persistenceError?: string | undefined;
   /** 会话已提交，但可选的自动证书未能签发。 */
   readonly certificateError?: string;
+  /** 仅在自动签证通过本地信任核验并完成持久化后标记。 */
+  readonly certificateIssued?: true;
   /**
    * 本回合是否以**挂起**收尾（R1 一等 interrupt/resume）：等待审批/提问/提权等外部裁决
    * 而暂停，不是「没做完」也不算失败。缺省 undefined/false ＝ 非挂起（兼容既有实现）。

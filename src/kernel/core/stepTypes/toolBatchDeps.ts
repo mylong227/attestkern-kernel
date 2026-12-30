@@ -1,4 +1,5 @@
 import type { RuntimeFlagsPort } from '../../../contracts/ports/runtime/runtimeFlagsPort.ts';
+import type { TurnDiffTrackerPort } from '../../../contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
 import type { ToolResourceGatePort } from '../../../contracts/ports/runtime/toolResourceGatePort.ts';
 import type { CalibrationFeed } from '../../../contracts/ports/security/calibrationFeed.ts';
 import type { DelegationChainPort } from '../../../contracts/ports/runtime/delegation/delegationChainPort.ts';
@@ -11,6 +12,7 @@ import type { ToolCapflowDeps } from './toolCapflowDeps.ts';
 export interface ToolBatchDeps {
   /** 工具端口（列举 + 执行）。 */
   readonly tools: ToolPort;
+  readonly turnDiff?: TurnDiffTrackerPort | undefined;
   /**
    * 工具调用看门狗毫秒（M19，默认 600000）：单次 JS 工具执行超过该墙钟未返回即放弃等待，
    * 补一条「看门狗超时」失败结果（挂死工具不再冻结整回合）。0 = 关闭。

@@ -122,11 +122,14 @@ test('LongTaskAgentRunner：通过/失败/异常/超时的判定与失败拆解'
       tasksDir,
       rootDir: join(root, 'runs'),
       k: 2,
-      agent: async () => ({ exitCode: null, timedOut: true, tokens: 0, wallMs: 5, transcript: 'timeout' }),
+      agent: async () => ({
+        exitCode: null, timedOut: true, tokens: 0, wallMs: 5, transcript: 'timeout', stopReason: 'wall-time-limit',
+      }),
     });
     assert.equal(timedOut.aggregate.runs, 2, 'k=2 应跑两次');
     assert.equal(timedOut.aggregate.passAt1, 0);
     assert.equal(timedOut.breakdown.timedOut, 2);
+    assert.deepEqual(timedOut.tasks[0]?.runs.map(run => run.stopReason), ['wall-time-limit', 'wall-time-limit']);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

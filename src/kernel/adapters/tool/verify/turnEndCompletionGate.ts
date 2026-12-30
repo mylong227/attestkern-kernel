@@ -25,6 +25,7 @@ export class TurnEndCompletionGate implements CompletionGate {
   private readonly workspaceRoot: string;
   /** 命令执行器。 */
   private readonly runner: TestCommandRunner;
+  private readonly dispatch: TurnEndCompletionGateDeps['dispatch'];
 
   /**
    * @param deps 策略、工作区根与可选执行器/环境。
@@ -36,6 +37,7 @@ export class TurnEndCompletionGate implements CompletionGate {
     this.priorIssue = this.budget.priorIssue.bind(this.budget);
     this.withBudget = this.budget.additional(deps.workspaceRoot, deps.policy);
     this.runner = deps.runner;
+    this.dispatch = deps.dispatch;
     this.observeRevision = deps.observeRevision;
   }
 
@@ -74,7 +76,7 @@ export class TurnEndCompletionGate implements CompletionGate {
       const before = await this.observeRevision?.(signal);
       signal?.throwIfAborted();
       const outcome = await this.runner.run(
-        command, this.workspaceRoot, this.policy.timeoutMs, this.policy.maxOutputBytes, sessionId, signal, attemptId,
+        command, this.workspaceRoot, this.policy.timeoutMs, this.policy.maxOutputBytes, sessionId, signal, attemptId, this.dispatch,
       );
       signal?.throwIfAborted();
       const after = await this.observeRevision?.(signal);
@@ -83,6 +85,9 @@ export class TurnEndCompletionGate implements CompletionGate {
       const raw = {
         ...verdict.summarize(outcome, { before, after, source: 'turn-end', narrowed: false }), remainingRuns,
       };
+      if (!this.budget.matchesAttempt(attemptId, raw)) {
+        return { verification: this.budget.mismatch('turn-end'), blocker: '[完成闸门] 验证尝试编号不匹配，请先对账。' };
+      }
       const verification = turn?.bind?.(raw) ?? raw;
       settling = true;
       await this.budget.settle(scope, runs, verification);

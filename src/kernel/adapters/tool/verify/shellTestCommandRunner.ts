@@ -17,6 +17,7 @@ import { ShellOutputComposer } from '../shell/shellOutputComposer.ts';
 import { OutputDecoder } from '../shell/outputDecoder.ts';
 import type { SandboxPort } from '../../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
+import type { VerificationDispatch } from '../../../../contracts/ports/runtime/verificationDispatch.ts';
 import type { TestRunOutcome } from '../../../../contracts/ports/runtime/testRunOutcome.ts';
 import type { VerificationReporter } from '../../../../contracts/ports/runtime/verificationReporter.ts';
 import { TestEvidenceVerdict } from './testEvidenceVerdict.ts';
@@ -60,10 +61,11 @@ export class ShellTestCommandRunner implements TestCommandRunner {
     sessionId: string,
     signal?: AbortSignal | undefined,
     attemptId = Id.id('test'),
+    dispatch?: VerificationDispatch,
   ): Promise<TestRunOutcome> {
     // 按调用期根重建沙箱：自验证的 cwd 可能是子代理隔离树，不能沿用父根边界。
     const sandbox = this.sandbox.rescope?.(cwd) ?? this.sandbox;
-    const executable = await this.prepare(sandbox, command, cwd, sessionId, signal);
+    const executable = await this.prepare(sandbox, command, cwd, sessionId, signal, dispatch);
     let evidence: ReturnType<VerificationReporter['begin']>;
     try {
       signal?.throwIfAborted();
@@ -128,6 +130,7 @@ export class ShellTestCommandRunner implements TestCommandRunner {
     cwd: string,
     sessionId: string,
     signal: AbortSignal | undefined,
+    dispatch?: VerificationDispatch,
   ): Promise<string> {
     signal?.throwIfAborted();
     if (sandbox.wrapCommand === undefined) {
@@ -136,7 +139,7 @@ export class ShellTestCommandRunner implements TestCommandRunner {
     const denied = await this.gate.gate({
       id: Id.id('verify'),
       name: TOOL_NAMES.shell,
-      arguments: { command },
+      arguments: { command, ...(dispatch && { directory: dispatch.directory, planId: dispatch.planId }) },
     }, sessionId);
     if (denied !== undefined) {
       throw new AttestError(ErrorCode.PERMISSION_DENIED, denied.error ?? '验证命令未获批准');
@@ -146,6 +149,8 @@ export class ShellTestCommandRunner implements TestCommandRunner {
       // `SandboxDecision` 是判别联合：`allowed:false` 必然携带 `reason`，无需兜底文案。
       throw new AttestError(ErrorCode.PERMISSION_DENIED, decision.reason);
     }
+    await dispatch?.assertCurrent();
+    signal?.throwIfAborted();
     return sandbox.wrapCommand(command, cwd);
   }
 }

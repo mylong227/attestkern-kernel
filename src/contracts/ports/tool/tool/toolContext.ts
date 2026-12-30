@@ -14,6 +14,8 @@ export interface ToolContext {
   /** 宿主为受限子任务绑定的父验证预算，工具参数无权指定。 */
   readonly verificationSessionId?: string;
   readonly verificationTurnId?: string;
+  /** 本次派发前已核对的回合写入路径。null 表示跟踪失效，不能据此确认覆盖。 */
+  readonly priorWritePaths?: readonly string[] | null;
   readonly workspaceRoot: string;
   /** Host-owned subprocess environment; models cannot set this through tool arguments. */
   readonly environment?: Readonly<Record<string, string>> | undefined;

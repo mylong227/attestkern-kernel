@@ -1,0 +1,20 @@
+import type { VerificationRequest } from './verificationRequest.ts';
+import type { VerificationReconciliation } from './verificationReconciliation.ts';
+import type { VerificationSummary } from './verificationSummary.ts';
+
+/** 受信宿主能力。计划声明、每项派发和对账是分开的权限。 */
+export interface VerificationHost {
+  inspectWorkspace(signal?: AbortSignal): Promise<
+    | { readonly revision: string; readonly scope: 'git-manifest' | 'workspace'; readonly reason: string }
+    | { readonly revision: undefined; readonly scope: 'unavailable'; readonly reason: string }
+  >;
+  execute(sessionId: string, request: VerificationRequest, signal?: AbortSignal): Promise<VerificationSummary>;
+  pending(sessionId: string, actor?: string): Promise<readonly {
+    readonly run: number;
+    readonly attemptId: string | undefined;
+    readonly targetId: string;
+    readonly turnId: string | undefined;
+    readonly remainingRuns: number | undefined;
+  }[]>;
+  reconcile(sessionId: string, decision: VerificationReconciliation): Promise<void>;
+}

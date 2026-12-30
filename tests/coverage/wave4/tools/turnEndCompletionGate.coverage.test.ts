@@ -41,10 +41,11 @@ class StubRunner implements TestCommandRunner {
     maxOutputBytes: number,
     sessionId: string,
     signal?: AbortSignal | undefined,
+    attemptId?: string,
   ): Promise<TestRunOutcome> {
     this.calls.push({ command, cwd, timeoutMs, maxOutputBytes, sessionId, signal });
     if (this.throwOnRun) throw this.thrown;
-    return this.outcome;
+    return { ...this.outcome, attemptId: attemptId! };
   }
 }
 

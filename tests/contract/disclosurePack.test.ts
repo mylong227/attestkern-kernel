@@ -303,6 +303,22 @@ test('披露包区分无绑定、空前缀和按会话选择性披露', async ()
   const verdict = DisclosurePacks.verify({ ...empty, receipts: [] }, { trustStore });
   assert.ok(!verdict.problems.some((problem) => problem.code === 'RECEIPT_BINDING_MISMATCH'));
   const privatePack = DisclosurePacks.build({ runs: [second], receipts: chain.export(), exportedAt });
+  const earlyEvents = [eventOf('early', 1)];
+  const earlyCertificate = ExecutionCertificates.build({
+    events: earlyEvents, issuedAt: exportedAt,
+    receipt: { issuerId: 'disclose-issuer', receiptCount: 0, tailHash: ReceiptChain.GENESIS },
+  });
+  // 空前缀绑定创世值，但没有任何可用的包含证明，不能据此证明该会话参与了私有链。
+  const early = { events: earlyEvents, indices: [0], certificate: earlyCertificate };
+  const snapshots = DisclosurePacks.build({
+    runs: [early, second], receipts: chain.export(), exportedAt,
+  });
+  assert.equal(snapshots.sessions[0]?.certificate.receipt?.receiptCount, 0);
+  assert.equal(snapshots.sessions[0]?.certificate.receipt?.tailHash, ReceiptChain.GENESIS);
+  assert.deepEqual(snapshots.sessions[0]?.receiptDisclosures, []);
+  const noMember = DisclosurePacks.verify(snapshots, { trustStore });
+  assert.equal(noMember.ok, false);
+  assert.ok(noMember.problems.some(problem => problem.code === 'RECEIPT_BINDING_MISMATCH'));
   const combined = { ...mixed, sessions: [mixed.sessions[0]!, privatePack.sessions[0]!] };
   assert.equal(DisclosurePacks.verify(combined, { trustStore }).ok, true);
 });

@@ -44,7 +44,8 @@ test('重启后未结算的尝试必须对账，其他执行者仍可使用同�
     const sibling = { ...request, actor: 'sibling' };
     assert.equal((await budget.claim(sibling, policy(3))).runs, 2);
     await assert.rejects(budget.settle(sibling, 1, settled), { code: 'CONFLICT' });
-    await budget.settle(request, 1, settled);
+    await assert.rejects(budget.settle(request, 1, settled), { code: 'CONFLICT' });
+    await budget.settle(request, 1, { ...settled, attemptId: attempt.attemptId });
     await assert.rejects(budget.settle(request, 1, settled), { code: 'CONFLICT' });
     const last = await budget.claim({ ...request, turnId: 'second' }, policy(3));
     assert.equal(last.runs, 3);
@@ -65,7 +66,7 @@ test('持久化预算按并发占用释放容量，旧会话的已用额度不�
     const request = { ...scope, owner: 'u' + i };
     const attempt = await budget.claim(request, policy(1));
     assert.equal(attempt.reason, undefined);
-    await budget.settle(request, attempt.runs, settled);
+    await budget.settle(request, attempt.runs, { ...settled, attemptId: attempt.attemptId! });
   }
   assert.equal((await budget.claim({ ...scope, owner: 'u0' }, policy(1))).reason, 'budget-exhausted');
   assert.deepEqual(await storage.listSessions(), ['visible']);
@@ -219,7 +220,7 @@ test('候选代码验证无归属、取消和超额时不派发，明确拒绝�
     calls.push(owner);
     assert.ok(attempt && signal);
     if (calls.length === 1) throw new Error('denied');
-    return { timedOut: false, output: '', exitCode: 0 };
+    return { timedOut: false, output: '', exitCode: 0, attemptId: attempt };
   } }, budget, { root: 'root', policy: policy(2) });
   const results: (boolean | undefined)[] = [];
   const run = (signal: AbortSignal) => reward.cycle(scope.owner, {
@@ -293,7 +294,7 @@ test('长驻工具实例释放回合视图，已保存的失败不能因此清�
   const root = process.cwd();
   let count = 0;
   const runner: TestCommandRunner = {
-    run: async () => { count++; return { exitCode: 1, output: 'failed', timedOut: false }; },
+    run: async (...args) => { count++; return { exitCode: 1, output: 'failed', timedOut: false, attemptId: args[6]! }; },
   };
   const port = new SelfVerifyingToolPort({
     name: 'fixture', list: () => [], execute: async call => ({ callId: call.id, ok: true }),

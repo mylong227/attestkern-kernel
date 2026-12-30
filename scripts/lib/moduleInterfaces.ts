@@ -37,7 +37,7 @@ export const moduleInterfaces = {
   'src/kernel/context/install/memory.ts': install,
   'src/kernel/context/install/search.ts': install,
   'src/kernel/util/api/intents.ts': { consumers: ['persistence'] },
-  'src/kernel/core/api/rewind.ts': { consumers: ['persistence'] },
+  'src/kernel/core/api/rewind.ts': { consumers: ['persistence', 'composition'] },
   'src/kernel/util/api/verifyCommand.ts': { consumers: ['evaluation-ops', 'extensions-autonomy'] },
   'src/kernel/core/api/toolResults.ts': { consumers: ['policy-safety'] },
   'src/kernel/core/api/approval.ts': { consumers: ['tools'] },

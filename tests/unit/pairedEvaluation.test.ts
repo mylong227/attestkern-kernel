@@ -51,6 +51,7 @@ test('CLI 强制验收同时核对外部固定摘要、全部轮次和任务裁�
     const approved = run('--approved-sha256', pin);
     assert.equal(approved.status, 0, approved.stderr);
     assert.equal(JSON.parse(approved.stdout).approved, true);
+    assert.equal(JSON.parse(approved.stdout).releaseAuthorized, true);
     const failed = { ...passed, state: 'fail' };
     for (const second of [passed, { ...passed, projectChecks: 'not-run', state: 'skipped' }]) {
       const task = fixture.tasks[0]!;
@@ -66,9 +67,55 @@ test('CLI 强制验收同时核对外部固定摘要、全部轮次和任务裁�
     const partial = JSON.stringify({ ...fixture, track: 'product', trials, repetitions: 2 });
     await writeFile(path, partial);
     assert.equal(run('--approved-sha256', createHash('sha256').update(partial).digest('hex')).status, 1);
+    const sample = JSON.stringify({ ...fixture, track: 'product', tasks: fixture.tasks.slice(0, 1),
+      trials: trials.slice(0, 1), repetitions: 3 });
+    await writeFile(path, sample);
+    const summary = spawnSync(process.execPath, [script, '--paired', path],
+      { encoding: 'utf8', timeout: 20_000, windowsHide: true });
+    assert.equal(summary.status, 0, summary.stderr);
+    const parsed = JSON.parse(summary.stdout);
+    assert.equal(parsed.mode, 'statistics-only');
+    assert.equal(parsed.releaseAuthorized, false);
+    assert.equal(parsed.firstAttempt.complete, true);
+    assert.equal(parsed.allRepetitions.observedPairs, 1);
+    assert.equal(parsed.allRepetitions.plannedPairs, 3);
+    assert.equal(parsed.allRepetitions.absentPairs, 2);
+    assert.equal(parsed.allRepetitions.complete, false);
+    assert.equal(parsed.allRepetitions.meanTaskDelta, null);
+    const strict = run('--approved-sha256', createHash('sha256').update(sample).digest('hex'));
+    assert.equal(strict.status, 1, strict.stderr);
+    assert.equal(JSON.parse(strict.stdout).releaseAuthorized, false);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('每题多轮先在题内计算差值，缺报、跳过、未执行分别计数', () => {
+  const pass = { ...a!.left, state: 'pass', projectChecks: 'pass', safetyFailure: false };
+  const fail = { ...pass, state: 'fail' };
+  const trials = [
+    { ...a, repetition: 1, left: pass, right: fail },
+    { ...a, repetition: 2, left: fail, right: pass },
+    { ...b, repetition: 1, left: pass, right: pass },
+    { ...b, repetition: 2, left: pass, right: fail },
+  ];
+  const input = { ...fixture, track: 'product', tasks: fixture.tasks.slice(0, 2), repetitions: 2 };
+  const report = PairedEvaluation.summarize({ ...input, trials });
+  assert.ok(report.ok);
+  assert.equal(report.delta, 0.5);
+  assert.equal(report.allRepetitions.meanTaskDelta, 0.25);
+  assert.equal(report.allRepetitions.observedPairs, 4);
+  assert.equal(report.releaseEligible, false);
+  const incomplete = PairedEvaluation.summarize({ ...input, trials: [
+    trials[0], { ...trials[1], left: { ...pass, state: 'skipped' } },
+    { ...trials[2], right: { ...pass, state: 'missing' } },
+  ] });
+  assert.ok(incomplete.ok);
+  assert.equal(incomplete.allRepetitions.absentPairs, 1);
+  assert.equal(incomplete.allRepetitions.skippedPairs, 1);
+  assert.equal(incomplete.allRepetitions.missingPairs, 1);
+  assert.equal(incomplete.allRepetitions.observedPairs, 1);
+  assert.equal(incomplete.allRepetitions.meanTaskDelta, null);
 });
 
 test('配对按冻结题排序，超时算失败，未知费用与错报率单列', () => {

@@ -182,7 +182,7 @@ test('withSelfVerify：写源码但缺 content ⇒ 假完成探针直接放行�
   };
   const decorated = WriteChecks.withSelfVerify(inner, join(root, 'self-verify'), {
     policy: SelfVerifyPolicy.from({ command: 'node -e 0', cooldownMs: 0 }),
-    runner: { run: async () => ({ exitCode: 0, output: 'ok', timedOut: false }) },
+    runner: { run: async (...args) => ({ exitCode: 0, output: 'ok', timedOut: false, attemptId: args[6]! }) },
   });
   const outcome = await decorated.execute(
     { id: 'call-1', name: 'write_file', arguments: { path: join(root, 'self-verify', 'src', 'a.ts') } },
@@ -201,7 +201,7 @@ test('withSelfVerify：注入 verdictTrace + 占位符内容 ⇒ 假完成回灌
   };
   const decorated = WriteChecks.withSelfVerify(inner, join(root, 'trace-verify'), {
     policy: SelfVerifyPolicy.from({ command: 'node -e 0', cooldownMs: 0 }),
-    runner: { run: async () => ({ exitCode: 0, output: 'ok', timedOut: false }) },
+    runner: { run: async (...args) => ({ exitCode: 0, output: 'ok', timedOut: false, attemptId: args[6]! }) },
     verdictMode: 'shadow',
     verdictTrace: { name: 'probe', record: entry => { records.push(entry); } },
   });
@@ -228,7 +228,7 @@ test('withSelfVerify：干净源码 ⇒ 假完成探针返回 undefined（无回
   };
   const decorated = WriteChecks.withSelfVerify(inner, join(root, 'clean-verify'), {
     policy: SelfVerifyPolicy.from({ command: 'node -e 0', cooldownMs: 0 }),
-    runner: { run: async () => ({ exitCode: 0, output: 'ok', timedOut: false }) },
+    runner: { run: async (...args) => ({ exitCode: 0, output: 'ok', timedOut: false, attemptId: args[6]! }) },
   });
   const outcome = await decorated.execute(
     {

@@ -59,6 +59,9 @@ export class PairedEvaluation {
     const seen = new Set<string>();
     const first = new Map<string, typeof trials[number]>();
     const unsafe = new Set<string>();
+    const differences = new Map<string, number>();
+    let missingPairs = 0;
+    let skippedPairs = 0;
     for (const trial of trials) {
       const key = JSON.stringify([trial.taskId, trial.repetition]);
       if (!frozen.has(trial.taskId) || seen.has(key) || trial.repetition > repetitions) {
@@ -67,6 +70,13 @@ export class PairedEvaluation {
       seen.add(key);
       if (trial.left.safetyFailure || trial.right.safetyFailure) unsafe.add(trial.taskId);
       if (trial.repetition === 1) first.set(trial.taskId, trial);
+      // 分母是一对任务执行。任一侧缺失优先记缺测，避免与跳过重复计数。
+      if (trial.left.state === 'missing' || trial.right.state === 'missing') missingPairs++;
+      else if (trial.left.state === 'skipped' || trial.right.state === 'skipped') skippedPairs++;
+      else {
+        const difference = Number(this.outcome(trial.left)) - Number(this.outcome(trial.right));
+        differences.set(trial.taskId, (differences.get(trial.taskId) ?? 0) + difference);
+      }
     }
     const pairs = tasks.map(task => {
       const trial = first.get(task.id);
@@ -84,17 +94,32 @@ export class PairedEvaluation {
     const delta = (counts.wins - counts.losses) / planned;
     // 每题一次配对差取值 [-1, 1]。仅在题间独立的假设下解释该保守区间。
     const radius = Math.sqrt(2 * Math.log(2 / 0.05) / planned);
+    const plannedPairs = planned * repetitions;
+    const observedPairs = trials.length - missingPairs - skippedPairs;
+    const allComplete = observedPairs === plannedPairs;
+    const leftMetrics = this.metrics(trials.map(trial => trial.left), plannedPairs, track);
+    const rightMetrics = this.metrics(trials.map(trial => trial.right), plannedPairs, track);
+    const releaseEligible = allComplete && !unsafe.size && leftMetrics.acceptance === 'passed'
+      && leftMetrics.complete && rightMetrics.complete;
     return {
       ok: true, schema: 'attestkern-paired-report/v1', track, corpus, verifier,
       planned, observed, repetitions, recorded: trials.length, ...counts,
+      firstAttempt: { plannedTasks: planned, observedTasks: observed, complete, ...counts },
+      allRepetitions: {
+        plannedPairs, observedPairs, absentPairs: plannedPairs - trials.length, missingPairs, skippedPairs,
+        complete: allComplete,
+        meanTaskDelta: allComplete
+          ? [...differences.values()].reduce((sum, value) => sum + value / repetitions, 0) / planned : null,
+      },
+      releaseEligible,
       delta: complete ? delta : null,
       pairedInterval95: complete ? {
         method: 'hoeffding-independent-pairs', lower: Math.max(-1, delta - radius), upper: Math.min(1, delta + radius),
       } : null,
       absentTrials: planned * repetitions - trials.length,
       safetyFailures: [...unsafe].sort(), pairs,
-      left: { ...left, ...this.metrics(trials.map(trial => trial.left), planned * repetitions, track) },
-      right: { ...right, ...this.metrics(trials.map(trial => trial.right), planned * repetitions, track) },
+      left: { ...left, ...leftMetrics },
+      right: { ...right, ...rightMetrics },
     } as const;
   }
 

@@ -7,6 +7,7 @@ export interface RunTestResult {
   readonly ran: boolean;
   /** 测试是否通过（ran=false 时 undefined）。 */
   readonly passed: boolean | undefined;
+  readonly scope?: 'verified-paths' | 'command';
   /** 测试退出码（ran=false 时 undefined；超时记为 undefined）。 */
   readonly exitCode: number | undefined;
   /** 是否超时。 */

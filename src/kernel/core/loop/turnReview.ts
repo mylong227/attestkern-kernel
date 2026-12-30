@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { VerificationScope } from '../../../foundation/verificationScope.ts';
 import type { ReviewSummary } from '../../../contracts/ports/runtime/completionGate/reviewSummary.ts';
 import { CancelledError } from '../../../foundation/cancelledError.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
@@ -74,7 +75,8 @@ export class TurnReview {
         });
       } else {
         this.record(claim, {
-          ...detail, revision, state: report.findings.length ? 'findings' : 'completed',
+          ...detail, revision, coverageId: VerificationScope.paths([...postimages!.keys()]),
+          state: report.findings.length ? 'findings' : 'completed',
           coverage: 'complete', reason: 'reviewed-patch',
         });
       }

@@ -10,6 +10,7 @@ export interface ReviewSummary {
   readonly reason: string;
   readonly revision?: string;
   readonly patchId?: string;
+  readonly coverageId?: string;
   readonly reviewer?: ReviewReport['reviewer'];
   readonly severities?: Readonly<Record<ReviewSeverity, number>>;
   readonly findings?: number;

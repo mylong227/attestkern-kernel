@@ -18,6 +18,12 @@ import { ConfigFile } from '../../src/kernel/config/configFile.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
 import { ConfigPathResolver } from '../../src/kernel/config/configPathResolver.ts';
 import { ConfigFieldGuard } from '../../src/kernel/config/configError/configFieldGuard.ts';
+import { AttestConfigInput } from '../../src/kernel/bootstrap/attestConfigInput.ts';
+import { AttestKernel } from '../../src/kernel/bootstrap/attestKernel.ts';
+import { ConfigSliceFieldGuard } from '../../src/kernel/config/configError/configSliceFieldGuard.ts';
+import { turnLimitsSlice } from '../../src/kernel/config/slices/turnLimitsSlice.ts';
+import { WorkspaceTrust } from '../../src/kernel/config/workspaceTrust.ts';
+import { ENV } from '../../src/contracts/ports/config/envName.ts';
 import { PluginStackAssembler } from '../../src/kernel/config/pluginStackAssembler.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
@@ -52,6 +58,68 @@ const withDir = (run: (dir: string) => void): void => {
     rmSync(dir, { recursive: true, force: true });
   }
 };
+
+test('嵌入配置拒绝继承隔离策略、非普通对象、隐藏键与非法字段值', () => {
+  const sdk = new AttestConfigInput();
+  const inherited = Object.setPrototypeOf({}, { minimumIsolation: {} });
+  assert.throws(() => sdk.resolve(inherited, {}), /必须由宿主直接声明/u);
+  const indirect = Object.setPrototypeOf({}, { maxSteps: 1 });
+  assert.throws(() => sdk.resolve({ config: indirect }, {}), /必须是配置对象/u);
+  const hidden = Object.defineProperty({}, 'maxSteps', { value: 2, enumerable: false });
+  const symbol = { [Symbol('hidden')]: true, maxSteps: 1 };
+  for (const config of [hidden, symbol]) {
+    assert.throws(() => sdk.resolve({ config }, {}), /未知或不可枚举/u);
+  }
+  assert.throws(() => sdk.resolve({ config: { auditRecords: null as never } }, {}), /auditRecords/u);
+  assert.throws(() => sdk.resolve({ config: { auditPrincipal: 42 as never } }, {}), /auditPrincipal/u);
+});
+
+test('配置切片根错误保留字段定位，审计开关由启动切片拒绝字符串', async () => {
+  assert.deepEqual(turnLimitsSlice.issuePaths(null), ['<root>']);
+  assert.throws(() => ConfigSliceFieldGuard.parse(turnLimitsSlice.schema, []), /<root>/u);
+  const workspaceRoot = workspaceOf();
+  try {
+    await assert.rejects(AttestKernel.create({
+      workspaceRoot, workbench: false, telemetry: false, receipts: false, config: { auditRecords: 'false' as never },
+    }), /auditRecords/u);
+  } finally { rmSync(workspaceRoot, { recursive: true, force: true }); }
+});
+
+test('嵌入配置来源标记区分环境和宿主，工作区不能擅自改变审批挂起策略', () => {
+  const sdk = new AttestConfigInput();
+  const env = { [ENV.maxSteps]: '4', [ENV.intentPolicy]: 'shadow' };
+  const input = sdk.resolve({ providerPresets: [] }, env);
+  assert.deepEqual(input.configPart.providerPresets, []);
+  assert.equal(input.maxSteps, 4);
+  assert.equal(input.sources.maxSteps, 'env');
+  assert.equal(input.sources.intentPolicy, 'env');
+  const override = sdk.resolve({ maxSteps: 1, config: { maxSteps: 3 } }, env);
+  assert.equal(override.maxSteps, 1);
+  assert.equal(override.sources.maxSteps, 'host');
+  withDir(workspace => {
+    const projectPath = join(workspace, 'attestkern.json');
+    const layer = { approvalSuspend: true };
+    writeFileSync(projectPath, JSON.stringify(layer));
+    const decision = WorkspaceTrust.resolve({ workspace, projectPath, userHomedir: workspace, grant: false });
+    assert.equal(decision.ignored.find(item => item.key === 'approvalSuspend')?.summary, 'true');
+    assert.deepEqual(WorkspaceTrust.filter(layer, 'project', decision), {});
+  });
+});
+
+test('显式安装插件后找不到目录，不产生幽灵服务，延迟加载可重复收口', async () => {
+  const dir = workspaceOf();
+  try {
+    const stack = new PluginStackAssembler().assemble(
+      configOf(dir, { enabled: true, dir: 'absent' }), toolsStub, sandboxStub,
+    );
+    assert.ok(stack);
+    try {
+      assert.deepEqual(await stack.loadInstalled(), []);
+      assert.deepEqual(stack.names(), []);
+      assert.deepEqual(await stack.loadInstalled(), []);
+    } finally { await stack.disposeAll(); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
 
 test('R4/p07-4：mcpServers[*].args 必须是字符串数组', () => {
   const server = (args: unknown): Record<string, unknown> => ({

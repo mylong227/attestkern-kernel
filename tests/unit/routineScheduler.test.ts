@@ -89,6 +89,9 @@ test('RoutineScheduler：interval 到期、跨 scope 隔离与持久化', () => 
     scheduler.markRun('server-job', 1_000_000, 'server');
     assert.equal(scheduler.runDue(1_100_000, 'server').length, 0);
     assert.equal(scheduler.runDue(1_600_000, 'server').length, 1);
+    // 重复安装同一定义保留执行时间。更换 prompt 则是未执行过的新定义。
+    scheduler.add(scheduler.list().find(item => item.name === 'server-job')!);
+    assert.equal(scheduler.list().find((item) => item.name === 'server-job')?.lastRun, 1_000_000);
     scheduler.add({
       name: 'server-job',
       prompt: 'updated',
@@ -96,7 +99,8 @@ test('RoutineScheduler：interval 到期、跨 scope 隔离与持久化', () => 
       schedule: { kind: 'interval', minutes: 5 },
       scope: 'server',
     });
-    assert.equal(scheduler.list().find((item) => item.name === 'server-job')?.lastRun, 1_000_000);
+    assert.equal(scheduler.list().find((item) => item.name === 'server-job')?.lastRun, undefined);
+    assert.equal(scheduler.runDue(1_100_000, 'server').length, 1);
     assert.match(readFileSync(store, 'utf8'), /server-job/u);
     assert.throws(() =>
       scheduler.add({
@@ -200,10 +204,11 @@ test('旧写入者改参却保留租约时，派发和结算仍核对配置', as
 
 test('租约到期后不提交任务结果，也不派发仍在排队的任务', async () => {
   const root = mkdtempSync(join(tmpdir(), 'lease-expiry-'));
-  const scheduler = new RoutineScheduler(join(root, 'routines.json'), { leaseMs: 1_000, concurrency: 1 });
-  for (const name of ['first', 'waiting']) {
-    scheduler.add({ name, prompt: 'inert', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 } });
-  }
+  const store = join(root, 'routines.json');
+  const scheduler = new RoutineScheduler(store, { leaseMs: 1_000, concurrency: 1 });
+  // 排队项已不提前认领。保留旧版批量认领后进程中断、排队租约过期的恢复场景。
+  const first = { name: 'first', prompt: 'inert', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 } };
+  writeFileSync(store, JSON.stringify({ routines: [first, { ...first, name: 'waiting', leaseId: 'old', leaseUntil: 1 }] }));
   vi.useFakeTimers({ toFake: ['Date'] });
   try {
     const calls: string[] = [];
@@ -502,7 +507,7 @@ test('旧版租约没有尝试次数时，过期先对账，失败仍按首次�
     await scheduler.tick(run);
     assert.equal(run.mock.calls.length, 0);
     assert.match(scheduler.list()[0]?.reconcileRequired ?? '', /old-lease/u);
-    assert.ok(scheduler.reconcile('legacy', { ok: false, failure: 'temporary', at: 102 }));
+    assert.ok(scheduler.reconcile('legacy', { attemptId: 'old-lease', ok: false, failure: 'temporary', at: 102 }));
     const retry = scheduler.list()[0]?.nextAttemptAt;
     assert.ok(retry !== undefined && retry > 102);
     // 模拟旧版写入者不保留 attemptCount。续租与收尾都要兼容这一记录。
@@ -553,7 +558,7 @@ test('RoutineScheduler：批量 tick 只做认领与提交两次落盘', async (
   const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-batch-'));
   try {
     const store = join(root, 'routines.json');
-    const scheduler = new RoutineScheduler(store);
+    const scheduler = new RoutineScheduler(store, { concurrency: 10 });
     for (let index = 0; index < 10; index += 1) {
       scheduler.add({
         name: `batch-${String(index)}`,
@@ -886,7 +891,7 @@ test('RoutineScheduler：完成写回失败进入待对账，不因租约过期�
     assert.equal(effects, 1, '结果未知期间不得再次执行');
     const row = scheduler.list()[0];
     assert.equal(typeof row?.reconcileRequired, 'string');
-    assert.equal(scheduler.reconcile('pay', { ok: true, at: startedAt + 1001 }), true);
+    assert.equal(scheduler.reconcile('pay', { attemptId: row!.attemptId!, ok: true, at: startedAt + 1001 }), true);
     const reconciled = scheduler.list()[0];
     assert.equal(reconciled?.reconcileRequired, undefined);
     assert.equal(reconciled?.lastRun, startedAt + 1001);
@@ -1041,7 +1046,7 @@ test('RoutineScheduler：续租只更新本次认领的任务，其他作用域�
   }
 });
 
-test('RoutineScheduler：续租写入失败时中止执行，正常返回的任务仍可完成', async () => {
+test('RoutineScheduler：续租写入失败时中止执行，正常返回也需对账才能确认完成', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-heartbeat-'));
   const save = vi.spyOn(RoutineStore.prototype, 'saveAsync');
   try {
@@ -1057,6 +1062,12 @@ test('RoutineScheduler：续租写入失败时中止执行，正常返回的任�
       reason = signal.reason;
     }, 'server');
     assert.equal(reason, 'renew-failed');
+    const pending = scheduler.list()[0]!;
+    assert.equal(pending.lastRun, undefined);
+    assert.ok(pending.reconcileRequired);
+    assert.equal(pending.nextAttemptAt, undefined);
+    assert.equal(scheduler.runDue(Date.now() + 60_000, 'server').length, 0);
+    assert.ok(scheduler.reconcile('heartbeat', { attemptId: pending.attemptId, ok: true }, 'server'));
     const completed = scheduler.list()[0];
     assert.equal(typeof completed?.lastRun, 'number');
     assert.equal(completed?.leaseId, undefined);
@@ -1083,6 +1094,14 @@ test('RoutineScheduler：续租读到其他租约时拒绝写入，仍持有原�
       await vi.waitFor(() => assert.ok(signal.aborted), { timeout: 5000 });
       return Promise.reject(signal.reason);
     });
+    const pending = scheduler.list()[0]!;
+    assert.equal(pending.lastRun, undefined);
+    assert.ok(pending.reconcileRequired);
+    assert.equal(pending.nextAttemptAt, undefined);
+    assert.equal(scheduler.runDue(Date.now() + 60_000).length, 0);
+    assert.ok(scheduler.reconcile('stale', {
+      attemptId: pending.attemptId, ok: false, failure: 'routine 租约已丢失',
+    }));
     const failed = scheduler.list()[0];
     assert.equal(failed?.lastFailure, 'routine 租约已丢失');
     assert.equal(failed.leaseId, undefined);
@@ -1104,7 +1123,10 @@ test('RoutineScheduler：已失去的租约不能续期，迟到结果不覆盖�
     });
     let reason: unknown;
     await scheduler.tick(async (claimed, signal) => {
-      other.markRun(claimed.name, 1, 'server');
+      // 模拟其他持有者已写回。新的 markRun 拒绝没有原尝试归属的接管。
+      assert.throws(() => other.markRun(claimed.name, 1, 'server'), { code: ErrorCode.CONFLICT });
+      writeFileSync(path, JSON.stringify({ routines: [{ ...claimed, lastRun: 1, leaseId: undefined,
+        leaseUntil: undefined, occurrenceId: undefined, attemptId: undefined, idempotencyKey: undefined }] }));
       await vi.waitFor(() => assert.ok(signal.aborted), { timeout: 5000 });
       reason = signal.reason;
       return Promise.reject(reason);
@@ -1262,7 +1284,11 @@ test('RoutineScheduler：认领与收尾内部异常被隔离，不执行未认�
 
     // 另一方已完成并清除了租约。本轮的旧结果不得覆盖实际写入的时间。
     const other = new RoutineScheduler(store);
-    await scheduler.tick(async () => { other.markRun('claim-failure', 1); });
+    await scheduler.tick(async claimed => {
+      assert.throws(() => other.markRun('claim-failure', 1), { code: ErrorCode.CONFLICT });
+      writeFileSync(store, JSON.stringify({ routines: [{ ...claimed, lastRun: 1, leaseId: undefined,
+        leaseUntil: undefined, occurrenceId: undefined, attemptId: undefined, idempotencyKey: undefined }] }));
+    });
     assert.equal(scheduler.list()[0]?.lastRun, 1);
     await tickWithFailedCompletion(scheduler);
     assert.equal(scheduler.list()[0]?.lastRun, 1);
@@ -1372,7 +1398,7 @@ test('RoutineScheduler：reconcile 参数/状态 fail-closed，失败对账按�
       assert.equal(typeof scheduler.list()[0]?.reconcileRequired, 'string');
       const occurrenceBefore = scheduler.list()[0]!.occurrenceId;
       assert.equal(typeof occurrenceBefore, 'string');
-      assert.equal(scheduler.reconcile('charge', { ok: false, failure: 'transient', at: 11_001 }), true);
+      assert.equal(scheduler.reconcile('charge', { attemptId: scheduler.list()[0]!.attemptId!, ok: false, failure: 'transient', at: 11_001 }), true);
       const retry = scheduler.list()[0]!;
       assert.equal(retry.terminalFailure, undefined);
       assert.equal(retry.occurrenceId, occurrenceBefore);
@@ -1390,7 +1416,7 @@ test('RoutineScheduler：reconcile 参数/状态 fail-closed，失败对账按�
       assert.throws(() => scheduler.reconcile('charge', {
         ok: true, at: retryAt - 1,
       }), /不得早于/u);
-      assert.equal(scheduler.reconcile('charge', { ok: false, failure: 'permanent', at: retryAt + 1_001 }), true);
+      assert.equal(scheduler.reconcile('charge', { attemptId: awaiting.attemptId!, ok: false, failure: 'permanent', at: retryAt + 1_001 }), true);
       const terminal = scheduler.list()[0]!;
       assert.equal(terminal.terminalFailure, 'permanent');
       assert.equal(terminal.occurrenceId, undefined);

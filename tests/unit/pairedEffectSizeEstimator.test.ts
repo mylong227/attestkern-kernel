@@ -3,6 +3,18 @@ import { test } from 'vitest';
 import { PairedEffectSizeEstimator } from '../../src/kernel/eval/statistics/pairedEffectSizeEstimator.ts';
 import { EvalReleaseGate } from '../../src/kernel/eval/statistics/evalReleaseGate.ts';
 
+test('正负方向完全抵消时均值为零且方差非零，无效随机种子回到可复算的默认区间', () => {
+  const baseline = [0, 1, 0.5, 0.5];
+  const candidate = [1, 0, 0, 1];
+  const result = PairedEffectSizeEstimator.estimate(baseline, candidate);
+  assert.equal(result.cohensDz, 0);
+  assert.equal(result.tStatistic, 0);
+  assert.equal(result.tPValue, 1);
+  assert.equal(result.cliffsDelta, 0);
+  assert.ok(result.cohensDzCI[0] < 0 && result.cohensDzCI[1] > 0);
+  assert.deepEqual(PairedEffectSizeEstimator.estimate(baseline, candidate, Number.NaN), result);
+});
+
 test("Cohen's dz 与 Cliff's delta 手工计算一致，区间包含点估计", () => {
   const baseline = [0, 0, 0, 1, 1];
   const candidate = [1, 1, 0, 1, 0];

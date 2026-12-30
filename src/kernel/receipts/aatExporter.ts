@@ -204,10 +204,13 @@ export class AatExporter {
         const verification = Shape.isObject(payload['verification']) ? payload['verification'] : {};
         const review = Shape.isObject(payload['review']) ? payload['review'] : {};
         const phase = payload['phase'];
-        const failed = phase === 'exception' || verification['state'] === 'failed' || review['state'] === 'error';
+        // 旧记录可缺少阶段，只能交由宿主核对。缺失结构、未知版本或非法阶段不能被标记为成功。
+        const failed = payload['schemaVersion'] !== 1
+          || (phase !== undefined && phase !== 'returned' && phase !== 'interrupted')
+          || verification['state'] === 'failed' || review['state'] === 'error';
         return {
           timestamp: event.timestamp, actionType: 'lifecycle', recordPhase: 'post_execution',
-          outcome: failed ? 'failure' : phase === 'interrupted' ? 'escalated' : 'success',
+          outcome: failed ? 'failure' : phase === 'returned' ? 'success' : 'escalated',
           actionDetail: {
             event: 'turn_verification', scope: 'turn-summary', turn_id: payload['turnId'] ?? null,
             phase: phase ?? null, attempt_id: verification['attemptId'] ?? null, plan_id: verification['planId'] ?? null,

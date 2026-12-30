@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import { WriteOwnership } from '../../../foundation/writeOwnership.ts';
+import { VerificationScope } from '../../../foundation/verificationScope.ts';
 import { normalize, sep } from 'node:path';
 import { lstatSync } from 'node:fs';
 import type { TurnDiffTrackerPort } from '../../../contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
+import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { ToolHookContext } from '../../../contracts/ports/tool/toolHook/toolHookContext.ts';
 import type { ToolHooks } from '../../../contracts/ports/tool/toolHook/toolHooks.ts';
 import { FILE_WRITE_TOOL_NAMES, MUTATING_TOOL_NAMES, TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
@@ -42,12 +44,18 @@ export class TurnDiffHooks {
   /** 工作区边界守卫（词法 + realpath 双重判定，拦 symlink 逃逸）。 */
   private readonly guard: WorkspaceGuard;
   private readonly files = new BoundedFileObserver();
+  private readonly observations = new WeakMap<ToolHookContext, NonNullable<ReturnType<
+    NonNullable<SandboxPort['observeExtensionWrites']>
+  >>>();
 
   public constructor(
     /** 变更追踪端口：基线/写入结果经它记入回合 diff（**基线的唯一事实源**）。 */
     private readonly tracker: TurnDiffTrackerPort,
     /** 工作区根目录（相对路径拼接基准）。 */
     workspaceRoot: string,
+    private readonly overrides?: {
+      readonly names: readonly string[] | 'all'; readonly begin: SandboxPort['observeExtensionWrites'];
+    },
   ) {
     this.guard = new WorkspaceGuard(workspaceRoot);
   }
@@ -57,14 +65,34 @@ export class TurnDiffHooks {
    */
   public hooks(): ToolHooks {
     return {
-      pre: (context) => this.captureBaseline(context),
-      post: (context, result) => this.captureResult(context, result),
+      pre: context => this.observe(context, () => this.captureBaseline(context)),
+      post: (context, result) => this.observe(context, () => this.captureResult(context, result)),
     };
+  }
+
+  private async observe(context: ToolHookContext, sample: () => Promise<void>): Promise<void> {
+    try {
+      await sample();
+    } catch {
+      // 钩子失败可能只触发告警，必须先在本回合撤销完整性，且不透出后端异常原文。
+      this.observations.delete(context);
+      this.tracker.invalidate(context.sessionId);
+    }
   }
 
   /** 执行前登记基线。不可追踪的命令可能先写盘再失败、取消，不能等 post 才撤销。 */
   private async captureBaseline(context: ToolHookContext): Promise<void> {
     const { sessionId } = context;
+    if (this.overrides?.names === 'all' || this.overrides?.names.includes(context.toolName)) {
+      const proof = this.overrides.begin?.({ sessionId, toolName: context.toolName, target: context.target });
+      if (proof && Array.isArray(proof.candidates) && proof.candidates.length <= VerificationScope.MAX_PATHS) {
+        const candidates = proof.candidates.map(path => TurnDiffHooks.key(path));
+        if (candidates.every(path => path && path !== '.' && !/[\r\n]/u.test(path))
+          && new Set(candidates).size === candidates.length) {
+          this.observations.set(context, { candidates, observed: proof.observed.bind(proof) });
+        }
+      }
+    }
     const paths = this.targets(context);
     if (!paths) {
       this.tracker.invalidate(sessionId);
@@ -85,19 +113,29 @@ export class TurnDiffHooks {
   private async captureResult(context: ToolHookContext, result: ToolResult): Promise<void> {
     const { sessionId, toolName } = context;
     const paths = this.targets(context);
-    if (paths?.length === 0) return;
+    const proof = this.observations.get(context);
+    this.observations.delete(context);
+    if (paths?.length === 0 && !proof) return;
     if (!paths || !result.ok) {
       this.tracker.invalidate(sessionId);
       return;
     }
-    const actual = toolName === TOOL_NAMES.applyPatch ? result.writtenPaths : paths;
+    const observed = proof?.observed();
+    if (proof && (!Array.isArray(observed) || observed.length > paths.length)) {
+      this.tracker.invalidate(sessionId);
+      return;
+    }
+    const actual = observed?.map(item => item.path) ?? (toolName === TOOL_NAMES.applyPatch ? result.writtenPaths : paths);
     if (!Array.isArray(actual)) {
       this.tracker.invalidate(sessionId);
       return;
     }
     const reported = new Set<string>(actual.map(path => TurnDiffHooks.key(path)));
     const candidates = new Set(paths);
-    if (reported.size !== actual.length || [...reported].some(path => !candidates.has(path))) {
+    const declared = proof && result.writtenPaths?.map(path => TurnDiffHooks.key(path));
+    if (reported.size !== actual.length || [...reported].some(path => !candidates.has(path))
+      || (declared && (new Set(declared).size !== actual.length || declared.length !== actual.length
+        || declared.some(path => !reported.has(path))))) {
       this.tracker.invalidate(sessionId);
       return;
     }
@@ -111,7 +149,7 @@ export class TurnDiffHooks {
         this.tracker.invalidate(sessionId);
         return;
       }
-      if (toolName === TOOL_NAMES.applyPatch) {
+      if (proof || toolName === TOOL_NAMES.applyPatch) {
         const unchanged = this.tracker.matchesCurrent?.(sessionId, path, after);
         if (!reported.has(path) && unchanged) continue;
         if (!reported.has(path) || unchanged) {
@@ -119,9 +157,17 @@ export class TurnDiffHooks {
           return;
         }
       }
-      if ((after === null) !== (toolName === TOOL_NAMES.shell)) {
+      if (!proof && (after === null) !== (toolName === TOOL_NAMES.shell)) {
         this.tracker.invalidate(sessionId);
         return;
+      }
+      if (observed && reported.has(path)) {
+        const entry = observed.find(item => TurnDiffHooks.key(item.path) === path);
+        if (!entry || !this.tracker.matchesDigest?.(sessionId, path, entry.before)
+          || entry.after !== (after === null ? null : VerificationScope.digest(after))) {
+          this.tracker.invalidate(sessionId);
+          return;
+        }
       }
       if (result.writeEvidence) {
         const change = result.writeEvidence.find(entry => TurnDiffHooks.key(entry.path) === path);
@@ -166,6 +212,11 @@ export class TurnDiffHooks {
 
   private targets(context: ToolHookContext): readonly string[] | undefined {
     const { toolName, args } = context;
+    // 可执行的同名扩展不能继承内置工具的只读或写入范围保证。
+    if (this.overrides?.names === 'all' || this.overrides?.names.includes(toolName)) {
+      return this.observations.get(context)?.candidates;
+    }
+    if (!Object.values(TOOL_NAMES).some(name => name === toolName)) return undefined;
     if (toolName === TOOL_NAMES.shell) {
       const effect = TurnDiffHooks.classifyShell(String(args?.['command'] ?? ''));
       if (effect.kind === 'delete') return [TurnDiffHooks.key(effect.path)];

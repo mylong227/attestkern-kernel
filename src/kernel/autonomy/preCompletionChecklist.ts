@@ -142,6 +142,7 @@ export class PreCompletionChecklist implements CompletionGate {
     if (!result.ran) {
       return { blocker: undefined, verification: {
         schemaVersion: 1, source: 'checklist', state: 'inconclusive', reason: result.denied ? 'denied' : 'unavailable',
+        ...(attemptId && { attemptId }),
       } };
     }
     const after = await this.observeRevision?.(signal);

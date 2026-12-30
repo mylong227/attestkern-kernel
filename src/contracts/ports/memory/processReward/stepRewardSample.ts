@@ -19,6 +19,8 @@ export interface StepRewardSample {
   readonly noul?: number | undefined;
   /** 真实测试是否通过。 */
   readonly passed: boolean;
+  /** 旧样本未分级。命令成功不能解释为目标文件验证通过。 */
+  readonly scope?: 'verified-paths' | 'command';
   /** 退出码（超时/未跑时为 null）。 */
   readonly exitCode: number | null;
   /** 记录时间（ISO）。 */

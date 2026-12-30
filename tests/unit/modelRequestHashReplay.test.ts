@@ -318,7 +318,11 @@ test.skipIf(!gitAvailable)('回滚到检查点后重跑同一步：新 requestHa
       storage,
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
-      sandbox: new PassthroughSandbox(),
+      // ProbeToolPort 仅回显文本，宿主为这一种只读调用提供独立的空写集证明。
+      sandbox: Object.assign(new PassthroughSandbox(), {
+        observeExtensionWrites: ({ toolName }: { toolName: string }) => toolName === 'probe_note'
+          ? { candidates: [], observed: () => [] } : undefined,
+      }),
       riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools: new ProbeToolPort(),
     });

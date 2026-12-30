@@ -27,15 +27,18 @@ export class EvolutionVerification {
     const attempt = await this.budget.claim(scope, policy);
     if (attempt.reason) return undefined;
     let reason = 'candidate-unavailable';
+    let matched = true;
     try {
       signal?.throwIfAborted();
       const result = await this.runner.run(command, root, policy.timeoutMs, policy.maxOutputBytes, owner, signal, attempt.attemptId);
       signal?.throwIfAborted();
-      if (result.timedOut || result.truncated || result.exitCode === null) return undefined;
+      matched = this.budget.matchesAttempt(attempt.attemptId, result);
+      if (!matched || result.timedOut || result.truncated || result.exitCode === null) return undefined;
       reason = result.exitCode === 0 ? 'candidate-passed' : 'candidate-failed';
       return result.exitCode === 0;
     } finally {
-      await this.budget.settle(scope, attempt.runs, {
+      if (matched) await this.budget.settle(scope, attempt.runs, {
+        attemptId: attempt.attemptId!,
         schemaVersion: 1, source: 'checklist', state: signal?.aborted ? 'cancelled' : 'inconclusive',
         reason: signal?.aborted ? 'cancelled' : reason,
       });

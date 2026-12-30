@@ -7,6 +7,15 @@ export type { SandboxAction, SandboxDecision };
 /** 沙箱端口：命令/文件访问的统一插口（可换本地/OS级/远程沙箱）。 */
 export interface SandboxPort {
   readonly name: string;
+  /**
+   * 仅由能独立约束/观测扩展写入的受信后端实现。调用前给出允许范围，完成后返回真实写集。
+   * 不能使用工具的自报结果充当观测。返回 undefined 代表无法证明。不可占用需 post 才能释放的资源。
+   */
+  observeExtensionWrites?(call: { readonly sessionId: string; readonly toolName: string; readonly target: string }): {
+    readonly candidates: readonly string[];
+    /** 每项是本次实际写入的前后 SHA-256，null 表示文件不存在。 */
+    observed(): readonly { readonly path: string; readonly before: string | null; readonly after: string | null }[] | undefined;
+  } | undefined;
   /** 只读取后端当前的证据快照。不得在诊断或执行时启动探针。 */
   isolationEvidence?(): IsolationEvidence | undefined;
   check(action: SandboxAction): Promise<SandboxDecision>;

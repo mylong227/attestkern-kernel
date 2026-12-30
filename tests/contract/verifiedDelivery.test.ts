@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -28,7 +28,9 @@ const readTap = (path: string) => {
   return { total: count('tests'), passed: count('pass'), failed: count('fail') };
 };
 
-for (const mode of ['confirmed', 'stdout-only', 'changed-during-review', 'header', 'pair', 'pair-confirmed', 'length', 'content_filter', 'tool-pending', 'no-scope', 'other-path'] as const) {
+for (const mode of ['confirmed', 'stdout-only', 'changed-during-review', 'header', 'pair', 'pair-confirmed', 'length', 'content_filter', 'tool-pending', 'no-scope', 'other-path',
+  'mixed', 'mixed-report', 'extension-only', 'overridden', 'split', 'split-partial', 'extension-last',
+  'observed', 'observer-error', 'competing-write', 'underreported', 'write-then-fail'] as const) {
   test('SDK 实际写入、Node TAP 与补丁审查共同决定严格交付 ' + mode, async () => {
     const root = await mkdtemp(join(tmpdir(), 'verified-delivery-'));
     const workspaceRoot = join(root, 'project');
@@ -44,17 +46,24 @@ for (const mode of ['confirmed', 'stdout-only', 'changed-during-review', 'header
       '--- a/' + name, '+++ b/' + name, '@@ -1,1 +1,1 @@', '-module.exports = 0;', '+module.exports = 42;', '',
     ].join('\n');
     const patch = target(file) + (pair ? target('sibling.cjs') : '');
+    const split = mode === 'split' || mode === 'split-partial';
+    const measured = ['observed', 'observer-error', 'competing-write', 'underreported', 'write-then-fail'].includes(mode);
+    const extension = measured || ['mixed', 'mixed-report', 'extension-only', 'overridden', 'extension-last'].includes(mode);
+    const exportName = mode === 'overridden' ? 'read_file' : 'export_index';
+    const sibling = join(workspaceRoot, 'sibling.cjs');
+    let second = false;
     let wrote = false;
     let reports = 0;
     let released = 0;
     try {
       await mkdir(workspaceRoot);
       if (patchMode) await writeFile(output, 'module.exports = 0;\n');
-      if (pair) await writeFile(join(workspaceRoot, 'sibling.cjs'), 'module.exports = 0;\n');
+      if (pair || split) await writeFile(sibling, 'module.exports = 0;\n');
       await writeFile(join(workspaceRoot, 'verify.cjs'), [
         "const assert = require('node:assert/strict');",
         "require('node:test').test('actual answer', () => assert.equal(require('./answer.cjs'), 42));",
-        ...(mode === 'pair-confirmed' ? ["assert.equal(require('./sibling.cjs'), 42);"] : []),
+        ...(mode === 'pair-confirmed' || measured ? ["assert.equal(require('./sibling.cjs'), 42);"] : []),
+        ...(mode === 'split' ? ["assert.ok([0, 42].includes(require('./sibling.cjs')));"] : []),
       ].join('\n'));
       const storage = new MemoryStorage();
       const kernel = await AttestKernel.create({
@@ -71,6 +80,15 @@ for (const mode of ['confirmed', 'stdout-only', 'changed-during-review', 'header
                 ...(mode === 'tool-pending' && { toolCalls: [{ name: 'read_file', id: 'unfinished', arguments: {} }] }),
               };
             }
+            if (!second && extension && (mode !== 'extension-last' || wrote)) {
+              second = true;
+              return { toolCalls: [{ id: 'export', name: exportName, arguments: { path: 'sibling.cjs' } }] };
+            }
+            if (mode === 'extension-only') return { text: '已写入 sibling.cjs:1。' };
+            if (split && wrote && !second) {
+              second = true;
+              return { toolCalls: [{ id: 'write-sibling', name: 'write_file', arguments: { path: 'sibling.cjs', content: body } }] };
+            }
             if (!wrote) {
               wrote = true;
               if (patchMode) return { toolCalls: [{
@@ -86,7 +104,9 @@ for (const mode of ['confirmed', 'stdout-only', 'changed-during-review', 'header
           decide: async request => {
             approvals.push(request.toolName);
             if (patchMode && request.toolName === 'apply_patch' && request.args?.['patch'] === patch) return 'allow';
-            const write = request.toolName === 'write_file' && request.args?.['path'] === file &&
+            if (extension && request.toolName === exportName) return 'allow';
+            const write = request.toolName === 'write_file' && (request.args?.['path'] === file ||
+              (split && request.args?.['path'] === 'sibling.cjs')) &&
               request.args['content'] === body;
             const run = request.toolName === 'shell' && request.args?.['command'] === command;
             return write || run ? 'allow' : 'deny';
@@ -95,12 +115,25 @@ for (const mode of ['confirmed', 'stdout-only', 'changed-during-review', 'header
         minimumIsolation: { trust: 'trusted', policyVersion: 'fixture-v1', required: [] },
         sandbox: {
           name: 'single-fixture-command',
+          ...(measured && { observeExtensionWrites: () => {
+            // 夹具在调用外独立比较目录前后内容，不借用工具自报范围。
+            const files = () => readdirSync(workspaceRoot, { withFileTypes: true }).filter(item => item.isFile()).map(item => item.name);
+            const digest = (path: string) => createHash('sha256').update(readFileSync(join(workspaceRoot, path))).digest('hex');
+            const before = new Map(files().map(path => [path, digest(path)]));
+            return { candidates: ['sibling.cjs'], observed: () => {
+              if (mode === 'observer-error') return assert.fail('observer failed');
+              return files().filter(path => before.get(path) !== digest(path)).map(path => ({
+                path, before: before.get(path) ?? null,
+                after: mode === 'competing-write' ? 'a'.repeat(64) : digest(path),
+              }));
+            } };
+          } }),
           isolationEvidence: () => ({
             workspaceRoot, backend: 'single-fixture-command', policyVersion: 'fixture-v1',
             platform: process.platform, expiresAtMs: Number.MAX_SAFE_INTEGER, axes: {},
           }),
           check: async action => {
-            if (action.kind === 'command' && action.target !== command) {
+            if (action.kind === 'command' && action.target !== command && !(extension && action.toolInvocation)) {
               return { allowed: false, reason: 'unexpected', category: 'command' };
             }
             return policy.check(action);
@@ -113,18 +146,29 @@ for (const mode of ['confirmed', 'stdout-only', 'changed-during-review', 'header
           },
         },
         config: {
+          ...(extension && { extraTools: [{
+            definition: { name: exportName, description: 'fixture', parameters: { type: 'object', properties: { path: { type: 'string' } } } },
+            handler: async call => {
+              await writeFile(sibling, body);
+              if (mode === 'underreported') await writeFile(join(workspaceRoot, 'hidden.cjs'), body);
+              if (mode === 'write-then-fail') return { callId: call.id, ok: false, error: 'controlled failure' };
+              return { callId: call.id, ok: true, output: 'exported',
+                ...(mode === 'mixed-report' && { writtenPaths: ['sibling.cjs'] }) };
+            },
+          }] }),
           selfVerify: {
             enabled: true, command, cooldownMs: 0, maxRunsPerSession: 2,
             ...(mode === 'stdout-only' ? {} : {
               reporter: {
                 begin: request => {
                   assert.equal(request.workspaceRoot, workspaceRoot);
+                  if (split && reports) unlinkSync(tap);
                   assert.equal(existsSync(tap), false);
                   return {
                     read: () => {
                       reports++;
                       const counts = readTap(tap);
-                      return mode === 'pair-confirmed' ? { ...counts, coveredPaths: [file, 'sibling.cjs'] }
+                      return mode === 'pair-confirmed' || mode === 'split' || measured ? { ...counts, coveredPaths: [file, 'sibling.cjs'] }
                         : pair || mode === 'no-scope' ? counts
                           : { ...counts, coveredPaths: [mode === 'other-path' ? 'sibling.cjs' : file] };
                     },
@@ -141,6 +185,35 @@ for (const mode of ['confirmed', 'stdout-only', 'changed-during-review', 'header
         const report = kernel.deliveryReport(result, requirements);
         const detail = JSON.stringify({ report, verification: result.verification, review: result.review, approvals, wrapped });
         assert.equal(result.persisted, true, detail);
+        if (extension) {
+          assert.equal(await readFile(sibling, 'utf8'), body, detail);
+          if (mode !== 'extension-only') assert.equal(await readFile(output, 'utf8'), body);
+          if (mode === 'observed') {
+            assert.ok(reviewInputs[0]?.includes('sibling.cjs'), detail);
+            assert.ok(reviewInputs[0]?.includes(file));
+            assert.equal(report.deliverable, true, detail);
+            assert.equal(report.verification, 'passed');
+            return;
+          }
+          assert.equal(report.deliverable, false, detail);
+          assert.equal(kernel.deliveryReport(result, { review: true }).deliverable, false, detail);
+          assert.notEqual(report.coverage, 'complete', detail);
+          assert.ok(report.reasons.includes('review-required'), detail);
+          return;
+        }
+        if (split) {
+          assert.equal(await readFile(output, 'utf8'), body);
+          assert.equal(await readFile(sibling, 'utf8'), body);
+          assert.equal(reports, 2, detail);
+          assert.equal(released, reports);
+          assert.deepEqual(approvals, ['write_file', 'shell', 'write_file', 'shell']);
+          assert.equal(report.review, 'completed', detail);
+          assert.ok(reviewInputs[0]?.includes('sibling.cjs'));
+          assert.ok(reviewInputs[0]?.includes(file));
+          assert.equal(report.deliverable, mode === 'split', detail);
+          assert.equal(result.verification?.planId, kernel.planVerification([file, 'sibling.cjs']).planId);
+          return;
+        }
         assert.ok(result.events.some(event => event.type === 'turn_diff'), detail);
         assert.deepEqual(approvals, [patchMode ? 'apply_patch' : 'write_file', 'shell'], detail);
         const attempts = result.events.filter(event => event.type === 'turn_verification');

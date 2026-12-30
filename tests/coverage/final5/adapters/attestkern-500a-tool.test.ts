@@ -164,7 +164,9 @@ test('SelfVerifyingToolPort：缺省时钟、反思摘要空/退出码缺省与�
   const wiring = {
     policy,
     workspaceRoot: '/ws/demo',
-    runner: { run: async () => ({ exitCode: null, output: '', timedOut: true }) },
+    runner: { run: async (...args: readonly unknown[]) => ({
+      exitCode: null, output: '', timedOut: true, attemptId: String(args[6]),
+    }) },
     shouldVerify: () => true,
     reflections: {
       recall: async () => [

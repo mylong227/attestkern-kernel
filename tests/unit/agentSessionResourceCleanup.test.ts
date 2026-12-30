@@ -29,6 +29,24 @@ const tools: ToolPort = {
   execute: async (call) => ({ callId: call.id, ok: true, output: '' }),
 };
 
+test('兼容运行时缺少环境快照时仍可只读预览，缺失检查点不创建会话', async () => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-preview-'));
+  try {
+    const runtime = await Runtime.createRuntime(ConfigFactory.build({
+      workspaceRoot, maxSteps: 2, model, tools, storage: new MemoryStorage(), events: new SilentEventPort(),
+    }));
+    try {
+      for (const host of [runtime.host, undefined]) {
+        const agent = new Agent({ ...runtime, host, envSnapshot: undefined });
+        await assert.rejects(agent.previewRollback('preview-empty', 'missing'), /检查点/u);
+        assert.deepEqual(agent.runningSessionIds(), []);
+        assert.deepEqual(agent.reservedSessionIds(), []);
+        assert.deepEqual(await runtime.storage.load('preview-empty'), []);
+      }
+    } finally { await runtime.dispose?.(); }
+  } finally { rmSync(workspaceRoot, { recursive: true, force: true }); }
+});
+
 test('completionGateFactory 抛错后：在跑登记释放，同一会话可再次 resume', async () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-agent-cleanup-'));
   try {

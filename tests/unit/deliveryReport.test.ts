@@ -58,6 +58,16 @@ test('只读问答可以交付，严格任务要求同版验证与完整审查',
   assert.equal(DeliveryReport.of({ ...valid, review: { ...review, blocking: 1 } }, strict).exitCode, 20);
 });
 
+test('签证状态不覆盖未知保存，签证错误优先且不返回异常明文', () => {
+  const unknown = DeliveryReport.of({ ...result, persisted: undefined, certificateIssued: true });
+  assert.equal(unknown.persisted, null);
+  assert.equal(unknown.exitCode, 50);
+  assert.equal(unknown.certificate, 'issued');
+  const conflict = DeliveryReport.of({ ...result, certificateIssued: true, certificateError: 'private' });
+  assert.equal(conflict.certificate, 'error');
+  assert.equal(JSON.stringify(conflict).includes('private'), false);
+});
+
 test('CI 优先报告未知保存和挂起，保留其他原因，不泄露工具输出和异常原文', () => {
   const denied = { ...result, verification: { ...check, state: 'inconclusive' as const, reason: 'denied' } };
   assert.equal(DeliveryReport.of(denied).exitCode, 30);

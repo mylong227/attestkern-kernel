@@ -334,7 +334,7 @@ export class SelfVerifyingToolPort implements ToolPort {
         toolName: call.name,
         targets,
         ...(noul === undefined ? {} : { noul }),
-        passed: result.passed,
+        passed: result.passed, scope: result.scope ?? 'command',
         exitCode: result.exitCode ?? null,
         at: new Date(this.wiring.now?.() ?? Date.now()).toISOString(),
       });
@@ -403,7 +403,10 @@ export class SelfVerifyingToolPort implements ToolPort {
     const scope = { owner: context.verificationSessionId ?? sessionId, actor: sessionId };
     let settling = false;
     try {
-      const plan = selfVerifyCommandDetector.boundPlan(root, targets, this.wiring.configuredCommand);
+      // post 钩子尚未记入本次写入。执行前冻结累计范围，最终仍由回合末读回的实际集合精确核对。
+      const paths = context.priorWritePaths === null ? []
+        : [...new Set([...(context.priorWritePaths ?? []), ...targets])];
+      const plan = selfVerifyCommandDetector.boundPlan(root, paths, this.wiring.configuredCommand);
       const before = await this.wiring.observeRevision?.(root, signal);
       signal?.throwIfAborted();
       const outcome = await runner.run(
@@ -422,6 +425,11 @@ export class SelfVerifyingToolPort implements ToolPort {
       const raw = verdict.summarize(outcome, {
         source: 'after-write', narrowed: command !== policy.command, before, after,
       });
+      if (!this.budget.matchesAttempt(attemptId, raw)) {
+        this.observe(context, this.budget.mismatch('after-write'), number);
+        return { note: '[自验证] 验证尝试编号不匹配，请先对账。', ran: true, passed: undefined,
+          exitCode: undefined, timedOut: false };
+      }
       const verification = {
         ...raw, ...(plan.planId && { planId: plan.planId }),
         remainingRuns: Math.max(0, policy.maxRunsPerSession - run),
@@ -459,11 +467,13 @@ export class SelfVerifyingToolPort implements ToolPort {
         return { note, ran: true, passed: false, exitCode: 0, timedOut: false };
       }
       this.failingTargets.delete(sessionId);
-      if (verification.state !== 'passed') {
+      const requiresBinding = context.verificationTurnId !== undefined || outcome.confirmedTests?.coveredPaths !== undefined;
+      if (verification.state !== 'passed' || (requiresBinding && proven.state !== 'passed')) {
         return { note: undefined, ran: true, passed: undefined, exitCode: 0, timedOut: false };
       }
       if (proven.state === 'passed') this.lastFailureBySession.delete(sessionId);
-      return { note: undefined, ran: true, passed: true, exitCode: 0, timedOut: false };
+      return { note: undefined, ran: true, passed: true, exitCode: 0, timedOut: false,
+        scope: proven.state === 'passed' ? 'verified-paths' : 'command' };
     } catch (error) {
       const unavailable = {
         ...TestEvidenceVerdict.unavailable('after-write', error instanceof Error ? error : undefined),

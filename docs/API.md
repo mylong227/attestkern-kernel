@@ -46,6 +46,47 @@ try {
 
 `runTask` 新建时遇到已有会话会报 `CONFLICT`，续跑请用 `resume(id, prompt)`。
 `persisted === false` 时不签发证书。已保存但签发失败时，结果含 `certificateError`。
+自动签证经本地信任材料核验并持久化后，结果含 `certificateIssued: true`，交付报告显示
+`certificate: "issued"`。未提供本地可核验证据时保持 `not-evaluated`，签发错误显示 `error`。
+强制留证的宿主应同时核对本轮证书和关闭结果。首次 `close({ requireAudit: true, timeoutMs })`
+指定强制审计及总时限（毫秒，默认 10000），未配置持久化签名回执和签证、必要出口失败或超时均拒绝。
+`drainTimeoutMs` 仅约束回合收尾。`shutdownReport()` 返回各出口状态与 `auditConfirmed`，
+超时或未确认不能证明外部操作已终止。重复关闭沿用首次 Promise 和策略。
+示例 `CiHost.run` 可传 `requireAudit` 及覆盖运行与关闭的 `timeoutMs`，关闭完成前不发布最终通过。
+
+自定义 `StoragePort.withSessionLock` 必须允许当前调用链在回调内重入同会话读写和回滚操作。
+其他调用者排队，回调结束或抛错后撤销重入资格。内置内存存储按会话排队，SQLite 的库锁只覆盖实际 SQL。
+升级时应先停止使用旧锁协议的进程，避免两个版本同时写同一数据库。
+
+#### 受控验证与异常恢复
+
+`kernel.planVerification(paths)` 只读。由受信宿主确定要检查的仓库相对路径，并检查 `gaps`、命令和目录。执行需要已启用的 `selfVerify`、可包装命令的沙箱和实际审批。宿主独立报告要提供本次运行真实覆盖的仓库相对路径。不接受直接复制计划生成的覆盖报告。
+
+```ts
+const paths = ['packages/ui/index.ts', 'packages/service/index.ts']
+const plan = kernel.planVerification(paths)
+const observed = await kernel.verification.inspectWorkspace()
+if (observed.revision && plan.planId && plan.gaps.length === 0) {
+  const verification = await kernel.verification.execute(result.sessionId, {
+    paths, revision: observed.revision, planId: plan.planId,
+  }, signal)
+  const report = kernel.deliveryReport({ ...result, verification }, { review: true, verification: true })
+  // 在宿主内消费 report.deliverable 与 report.reasons，保留原始 result 供审计。
+}
+```
+
+- 每项独立审批、分配尝试编号、扣减额度和读回报告。审批后再次核对目录、计划和版本。冷却时间用于限制连续发起的计划。同一计划内每项仍单独计费。上次失败的目标会优先复验，其他项不能代替它。
+- `inspectWorkspace()` 的 `scope` 是 `workspace`、`git-manifest` 或 `unavailable`。后者给出 `reason`，例如 `byte-limit`、`file-limit` 和 `manifest-changed`。观测上限为 32 MiB、20,000 个文件，非 Git 遍历深度为 32。忽略文件、依赖安装内容、未保存缓冲区及环境变量没有由此得到完整证明。需要环境核对时，执行请求另传 `environment: { required: true, currentId }`，由受信宿主同步返回当前非秘密环境版本的 64 位小写十六进制摘要。缺失、抛错或中途变化时拒绝通过。
+- 新的汇总是 `schemaVersion: 2`、`source: 'host-plan'`。只支持 v1 的消费者遇到其他版本必须拒绝或转人工处理。按项的 `host-check` 只在完整汇总内有效。严格报告核对审查与验证的版本和路径摘要，仍须检查持久化、签证及其他阻断原因。摘要用于检查一致性，不替代证书，不能接受不受信任方自行拼接的结果。
+- `kernel.verification.pending(sessionId, actor?)` 读取原预占。主会话默认以自己为执行者，额外检查和候选执行分别用会话编号追加 `:checklist` 和 `:candidate`。子代理使用自己的编号。核对原运行已结束后，调用 `kernel.verification.reconcile(sessionId, { actor, run, attemptId, targetId, disposition })`。结论限于 `not-dispatched`、`confirmed-failed`、`ended-unverified`。对账不退额度、不制造通过、不解除先前失败。没有可信结论时保留原记录，不能因超时直接重发。旧记录缺少原编号时不要猜测或填补编号。
+- 替换整套 `tools` 或提供扩展时，即使工具与内置只读工具同名也需要独立观测。宿主沙箱可实现 `observeExtensionWrites`，调用前限定候选路径，调用后返回本次实际写入的路径和前后内容摘要，文件不存在用 `null` 表示。后端须能区分外部并发改动。观测失败、遗漏、越界或与磁盘不符会使本回合审查范围失效。扩展自报的 `writtenPaths` 只能辅助比对。
+- 过程奖励新样本的 `scope` 区分 `command` 与 `verified-paths`，缺字段的旧记录保留原义。命令完成、完整路径验证和最终业务交付是三个不同结论。
+
+#### 宿主调度
+
+`await kernel.openRoutines(storePath, options)` 按需装入一个调度器，存储路径由宿主明确指定。调用 `add` 注册，`tick` 执行一轮或 `start` 开始轮询。回调接收当前定义、尝试身份和取消信号。相同定义同一周期的重试沿用幂等键，执行编号每次不同。回调负责用幂等键防止外部副作用重复发生。
+
+`stop()` 停止领取并请求取消，`kernel.close()` 自动收口，结果见 `shutdownReport().steps.routines`。取消信号不证明外部执行已结束。重启后用 `list()` 查看 `reconcileRequired`，核实后用 `reconcile(name, { attemptId, ok, failure }, scope)` 按原尝试结算，失败要给出摘要。不要用旧成功时间覆盖替换后的定义。
 
 ### 1.2 手动接线：`ConfigFactory` + `Runtime` + `Agent`
 
@@ -722,6 +763,12 @@ AG-UI 的 `authorize(request, operation)` 按线程判定；MCP 同名回调逐�
 - `RoutineScheduler`（仓内实现，不再公开导出）用持久化 fencing 租约认领任务，同周期重试复用 `idempotencyKey`、
   每次认领生成不同 `attemptId`。心跳仅续期本次认领且租约编号仍匹配的任务。只有成功回调才提交 `lastRun`。完成写回失败或租约过期但结果未知时
   进入 `reconcileRequired`，**不自动重跑**，宿主必须用 `reconcile()` 对账后才恢复调度。
+  调度器按空闲并发槽位认领。相同 scope 和同一回调的后续轮询会合并，空槽可接收新到期任务。
+  完成结果及时落盘，`await stop()` 中止并等待本轮收口。续租失败后即使回调正常返回，也需按原尝试对账。
+  按 `reconcile(name, { attemptId, ok, failure }, scope)` 绑定原尝试，失败时必须提供摘要。
+  待重试或待对账的任务拒绝覆盖定义，未决执行拒绝按名称标记成功或删除。派发后修改定义会更换
+  `definitionId`，确认旧尝试只记录旧结论，不为新定义记成功。新定义不继承此前的成功时间、失败次数或终态。
+  迁移时先停止旧调度器，再由新版本处理未决记录。
 - `EvidenceEnvelopeBuilder` / `EvidenceVerifier`（`/receipts`）固定 in-toto Statement v1 与
   `application/vnd.in-toto+json` DSSE PAE：`subject` 非空且 `sha256` 为 64 位小写 hex，payload 必须
   是 JCS 规范字节并重算 SHA-256，Ed25519 签名字节固定 64；验签回调接收

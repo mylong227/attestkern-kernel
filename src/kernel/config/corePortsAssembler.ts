@@ -149,7 +149,10 @@ export class CorePortsAssembler {
         hooks:
           turnDiffTracker === undefined
             ? undefined
-            : configBuilder.buildHooks(turnDiffTracker, partial.workspaceRoot),
+            : configBuilder.buildHooks(turnDiffTracker, partial.workspaceRoot, {
+                names: partial.tools ? 'all' : partial.extraTools?.map(tool => tool.definition.name) ?? [],
+                begin: backend.observeExtensionWrites?.bind(backend),
+              }),
       },
       calibratedApproval,
     };

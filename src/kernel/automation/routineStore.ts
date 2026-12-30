@@ -20,6 +20,12 @@ export class RoutineStore {
   private static readonly ROUTINE_SHAPE = Shape.objectOf({
     name: Shape.isString,
     prompt: Shape.isString,
+    definitionId: Shape.optional(Shape.isString),
+    attemptDefinitionId: Shape.optional(Shape.isString),
+    resolution: Shape.optional(Shape.objectOf({
+      attemptId: Shape.isString, definitionId: Shape.optional(Shape.isString),
+      at: Shape.isNumber, ok: Shape.isBoolean, failure: Shape.isString,
+    })),
     modelAdapter: Shape.isString,
     schedule: RoutineStore.SCHEDULE_SHAPE,
     lastRun: Shape.optional(Shape.isNumber),
@@ -140,7 +146,8 @@ export class RoutineStore {
     if (value.terminalFailure !== undefined && value.terminalFailure.trim() === '') return false;
     if (value.leaseUntil !== undefined && (!Number.isFinite(value.leaseUntil) || value.leaseUntil < 0)) return false;
     if (value.leaseId !== undefined && value.leaseId === '') return false;
-    for (const identifier of [value.occurrenceId, value.idempotencyKey, value.attemptId, value.reconcileRequired]) {
+    for (const identifier of [value.definitionId, value.attemptDefinitionId, value.resolution?.attemptId,
+      value.occurrenceId, value.idempotencyKey, value.attemptId, value.reconcileRequired]) {
       if (identifier !== undefined && identifier.trim() === '') return false;
     }
     if (value.schedule.kind === 'interval') {

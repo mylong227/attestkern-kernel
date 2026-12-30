@@ -15,15 +15,17 @@ export class RoutineClaim {
   /** 派发、续租和提交必须针对同一版本、同一次尝试。 */
   public matches(current: Routine): boolean {
     return current.enabled !== false && current.leaseId === this.leased.leaseId
+      && current.definitionId === this.leased.definitionId
       && current.attemptId === this.leased.attemptId && RoutineClaim.sameDefinition(current, this.leased);
   }
 
   /** 仅在本次认领尚未进入执行回调时调用。 */
   public release(current: Routine): Routine {
+    const same = current.definitionId === this.leased.definitionId;
     return {
-      ...current, leaseId: undefined, leaseUntil: undefined, attemptId: undefined,
-      lastAttempt: this.before.lastAttempt, attemptCount: this.before.attemptCount,
-      occurrenceId: this.before.occurrenceId, idempotencyKey: this.before.idempotencyKey,
+      ...current, leaseId: undefined, leaseUntil: undefined, attemptId: undefined, attemptDefinitionId: undefined,
+      lastAttempt: same ? this.before.lastAttempt : undefined, attemptCount: same ? this.before.attemptCount : undefined,
+      occurrenceId: same ? this.before.occurrenceId : undefined, idempotencyKey: same ? this.before.idempotencyKey : undefined,
     };
   }
 }
