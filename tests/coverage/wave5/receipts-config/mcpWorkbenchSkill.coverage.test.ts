@@ -304,7 +304,9 @@ test('WorkbenchServer：会话列举（live ∪ discovered）与逐会话授权�
 
 test('WorkbenchServer：SSE 续传（Last-Event-ID / ?from）与非法起点回退全量', async () => {
   const storage = new MemoryStorage();
-  await storage.save('sess-resume', [eventOf(1, 'one'), eventOf(2, 'two')]);
+  await storage.save('sess-resume', [eventOf(1, 'one'), eventOf(2, 'two')].map(event => ({
+    ...event, sessionId: 'sess-resume',
+  })));
   const hub = new WorkbenchHub();
   const server = WorkbenchServer.create({ storage, hub, http: { host: '127.0.0.1', port: 0 } });
   const address = await server.listen();

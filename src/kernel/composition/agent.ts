@@ -4,6 +4,10 @@ import type { AttestRuntime } from '../../contracts/ports/composition/attestRunt
 import type { AgentPort } from '../../contracts/ports/runtime/agent/agentPort.ts';
 import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
+import type { ForkPoint } from '../../contracts/ports/runtime/agent/forkPoint.ts';
+import type { SteeringRequest } from '../../contracts/ports/runtime/agent/steeringRequest.ts';
+import type { FileRestoreConfirmation } from '../../contracts/ports/runtime/checkpointManager/fileRestoreConfirmation.ts';
+import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
 import { WorkspaceIdentity } from './workspaceIdentity.ts';
@@ -15,6 +19,7 @@ import { CheckpointManager } from '../adapters/storage/checkpointManager.ts';
 import { EffectJournal } from '../adapters/storage/effectJournal.ts';
 import { LongHorizonCoordinator } from '../autonomy/longHorizonCoordinator.ts';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
+import { RunManifestBuilder } from '../core/runManifestBuilder.ts';
 import { SessionInjector } from '../context/sessionInjector.ts';
 import type { SteeringQueue } from '../core/steering/steeringQueue.ts';
 import type { InterjectionDecision } from '../core/steering/interjectionClassifier.ts';
@@ -31,6 +36,8 @@ export class Agent implements AgentPort {
   public readonly steering: SteeringQueue;
   private readonly loop: AgentLoop;
   private readonly checkpoints: CheckpointManager;
+  private readonly revision: () => Promise<string | undefined>;
+  private readonly authorizeRestore: (sessionId: string, label: string, paths?: readonly string[]) => Promise<void>;
   private readonly openEffects: (sessionId: string) => EffectJournal;
 
   public constructor(runtime: AttestRuntime, skills?: SkillRegistryPort) {
@@ -58,6 +65,17 @@ export class Agent implements AgentPort {
     });
     const autoCheckpoints = new CheckpointManager(runtime.storage, {
       workspaceRoot: sections.workspace.workspaceRoot,
+      assertHistory: events => {
+        const evaluator = sections.security.authZenEvaluator;
+        evaluator?.assertCurrent?.();
+        RunManifestBuilder.assertOrganization(events, evaluator?.organization);
+      },
+      filesChanged: sessionId => {
+        runtime.turnDiff?.invalidate(sessionId);
+        runtime.tools.releaseVerification?.(sessionId);
+        sections.tools.repoMapContext.invalidate(sections.workspace.workspaceRoot);
+      },
+      historyChanged: sessionId => runtime.events.historyChanged?.(sessionId),
       // 2026-12-12 CR3：自动恢复（`resume` 里的 `autoCheckpoints.recover`）必须能重放**文件**侧
       // 回滚。检查点回滚日志可能是带 `GitWorkspaceSnapshot` 的 checkpoint 工具写下的
       // （beforeFiles/afterFiles 非空）；这里不注入快照端口时，`restore` 必抛 NOT_CONFIGURED，
@@ -66,6 +84,15 @@ export class Agent implements AgentPort {
     });
     this.checkpoints = autoCheckpoints;
     const taskRevision = new WorkspaceRevision();
+    this.revision = () => taskRevision.observe(sections.workspace.workspaceRoot);
+    this.authorizeRestore = async (sessionId, label, paths) => {
+      const blocked = await runtime.gate.gate({
+        name: TOOL_NAMES.rollback, id: (runtime.host?.ids ?? hostIds).next('restore'),
+        arguments: paths ? { label, mode: 'files', paths: [...paths] } : { label, mode: 'rollback' },
+      }, sessionId);
+      if (blocked) throw new AttestError(ErrorCode.PERMISSION_DENIED, blocked.error ?? '恢复请求未获授权');
+      runtime.gate.assertCurrent?.();
+    };
     const longHorizon = new LongHorizonCoordinator({
       withBudget: new VerificationBudget(Date.now, runtime.storage).additional(sections.workspace.workspaceRoot, {
         cooldownMs: sections.tools.selfVerify?.cooldownMs ?? SelfVerifyPolicy.DEFAULT_COOLDOWN_MS,
@@ -106,6 +133,43 @@ export class Agent implements AgentPort {
   /** 只读预览，不执行回滚。 */
   public previewRollback(sessionId: string, label?: string) {
     return this.checkpoints.preview(sessionId, label);
+  }
+
+  /** 宿主独立裁决，模型不能向 rollback 工具传入确认。 */
+  public async rollback(sessionId: string, label: string, previewId: string) {
+    if (!previewId) throw new AttestError(ErrorCode.CONFLICT, '请先预览并确认回滚');
+    await this.authorizeRestore(sessionId, label);
+    return this.checkpoints.rollback(sessionId, label, previewId);
+  }
+
+  public previewFiles(sessionId: string, label: string, paths: readonly string[]) {
+    return this.checkpoints.previewFiles(sessionId, label, paths);
+  }
+
+  public async restoreFiles(sessionId: string, label: string, confirmation: FileRestoreConfirmation) {
+    const request = structuredClone(confirmation);
+    await this.authorizeRestore(sessionId, label, request.paths);
+    return this.checkpoints.restoreFiles(sessionId, label, request);
+  }
+
+  public sessionView(sessionId: string) {
+    return this.loop.sessionView(sessionId);
+  }
+
+  public forkPoints(sourceSessionId: string) {
+    return this.loop.forkPoints(sourceSessionId);
+  }
+
+  public async forkAt(sourceSessionId: string, point: ForkPoint) {
+    return this.loop.forkAt(sourceSessionId, { ...point }, await this.revision());
+  }
+
+  public activeTurnId(sessionId: string) {
+    return this.steering.activeTurnId(sessionId);
+  }
+
+  public steer(sessionId: string, request: SteeringRequest) {
+    return this.steering.submit(sessionId, request);
   }
 
   public cancelCurrentRun(

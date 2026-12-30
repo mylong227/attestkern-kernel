@@ -1,5 +1,7 @@
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
+import { SessionView } from '../../contracts/ports/runtime/agent/sessionView.ts';
+import type { SteeringItem } from './steering/steeringQueue.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
 import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord/auditEventPayload.ts';
 import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits/calibrationUnitsEvidence.ts';
@@ -18,16 +20,18 @@ import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
 import type { EventFactory } from './eventFactory.ts';
 import type { HostLogger } from '../../contracts/ports/host/hostLogger.ts';
 import { SessionRetrievalIndex } from './sessionRetrievalIndex.ts';
+import { ToolActivity } from './session/toolActivity.ts';
 
 /** 会话记录器：统一"写入日志 + 广播事件"，保证可观测性不遗漏。 */
 export class SessionRecorder {
+  public readonly toolActivity = new ToolActivity();
   /** 本会话的事件流 ID：所有产出事件共享，保证事件归属一致。 */
   private readonly sid: string;
   /**
    * 下一条事件要用的**会话内单调序号**（2026-10-21）。
    *
    * 与上面检索用的 `seq` 是两件事：这里是事件流对账/SSE `Last-Event-ID` 的序号，
-   * 每条事件都递增；回卷后**不回退**（高水位），避免重连客户端把回卷后的事件当成重复。
+   * 回卷后从保留尾部的下一号继续，重连必须核对历史身份，不能单靠数字去重。
    */
   private eventSeq = 1;
   /** 本回合起点在事件日志中的下标（#OBS-10）；0 = 未标记，等同全文起点。 */
@@ -88,9 +92,12 @@ export class SessionRecorder {
     content: string,
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
-    synthetic = false,
+    synthetic: boolean | NonNullable<SteeringItem['receipt']> = false,
   ): SessionEvent {
-    return this.record(this.eventFactory.user(this.sid, content, images, files, synthetic));
+    const event = this.eventFactory.user(this.sid, content, images, files, synthetic === true);
+    if (typeof synthetic === 'boolean') return this.record(event);
+    const { turnId, messageId } = synthetic;
+    return this.record({ ...event, payload: { ...(event.payload as object), turnId, messageId } });
   }
 
   /**
@@ -273,9 +280,9 @@ export class SessionRecorder {
     files?: readonly FileAttachment[],
     machine?: ToolResultMachineFields,
   ): SessionEvent {
-    return this.record(
-      this.eventFactory.toolResult(this.sid, callId, ok, output, error, files, machine),
-    );
+    const result = this.eventFactory.toolResult(this.sid, callId, ok, output, error, files, machine);
+    this.toolActivity.finish(callId);
+    return this.record(result);
   }
 
   /**
@@ -403,7 +410,7 @@ export class SessionRecorder {
     this.eventSeq = Math.max(this.eventSeq, (recorded.seq ?? 0) + 1);
     this.log.append(recorded);
     try {
-      this.events.emit(structuredClone(recorded));
+      this.events.emit(structuredClone(SessionView.visible(recorded)));
     } catch (error) {
       if (error instanceof RequiredObserverError) throw error;
       this.diagnostics.warn('session.event.emit.failed', {

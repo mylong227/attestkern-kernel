@@ -140,6 +140,7 @@ export class StepToolExecutor {
       await this.dispatchBatch(fresh, batch, provenance);
     } finally {
       this.pairing.clear();
+      this.deps.access.recorder.toolActivity.clear();
       unbindApprovalObserver?.();
     }
   }
@@ -152,6 +153,7 @@ export class StepToolExecutor {
     try {
       const results = await this.scheduler.run(calls, async (call) => {
         const allowed = await this.authorizeCall(call, batch.context, provenance);
+        if (allowed) this.deps.access.recorder.toolActivity.start(call);
         const ok = allowed && await this.executeCall(call, batch);
         batch.complete(call.id, ok);
         return { callId: call.id, ok };

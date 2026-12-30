@@ -17,7 +17,12 @@ export class MemoryStorage implements StoragePort {
   public readonly atomicAppend = true;
 
   /** 会话事件桶：sessionId → 事件数组（整存整取，进程退出即丢失）。 */
-  private readonly buckets = new Map<string, SessionEvent[]>();
+  private readonly buckets = new Map<string, { events: SessionEvent[]; token: symbol }>();
+  private readonly emptyToken = Symbol();
+
+  public historyToken(sessionId: string): symbol {
+    return this.buckets.get(sessionId)?.token ?? this.emptyToken;
+  }
 
   /** 保存会话事件。
    * @param sessionId 会话标识（桶键）。
@@ -25,7 +30,9 @@ export class MemoryStorage implements StoragePort {
    * @returns 无返回值。
    */
   public async save(sessionId: string, events: readonly SessionEvent[]): Promise<void> {
-    return this.withSessionLock(sessionId, async () => { this.buckets.set(sessionId, structuredClone([...events])); });
+    return this.withSessionLock(sessionId, async () => {
+      this.buckets.set(sessionId, { events: structuredClone([...events]), token: Symbol() });
+    });
   }
 
   /** 加载会话事件（不存在返回空）。
@@ -33,7 +40,7 @@ export class MemoryStorage implements StoragePort {
    * @returns 保存时的事件数组；会话不存在时为空数组。
    */
   public async load(sessionId: string): Promise<readonly SessionEvent[]> {
-    return this.withSessionLock(sessionId, async () => structuredClone(this.buckets.get(sessionId) ?? []));
+    return this.withSessionLock(sessionId, async () => structuredClone(this.buckets.get(sessionId)?.events ?? []));
   }
 
   /**
@@ -49,14 +56,14 @@ export class MemoryStorage implements StoragePort {
   /** 在同一临界区验证前缀并仅复制新增事件。 */
   public async append(sessionId: string, events: readonly SessionEvent[], fromCount: number): Promise<void> {
     return this.withSessionLock(sessionId, async () => {
-      const bucket = this.buckets.get(sessionId) ?? [];
+      const bucket = this.buckets.get(sessionId)?.events ?? [];
       if (bucket.length !== fromCount || events.length < fromCount ||
           !isDeepStrictEqual(bucket, events.slice(0, fromCount))) {
         throw new AttestError(ErrorCode.VERIFICATION_FAILED,
           `memory 追加前置校验失败（桶内=${bucket.length}，声明=${fromCount}）`);
       }
       for (const event of structuredClone(events.slice(fromCount))) bucket.push(event);
-      this.buckets.set(sessionId, bucket);
+      this.buckets.set(sessionId, { events: bucket, token: Symbol() });
     });
   }
 }

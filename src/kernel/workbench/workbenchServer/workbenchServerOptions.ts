@@ -1,9 +1,12 @@
 import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
+import type { SessionView } from '../../../contracts/ports/runtime/agent/sessionView.ts';
 import { WorkbenchHub } from "../workbenchHub.ts";
 import type { WorkbenchSessionAuthorizer } from "../workbenchSessionAuthorizer.ts";
 
 /** 服务器选项。 */
 export interface WorkbenchServerOptions {
+  /** 嵌入式宿主提供活动会话的权威截面，独立工作台合并存档及有界直播缓冲。 */
+  readonly sessionView?: (sessionId: string) => Promise<SessionView>;
   /** 会话历史事实源（SSE 回放与 state 投影用）。 */
   readonly storage: StoragePort;
   /** 监听配置（host 必填；port 0 = 内核分配；token 缺省回落 `ATTESTKERN_SERVE_TOKEN`）。 */

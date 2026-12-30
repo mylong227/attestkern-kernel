@@ -19,6 +19,7 @@
  * 调用方（它就是用户的 UI），鉴权由 server 层负责。
  */
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
+import { SessionView } from '../../contracts/ports/runtime/agent/sessionView.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { UserResponder } from '../../contracts/ports/runtime/userResponder/userResponder.ts';
 import type { AskAnswer } from '../../contracts/ports/runtime/userResponder/askAnswer.ts';
@@ -44,7 +45,11 @@ export class WorkbenchHub implements EventPort, UserResponder {
   public readonly name = 'workbench-hub';
 
   private readonly listeners = new Map<string, Set<SessionListener>>();
+  private readonly resetListeners = new Map<string, Set<() => void>>();
+  private readonly askListeners = new Map<string, Set<() => void>>();
   private readonly buffers = new Map<string, SessionEvent[]>();
+  private readonly historyToken: WorkbenchHubOptions['historyToken'];
+  private readonly revisions = new WeakMap<SessionEvent, symbol>();
   private readonly sessions = new Map<string, SessionInfo>();
   private readonly pendingBySession = new Map<string, PendingInternal>();
   private readonly bufferLimit: number;
@@ -58,6 +63,7 @@ export class WorkbenchHub implements EventPort, UserResponder {
   private readonly logger = new WorkbenchHostFactory().create().log;
 
   public constructor(options: WorkbenchHubOptions = {}) {
+    this.historyToken = options.historyToken;
     this.bufferLimit = Math.max(1, Math.floor(options.bufferLimit ?? 10_000));
     this.maxBufferedEvents = Math.max(1, Math.floor(options.maxBufferedEvents ?? 20_000));
     this.maxSessions = Math.max(1, Math.floor(options.maxSessions ?? 256));
@@ -66,7 +72,11 @@ export class WorkbenchHub implements EventPort, UserResponder {
   }
 
   /** {@inheritdoc EventPort.emit} */
-  public emit(event: SessionEvent): void {
+  public emit(raw: SessionEvent): void {
+    const token = this.historyToken?.(raw.sessionId);
+    const visible = SessionView.visible(raw);
+    const event = token === undefined ? visible : { ...visible };
+    if (token !== undefined) this.revisions.set(event, token);
     const sessionId = event.sessionId;
     const info = this.sessions.get(sessionId);
     if (info === undefined) {
@@ -92,6 +102,10 @@ export class WorkbenchHub implements EventPort, UserResponder {
       // 全局预算已满且没有可淘汰的空闲会话：**不缓冲**这一条（事件仍广播给订阅者，
       // `/state` 与 SSE 回放回落 storage），避免「新会话把内存顶穿」。
     } else {
+      if (event.type === 'rollback' && event.seq !== undefined) {
+        const cut = buffer.findIndex(item => item.seq === undefined || item.seq >= event.seq!);
+        if (cut >= 0) this.bufferedEvents -= buffer.splice(cut).length;
+      }
       buffer.push(event);
       this.bufferedEvents += 1;
       const overflow = buffer.length - this.bufferLimit;
@@ -204,6 +218,47 @@ export class WorkbenchHub implements EventPort, UserResponder {
     return this.bufferedEvents;
   }
 
+  /** 宿主回卷没有新的持久事件。清除旧后缀，通知现有连接重新加载。 */
+  public historyChanged(sessionId: string): void {
+    const old = this.buffers.get(sessionId);
+    if (old) {
+      this.bufferedEvents -= old.length;
+      this.buffers.delete(sessionId);
+    }
+    this.sessions.delete(sessionId);
+    for (const reset of this.resetListeners.get(sessionId) ?? []) reset();
+  }
+
+  /** 只在订阅存活期间监听存档替换，不广播虚构的会话事件。 */
+  public subscribeReset(sessionId: string, reset: () => void): () => void {
+    return this.observe(this.resetListeners, sessionId, reset);
+  }
+
+  /** 仅通知实时订阅者重新读取待答问题，不创建带序号的会话事件。 */
+  public subscribeAsk(sessionId: string, changed: () => void): () => void {
+    return this.observe(this.askListeners, sessionId, changed);
+  }
+
+  private observe(table: Map<string, Set<() => void>>, sessionId: string, changed: () => void): () => void {
+    const listeners = table.get(sessionId) ?? new Set<() => void>();
+    listeners.add(changed);
+    table.set(sessionId, listeners);
+    return () => {
+      listeners.delete(changed);
+      if (!listeners.size && table.get(sessionId) === listeners) table.delete(sessionId);
+    };
+  }
+
+  private askChanged(sessionId: string): void {
+    for (const changed of this.askListeners.get(sessionId) ?? []) {
+      try {
+        changed();
+      } catch (error) {
+        this.logger.warn('workbench.listener.failed', { error: error instanceof Error ? error.message : String(error) });
+      }
+    }
+  }
+
   /**
    * 订阅某会话的实时事件（SSE 直播用）。
    * @param sessionId 会话 id。
@@ -227,8 +282,9 @@ export class WorkbenchHub implements EventPort, UserResponder {
   }
 
   /** 会话的内存事件缓冲（state 投影与无 Last-Event-ID 回放的数据源；可能不含进程启动前的历史）。 */
-  public eventsOf(sessionId: string): readonly SessionEvent[] {
-    return this.buffers.get(sessionId) ?? [];
+  public eventsOf(sessionId: string, token?: symbol): readonly SessionEvent[] {
+    const events = this.buffers.get(sessionId) ?? [];
+    return token === undefined ? events : events.filter(event => this.revisions.get(event) === token);
   }
 
   /** 已见会话注册表（按首见顺序）。 */
@@ -254,12 +310,15 @@ export class WorkbenchHub implements EventPort, UserResponder {
         resolve: (answers) => {
           this.pendingBySession.delete(sessionId);
           resolve(answers);
+          this.askChanged(sessionId);
         },
         reject: (error) => {
           this.pendingBySession.delete(sessionId);
           reject(error);
+          this.askChanged(sessionId);
         },
       });
+      this.askChanged(sessionId);
     });
   }
 

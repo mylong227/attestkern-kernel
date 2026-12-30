@@ -12,6 +12,8 @@ import type { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
 import { CancellationToken } from './loop/cancellationToken.ts';
 import { EventPersister } from './loop/eventPersister.ts';
 import type { Session } from './session/session.ts';
+import { SessionFork } from './session/sessionFork.ts';
+import type { ForkPoint } from '../../contracts/ports/runtime/agent/forkPoint.ts';
 import { SessionRecorder } from './sessionRecorder.ts';
 import { SessionRunTable, type SessionRunEntry } from './sessionRunTable.ts';
 import type { TurnRunner } from './turnRunner.ts';
@@ -60,6 +62,7 @@ export class AgentSessionRuntime {
     /** 回卷登记表工厂（构造注入；缺省用进程级共享实例，与既有装配兼容）。 */
     private readonly rewindFactory: LiveSessionRewindRegistryFactory = sharedRewindRegistryFactory,
     private readonly diagnostics?: HostLogger,
+    private readonly assertOrganization?: (events: readonly SessionEvent[]) => void,
   ) {}
 
   /** 本运行时按存储取用的回卷登记表（同一 storage 恒得同一实例）。 */
@@ -162,22 +165,76 @@ export class AgentSessionRuntime {
    * @returns 事件数组；不存在的会话为空数组。
    */
   public async eventsOf(sessionId: string): Promise<readonly SessionEvent[]> {
-    const live = this.running.get(sessionId);
-    return live ? live.events() : this.loadHistory(sessionId);
+    return (await this.readView(sessionId)).events;
   }
 
-  /** 续跑和分叉只取已提交历史，读取前优先完成中断的回滚。 */
-  public async loadHistory(sessionId: string): Promise<readonly SessionEvent[]> {
+  /** 在投影、续跑或查找锚点前，先验明同一份历史的会话和组织归属。 */
+  private checkedHistory(sessionId: string, events: readonly SessionEvent[]): readonly SessionEvent[] {
+    if (events.some(event => event.sessionId !== sessionId)) throw new AttestError(ErrorCode.STORAGE_CORRUPT, '会话归属不符');
+    this.assertOrganization?.(events);
+    return events;
+  }
+
+  /** 只读查询可以显示未完成恢复，但必须让宿主看到状态。 */
+  public async readView(sessionId: string, readEffects?: () => readonly { readonly callId: string; readonly tool: string }[]) {
+    // 同步取得活动调用、效果日志和事件截面。读存档期间若会话已启动，优先采用内存。
+    const capture = (history: readonly SessionEvent[], recovery: 'none' | 'completed' | 'deferred') => {
+      const live = this.running.get(sessionId);
+      const events = this.checkedHistory(sessionId, live ? [...live.events()] : history);
+      const effects = readEffects ? [...(live?.toolActivity?.snapshot() ?? []), ...readEffects()] : [];
+      return { events, active: this.has(sessionId), recovery, effects };
+    };
+    if (this.running.get(sessionId)) return capture([], 'none');
+    let recovery: 'none' | 'completed' | 'deferred' = 'none';
     // 2026-12-12 CR P2-1：读路径**确有**受控副作用——仅当存在未完成的回滚日志时完成恢复
     // （restore 工作区文件 + 写回存档，幂等）。目的正是「读出一致历史」，故在 `Agent.eventsOf`
     // 的契约里如实声明；恢复失败（如另一进程仍持锁）降级为告警并返回盘上事实，
     // 不让一次只读查询因并发恢复而失败。
     try {
+      const pending = this.checkpoints.pendingRecovery?.(sessionId);
       await this.checkpoints.recover?.(sessionId);
+      if (pending) recovery = 'completed';
     } catch (error) {
+      if (error instanceof AttestError && error.code === ErrorCode.PERMISSION_DENIED) throw error;
+      recovery = 'deferred';
       this.diagnostics?.warn('session.recover.deferred', { sessionId, error: ErrorMessage.of(error) });
     }
-    return this.storage.load(sessionId);
+    return capture(await this.storage.load(sessionId), recovery);
+  }
+
+  /** 执行入口不得在中断的事务上追加新事件。 */
+  public async loadHistory(sessionId: string): Promise<readonly SessionEvent[]> {
+    await this.checkpoints.recover?.(sessionId);
+    if (this.checkpoints.pendingRecovery?.(sessionId)) throw new AttestError(ErrorCode.CONFLICT, '会话恢复尚未完成');
+    return this.checkedHistory(sessionId, await this.storage.load(sessionId));
+  }
+
+  /** 在源存档锁内只读已提交前缀。未完成的回滚须显式处理，不能借分叉恢复文件。 */
+  private async withSource<T>(id: string, read: (history: SessionFork) => Promise<T>): Promise<T> {
+    if (!this.storage.withSessionLock) throw new AttestError(ErrorCode.NOT_CONFIGURED, '历史分叉要求存储提供会话锁');
+    return this.storage.withSessionLock(id, async () => {
+      if (this.checkpoints.pendingRecovery?.(id)) throw new AttestError(ErrorCode.CONFLICT, '源会话正在恢复');
+      const history = new SessionFork(id, this.checkedHistory(id, await this.storage.load(id)));
+      if (this.checkpoints.pendingRecovery?.(id)) throw new AttestError(ErrorCode.CONFLICT, '源会话正在恢复');
+      return read(history);
+    });
+  }
+
+  public forkPoints(id: string): Promise<readonly ForkPoint[]> {
+    return this.withSource(id, async history => history.points());
+  }
+
+  /** 存档一次原子创建，不打开运行回合，不复制父级可变状态。 */
+  public async forkAt(id: string, point: ForkPoint, target: Parameters<SessionFork['branch']>[1] & { revision?: string }) {
+    return this.withExecution(target.sessionId, () => this.withSource(id, async history => {
+      if (!this.storage.atomicAppend || !this.storage.append) {
+        throw new AttestError(ErrorCode.NOT_CONFIGURED, '历史分叉要求原子追加能力');
+      }
+      const { events, result } = history.branch(point, target, target.revision);
+      this.checkReservation(target.sessionId);
+      await this.storage.append(target.sessionId, events, 0);
+      return result;
+    }));
   }
 
   /**
@@ -219,6 +276,7 @@ export class AgentSessionRuntime {
         rewinder,
         // 只读消费者的实时事件源（与持久化器共用 eventLog，但不动盘、不广播）。
         events: (): readonly SessionEvent[] => eventLog.all(),
+        toolActivity: recorder.toolActivity,
         ...(session === undefined ? {} : { session }),
       };
       session?.attachTurn(entry);
@@ -314,6 +372,7 @@ export class AgentSessionRuntime {
       // 引用已被截断的折叠点（症状：同进程内不对、重启后对了）。
       runnerOf()?.rewindCompactionState();
       await persister.rewindTo(size);
+      this.events.historyChanged?.(sessionId);
     };
     this.rewindRegistry.register(sessionId, rewinder);
     return rewinder;

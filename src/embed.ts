@@ -15,6 +15,12 @@
  * ```
  */
 export { AttestKernel } from './kernel/bootstrap/attestKernel.ts';
+export type { ForkPoint } from './contracts/ports/runtime/agent/forkPoint.ts';
+export type { SessionView } from './contracts/ports/runtime/agent/sessionView.ts';
+export type { SteeringReceipt } from './contracts/ports/runtime/agent/steeringReceipt.ts';
+export type { SteeringRequest } from './contracts/ports/runtime/agent/steeringRequest.ts';
+export type { CheckpointPreview } from './contracts/ports/runtime/checkpointManager/checkpointPreview.ts';
+export type { FileRestoreConfirmation } from './contracts/ports/runtime/checkpointManager/fileRestoreConfirmation.ts';
 export { A2aProtocol } from './protocols/a2a/a2aProtocol.ts';
 export { A2aCardVerifier } from './protocols/a2a/a2aCardVerifier.ts';
 export type { A2aAgentCard } from './contracts/ports/a2aAgentCard.ts';

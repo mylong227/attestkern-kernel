@@ -221,11 +221,14 @@ export class TurnRunner {
       ...(verification === undefined ? {} : { verification }),
     };
     await this.captureWorkflow(workflow.task, workflow.start, result);
-    if (verification || exit.reason === TurnStopReason.approvalSuspended || changes?.length || valid === false || progress.claim.review?.patchId || progress.claim.review?.required) {
+    const turnEvents = this.recorder.eventsSinceTurnStart();
+    if (verification || (exit.reason === TurnStopReason.converged && turnEvents.length > 0) || exit.reason === TurnStopReason.approvalSuspended ||
+        changes?.length || valid === false || progress.claim.review?.patchId || progress.claim.review?.required) {
       this.recorder.turnVerification({
         schemaVersion: 1, verification: verification ?? null, review: progress.claim.review ?? null,
         phase: exit.reason === TurnStopReason.approvalSuspended ? 'interrupted' : 'returned',
-        changes: changes ?? null,
+        stopReason: exit.reason,
+        changes: changes ?? (valid === false || turnEvents.some(event => event.type === 'tool_call') ? null : []),
         isolationPolicyVersion: verification?.isolationPolicyVersion ?? null,
         verificationState: progress.claim.verificationState,
       });
@@ -245,10 +248,12 @@ export class TurnRunner {
       const stop = this.checkBudget(progress, 'step');
       if (stop !== undefined) return stop;
 
-      const steered = this.consumeSteering();
-      if (stepped === 'tool') {
-        if (this.observeLoopGuard(progress.nudgedViolations)) return { reason: TurnStopReason.loopGuard };
-      } else if (stepped === 'text') {
+      if (stepped === 'tool' && this.observeLoopGuard(progress.nudgedViolations)) return { reason: TurnStopReason.loopGuard };
+      if (stepped === 'empty' && this.emptyStallReached(progress.consecutiveEmpty, progress.steps)) {
+        return { reason: TurnStopReason.emptyStall };
+      }
+      const steered = !context.signal?.aborted && (this.maxSteps <= 0 || progress.steps < this.maxSteps) && await this.consumeSteering();
+      if (stepped === 'text') {
         // 插话已经入事件流，需要下一步响应，不能用上一条文本判定完成。
         if (steered) continue;
         const action = await this.completionJudge.judge(
@@ -258,8 +263,6 @@ export class TurnRunner {
         if (reviewStop !== undefined) return reviewStop;
         if (action === 'done') return { reason: TurnStopReason.converged };
         progress.todoReminded ||= action === 'nudge';
-      } else if (this.emptyStallReached(progress.consecutiveEmpty, progress.steps)) {
-        return { reason: TurnStopReason.emptyStall };
       }
     }
     return { reason: TurnStopReason.maxSteps };
@@ -389,10 +392,23 @@ export class TurnRunner {
    * 「用户正常发送」同构（2026-10-31：插话模式支持图片 / 视频 / GIF / 文件）。
    * @returns 是否注入了一条 user 消息（true ⇒ 下一步继续）。
    */
-  private consumeSteering(): boolean {
+  private async consumeSteering(): Promise<boolean> {
     const item = this.steering?.();
     if (item === undefined) return false;
-    this.recorder.user(item.text, item.images, item.files);
+    if (!item.receipt) {
+      this.recorder.user(item.text, item.images, item.files);
+      return true;
+    }
+    try {
+      const event = this.recorder.user(item.text, item.images, item.files, item.receipt);
+      await this.persister?.flush();
+      const history = this.recorder.allEvents();
+      const persisted = this.persister && !this.persister.hasUnsaved(history) && history.at(-1)?.id === event.id;
+      item.receipt.recorded(persisted ? event : undefined);
+    } catch (error) {
+      item.receipt.recorded();
+      throw error;
+    }
     return true;
   }
 

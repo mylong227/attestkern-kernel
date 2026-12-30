@@ -6,6 +6,8 @@ export interface EventPort {
   emit(event: SessionEvent): void;
   /** 回放只通知消费者，不重复提交审计记录。 */
   replay?(event: SessionEvent): void;
+  /** 已提交的历史被回退或恢复。令订阅者重新取快照，不伪造持久事件。 */
+  historyChanged?(sessionId: string): void;
   /**
    * 可选：冲刷端口内部缓冲（如 OTLP span 批量外发）。
    *

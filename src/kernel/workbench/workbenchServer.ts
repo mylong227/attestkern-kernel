@@ -24,6 +24,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
 import type { AuditPack, AuditPackVerdict } from '../../contracts/ports/receipts/auditPack.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
+import { SessionView } from '../../contracts/ports/runtime/agent/sessionView.ts';
 import type { AskAnswer } from '../../contracts/ports/runtime/userResponder/askAnswer.ts';
 import type { WorkbenchHost } from '../../contracts/ports/host/workbenchHost.ts';
 import { WorkbenchHostFactory } from '../composition/workbenchHostFactory.ts';
@@ -31,6 +32,7 @@ import type { WorkbenchTokenSource } from './workbenchServer/workbenchTokenSourc
 import type { HostAuthGuard } from '../../contracts/ports/host/hostAuthGuard.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
+import { Jcs } from '../../foundation/jcs.ts';
 import { SessionProjector } from './projectSession/sessionProjector.ts';
 import type { ProjectSessionLabels } from './projectSession/projectSessionLabels.ts';
 import { WorkbenchHub } from './workbenchHub.ts';
@@ -62,6 +64,7 @@ export class WorkbenchServer {
   /** 事件扇出 + 提问桥（注入 `ConfigFactory` 的 `events` 与 `userResponder`）。 */
   public readonly hub: WorkbenchHub;
   private readonly storage: StoragePort;
+  private readonly sessionView: WorkbenchServerOptions['sessionView'];
   private readonly host: string;
   /** 调用方声明的监听端口（0 = 内核分配；2026-11-06 修复：旧实现硬编码 0，配置端口被忽略）。 */
   private readonly requestedPort: number;
@@ -82,6 +85,7 @@ export class WorkbenchServer {
   ) {
     this.hub = options.hub;
     this.storage = options.storage;
+    this.sessionView = options.sessionView;
     this.host = options.http.host;
     this.requestedPort = options.http.port;
     this.corsOrigin = options.corsOrigin ?? CORS_LOOPBACK_ECHO;
@@ -120,7 +124,8 @@ export class WorkbenchServer {
   public static create(options: WorkbenchServerOptions): WorkbenchServer {
     const host = new WorkbenchHostFactory().create();
     const { token } = WorkbenchServer.resolveToken(options.http.token, host);
-    return new WorkbenchServer({ ...options, hub: options.hub ?? new WorkbenchHub() }, host, token);
+    const hub = options.hub ?? new WorkbenchHub({ historyToken: options.storage.historyToken?.bind(options.storage) });
+    return new WorkbenchServer({ ...options, hub }, host, token);
   }
 
   /**
@@ -341,34 +346,16 @@ export class WorkbenchServer {
         if (!(await this.sessionAllowed(request, sessionId, operation))) {
           throw new HttpError(403, '会话访问未授权');
         }
-        if (sub === undefined && request.method === 'GET') {
-          const events = await this.sessionEvents(sessionId);
-          this.json(
-            response,
-            200,
-            SessionProjector.project(
-              events,
-              this.hub.pendingAsk(sessionId),
-              WorkbenchServer.projectionLabels(),
-            ),
-          );
+        if ((sub === undefined || sub === 'state') && request.method === 'GET') {
+          const view = await this.readView(sessionId);
+          this.json(response, 200, {
+            ...SessionProjector.project(view.events, this.hub.pendingAsk(sessionId), WorkbenchServer.projectionLabels()),
+            sessionId, active: view.active, pending: view.pending, head: view.head, recovery: view.recovery, incomplete: view.recovery === 'deferred',
+          });
           return;
         }
         if (sub === 'events' && request.method === 'GET') {
           this.handleEvents(request, response, sessionId, url);
-          return;
-        }
-        if (sub === 'state' && request.method === 'GET') {
-          const events = await this.sessionEvents(sessionId);
-          this.json(
-            response,
-            200,
-            SessionProjector.project(
-              events,
-              this.hub.pendingAsk(sessionId),
-              WorkbenchServer.projectionLabels(),
-            ),
-          );
           return;
         }
         if (sub === 'answers' && request.method === 'POST') {
@@ -457,19 +444,38 @@ export class WorkbenchServer {
     }
   }
 
-  /** 会话全量事件（storage 历史 ∪ hub 直播缓冲，按 id 去重）。 */
-  private async sessionEvents(sessionId: string): Promise<readonly SessionEvent[]> {
-    let history: readonly SessionEvent[] = [];
+  /** 独立工作台按事件身份合并，嵌入宿主直接使用 Agent 的权威截面。 */
+  private async readView(sessionId: string): Promise<SessionView> {
+    if (this.sessionView) {
+      const view = await this.sessionView(sessionId);
+      if (view.sessionId !== sessionId || view.events.some(event => event.sessionId !== sessionId)) {
+        throw new HttpError(409, '会话归属不符');
+      }
+      return view;
+    }
+    const token = this.storage.historyToken?.(sessionId);
+    let history: readonly SessionEvent[];
     try {
       history = await this.storage.load(sessionId);
     } catch (error) {
-      this.services.log.warn('workbench.storage.load_failed', {
-        sessionId,
-        error: ErrorMessage.of(error),
-      });
+      this.services.log.warn('workbench.storage.load_failed', { sessionId, error: ErrorMessage.of(error) });
+      return new SessionView(sessionId, this.hub.eventsOf(sessionId), { recovery: 'deferred' });
     }
-    const live = this.hub.eventsOf(sessionId);
-    return live.length > 0 ? SessionProjector.mergeEvents(history, live) : history;
+    // 只补可证明与本次读取同一存档的增量。普通缓存无法证明旧尾部仍然有效。
+    if (token !== this.storage.historyToken?.(sessionId)) throw new HttpError(409, '读取期间存档已变化，请重新连接');
+    const cached = this.hub.eventsOf(sessionId, token);
+    const live = token === undefined ? [] : cached;
+    const seen = new Map<string, SessionEvent>();
+    for (const event of [...history, ...live]) {
+      if (!event.id || event.sessionId !== sessionId) throw new HttpError(409, '会话归属不符');
+      const existing = seen.get(event.id);
+      if (existing && Jcs.serialize(SessionView.visible(existing)) !== Jcs.serialize(SessionView.visible(event))) {
+        throw new HttpError(409, '同一事件标识的内容不一致');
+      }
+      seen.set(event.id, event);
+    }
+    const events = SessionProjector.mergeEvents([...new Map(history.map(event => [event.id, event])).values()], live);
+    return new SessionView(sessionId, events);
   }
 
   private async sessionAllowed(
@@ -490,9 +496,11 @@ export class WorkbenchServer {
     url: URL,
   ): void {
     const headerId = request.headers['last-event-id'];
-    const fromQuery = url.searchParams.get('from');
-    const rawResume = typeof headerId === 'string' && /^\d+$/.test(headerId) ? headerId : fromQuery;
-    let lastSent = rawResume !== null && /^\d+$/.test(rawResume) ? Number(rawResume) : undefined;
+    const raw = typeof headerId === 'string' ? headerId : url.searchParams.get('from');
+    const cursor = raw !== null && /^\d+$/u.test(raw) ? Number(raw) : undefined;
+    // 独立工作台的直播、待答通知和首帧必须属于同一份存档。嵌入式宿主使用自己的活动视图。
+    const currentToken = (): symbol | undefined => this.sessionView ? undefined : this.storage.historyToken?.(sessionId);
+    const initialToken = currentToken();
     response.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',
       'cache-control': 'no-cache, no-transform',
@@ -501,76 +509,120 @@ export class WorkbenchServer {
     });
     response.write(`retry: ${String(SSE_RETRY_MS)}\n\n`);
     let closed = false;
-    /** 已发送事件 id（回放与直播缓冲可能含同一条：`sessionEvents()` 的历史 ∪ 直播 + buffered）。 */
-    const sentIds = new Set<string>();
-    const send = (event: SessionEvent): void => {
-      if (closed) return;
-      const id = event.seq;
-      // `rollback` 之后事件序号会回卷到检查点之后（新事件从较小 seq 重新开始）。
-      // 续传去重必须放行回滚这一条，并把游标重置到它的 seq——否则该连接（以及带
-      // `Last-Event-ID=<旧高水位>` 的重连）会把回滚后的全部事件当成已发送而静默丢弃。
-      const resetsCursor = event.type === 'rollback';
-      if (!resetsCursor && lastSent !== undefined && id !== undefined && id <= lastSent) return; // 续传去重
-      // 去重集只在**回放期**需要（回放与直播缓冲可能含同一条）；直播阶段每条事件 id 都不同，
-      // 继续登记会让单条长连接的内存随事件数线性增长（2026-11-10 内存审计）。
-      if (!replayDone && event.id !== '' && sentIds.has(event.id)) return;
-      if (!replayDone && event.id !== '') sentIds.add(event.id);
-      if (id !== undefined) lastSent = id;
-      const idLine = id === undefined ? '' : `id: ${String(id)}\n`;
-      const accepted = response.write(`${idLine}event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
-      if (!accepted && response.writableLength > SSE_MAX_BACKLOG_BYTES) {
-        // 慢客户端积压超限：断开而不是无限缓冲（重连由 EventSource 自动完成）。
-        this.services.log.warn('workbench.sse.backpressure', {
-          sessionId,
-          bufferedBytes: response.writableLength,
-        });
-        finish();
-      }
-    };
-    // 先订阅（不丢直播），回放期间的在飞事件先进缓冲。
-    const buffered: SessionEvent[] = [];
     let replayDone = false;
-    const unsubscribe = this.hub.subscribe(sessionId, (event) => {
-      if (replayDone) {
-        send(event);
-        return;
-      }
-      // 回放期缓冲必须有界：慢存储 + 高频事件会把「等待回放」变成无界内存放大。
-      if (buffered.length >= SSE_REPLAY_BUFFER_LIMIT) {
-        this.services.log.warn('workbench.sse.replay_buffer_overflow', { sessionId, limit: SSE_REPLAY_BUFFER_LIMIT });
-        finish();
-        return;
-      }
-      buffered.push(event);
-    });
-    const heartbeat = setInterval(() => {
-      if (!closed) response.write(': ping\n\n');
-    }, HEARTBEAT_MS);
-    heartbeat.unref();
-    /** 收尾（响应关闭、背压断连、回放失败与服务端停止共用）。 */
+    let last: SessionView['head'];
+    const buffered: SessionEvent[] = [];
     const finish = (): void => {
       if (closed) return;
       closed = true;
       clearInterval(heartbeat);
       unsubscribe();
+      stopReset();
+      stopAsk();
+      buffered.length = 0;
       this.activeSse.delete(finish);
       if (!response.writableEnded && !response.destroyed) response.end();
     };
+    const resync = (reason: string): void => {
+      if (closed) return;
+      try {
+        if (!response.writableEnded && !response.destroyed) {
+          const retryable = reason !== 'snapshot-too-large';
+          response.write(`event: resync\ndata: ${JSON.stringify({ sessionId, reason, retryable })}\n\n`);
+        }
+      } finally { finish(); }
+    };
+    const write = (frame: string): void => {
+      if (closed) return;
+      if (response.destroyed || response.writableEnded) return finish();
+      if (response.writableLength + Buffer.byteLength(frame) > SSE_MAX_BACKLOG_BYTES) return resync('backpressure');
+      try {
+        if (currentToken() !== initialToken) return resync('history-changed');
+        response.write(frame);
+      } catch (error) {
+        finish();
+        this.services.log.warn('workbench.sse.write_failed', { sessionId, error: ErrorMessage.of(error) });
+      }
+    };
+    const send = (event: SessionEvent): void => {
+      const id = event.seq === undefined ? '' : `id: ${String(event.seq)}\n`;
+      write(`${id}event: ${event.type}\ndata: ${JSON.stringify(SessionView.visible(event))}\n\n`);
+    };
+    const live = (event: SessionEvent): void => {
+      if (closed) return;
+      if (last?.eventId === event.id) {
+        if (currentToken() !== initialToken) resync('history-changed');
+        return;
+      }
+      if (event.type === 'rollback') return resync('rollback');
+      // ask_user 在事件流外直接发出临时提问通知，不占用持久序号。
+      if (event.type === 'question' && event.seq === undefined && event.id) return send(event);
+      if (event.seq === undefined || !event.id ||
+          (last ? event.seq !== last.seq + 1 : event.seq !== 0 && event.seq !== 1)) return resync('sequence');
+      last = { seq: event.seq, eventId: event.id };
+      send(event);
+    };
+    // 先订阅再读，回卷与缓存溢出都会废弃读取中的截面。
+    const unsubscribe = this.hub.subscribe(sessionId, event => {
+      if (replayDone) return live(event);
+      if (event.type === 'rollback') return resync('rollback');
+      if (buffered.length >= SSE_REPLAY_BUFFER_LIMIT) return resync('overflow');
+      buffered.push(event);
+    });
+    const stopReset = this.hub.subscribeReset(sessionId, () => resync('history-changed'));
+    const sendAsk = (pendingAsk = this.hub.pendingAsk(sessionId) ?? null): void => {
+      write(`event: question\ndata: ${JSON.stringify({ sessionId, pendingAsk })}\n\n`);
+    };
+    const stopAsk = this.hub.subscribeAsk(sessionId, () => { if (replayDone) sendAsk(); });
+    const heartbeat = setInterval(() => write(': ping\n\n'), HEARTBEAT_MS);
+    heartbeat.unref();
     this.activeSse.add(finish);
     response.once('close', finish);
+    response.once('error', finish);
     void (async () => {
       try {
-        const events = await this.sessionEvents(sessionId);
-        for (const event of events) send(event);
+        const view = await this.readView(sessionId);
+        if (closed) return;
+        if (view.sessionId !== sessionId || view.recovery === 'deferred') return resync('recovery');
+        const seen = new Set<string>();
+        let previous: number | undefined;
+        let ordered = true;
+        for (const event of view.events) {
+          if (!event.id || seen.has(event.id) || event.sessionId !== sessionId) return resync('identity');
+          if (event.seq === undefined) ordered = false;
+          else if (previous !== undefined && event.seq !== previous + 1) return resync('sequence');
+          previous = event.seq;
+          seen.add(event.id);
+        }
+        // 旧客户端初连只逐条回放。数字游标不能证明前缀，重连时先提供完整替换帧。
+        const snapshotOnly = url.searchParams.get('view') === 'snapshot';
+        const withSnapshot = snapshotOnly || raw !== null;
+        if (withSnapshot) {
+          const body = { ...view, pendingAsk: this.hub.pendingAsk(sessionId), replace: true };
+          const snapshot = `event: snapshot\ndata: ${JSON.stringify(body)}\n\n`;
+          if (response.writableLength + Buffer.byteLength(snapshot) > SSE_MAX_BACKLOG_BYTES) return resync('snapshot-too-large');
+          write(snapshot);
+          if (closed) return;
+        }
+        if (!snapshotOnly) {
+          let previousCursor = ordered ? cursor : undefined;
+          for (const event of view.events) {
+            if (closed) return;
+            if (event.type === 'rollback') previousCursor = undefined;
+            if (previousCursor === undefined || event.seq === undefined || event.seq > previousCursor) send(event);
+          }
+        }
+        last = view.head;
         replayDone = true;
-        for (const event of buffered.splice(0)) send(event);
-        sentIds.clear(); // 回放期去重集到此为止；之后的直播事件不会与历史重叠
+        for (const event of buffered.splice(0)) {
+          if (closed) return;
+          if (!seen.has(event.id)) live(event);
+        }
+        const pending = withSnapshot || closed ? undefined : this.hub.pendingAsk(sessionId);
+        if (pending) sendAsk(pending);
       } catch (error) {
-        this.services.log.warn('workbench.sse.replay_failed', {
-          sessionId,
-          error: ErrorMessage.of(error),
-        });
-        finish();
+        this.services.log.warn('workbench.sse.replay_failed', { sessionId, error: ErrorMessage.of(error) });
+        resync('read-failed');
       }
     })();
   }

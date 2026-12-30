@@ -230,6 +230,7 @@ export class EventFactory implements EventFactoryPort {
   public turnVerification(sessionId: string, facts: Pick<TurnOutcome, 'verificationState'> & {
     readonly turnId?: string;
     readonly phase?: 'returned' | 'interrupted' | 'exception';
+    readonly stopReason?: string;
     readonly changes?: readonly { path: string; before: string | null; after: string | null }[] | null;
     readonly schemaVersion: 1;
     readonly isolationPolicyVersion: string | null;

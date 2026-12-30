@@ -1,5 +1,9 @@
 /** 只读说明现有检查点能影响哪些文件，不能作为恢复授权。 */
 export interface CheckpointPreview {
+  readonly sessionId: string;
+  readonly mode: 'rollback' | 'files';
+  /** 本次明确排除的快照条目与范围外写入。 */
+  readonly ignored?: readonly string[];
   readonly label: string;
   /** 仅可确认本次无冲突的完整范围，任何重新预览都会替换旧标识。 */
   readonly previewId?: string;

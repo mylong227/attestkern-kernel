@@ -97,13 +97,18 @@ export class EncryptedStorage implements StoragePort {
       .exec(key)?.slice(1).find((id) => id !== undefined) ?? key;
   }
 
+  /** 验证事件的明文结构只存在于认证内容中。外层使用可存放密文信封的通用类型。 */
+  private static envelopeType(event: SessionEvent): SessionEvent['type'] {
+    return event.type === 'turn_verification' ? 'system' : event.type;
+  }
+
   private seal(event: SessionEvent, sessionId: string): SessionEvent {
     if (!SessionEventValidator.isEvent(event) || event.sessionId !== EncryptedStorage.owner(sessionId) || event.payload === undefined) {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, "加密事件形状或会话归属无效");
     }
     const synthetic = event.sessionId !== sessionId;
     const record = synthetic ? { key: sessionId, event } : event;
-    return { ...event, sessionId, payload: {
+    return { ...event, sessionId, type: EncryptedStorage.envelopeType(event), payload: {
       format: synthetic ? 'encrypted-checkpoint/v1' : 'encrypted-session/v1',
       ciphertext: this.codec.encode(JSON.stringify(record)),
     } };
@@ -123,7 +128,7 @@ export class EncryptedStorage implements StoragePort {
     const decoded = !synthetic ? record :
       EncryptedStorage.checkpoint(record) && record.key === sessionId ? record.event : undefined;
     if (!SessionEventValidator.isEvent(decoded) || decoded.id !== event.id ||
-        decoded.sessionId !== owner || decoded.type !== event.type ||
+        decoded.sessionId !== owner || (decoded.type !== event.type && EncryptedStorage.envelopeType(decoded) !== event.type) ||
         decoded.timestamp !== event.timestamp || decoded.seq !== event.seq) {
       throw new AttestError(ErrorCode.INTERNAL_ERROR, "加密事件元数据与认证内容不符");
     }

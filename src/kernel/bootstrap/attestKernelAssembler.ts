@@ -171,6 +171,7 @@ export class AttestKernelAssembler {
       const pluginStack = config.pluginStack;
       const { workbench, mcp, mcpServe } = await this.startHosting({
         runtime,
+        sessionView: id => agent.sessionView(id),
         workspaceRoot,
         storage,
         hub,
@@ -226,6 +227,7 @@ export class AttestKernelAssembler {
    */
   private async startHosting(input: {
     readonly runtime: AttestRuntime;
+    readonly sessionView: WorkbenchStartInput['sessionView'];
     readonly workspaceRoot: string;
     readonly storage: StoragePort;
     readonly hub: WorkbenchHub | undefined;
@@ -239,6 +241,7 @@ export class AttestKernelAssembler {
     readonly mcpServe: AttestKernelMcpServeHandle | undefined;
   }> {
     const workbench = await this.startWorkbench({
+      sessionView: input.sessionView,
       storage: input.storage,
       hub: input.hub,
       options: input.workbenchOptions,
@@ -301,6 +304,7 @@ export class AttestKernelAssembler {
     }
     const server = WorkbenchServer.create({
       storage: input.storage,
+      sessionView: input.sessionView,
       hub,
       http: {
         host: options.host ?? '127.0.0.1',

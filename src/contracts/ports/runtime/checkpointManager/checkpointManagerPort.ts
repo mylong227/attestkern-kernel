@@ -12,6 +12,8 @@ import type { CheckpointMeta } from './checkpointMeta.ts';
 export interface CheckpointManagerPort {
   /** Recover an interrupted rollback before loading its session. */
   recover?(sessionId: string): Promise<void>;
+  /** 只探测，不自动完成事务。 */
+  pendingRecovery?(sessionId: string): boolean;
   /** 为当前 session 打快照；返回 meta。已存在同 label 则覆盖。 */
   snapshot(sessionId: string, label: string): Promise<CheckpointMeta>;
   /**

@@ -118,6 +118,14 @@ export class AttestKernel {
     this.shutdown = new KernelShutdown(parts, this.a2aHost, {
       checks: this.activeChecks, certificates: () => this.issuingCertificates,
     });
+    this.rollback = (...args) => { this.shutdown.assertOpen(); return this.agent.rollback(...args); };
+    this.previewFiles = (...args) => { this.shutdown.assertOpen(); return this.agent.previewFiles(...args); };
+    this.restoreFiles = (...args) => { this.shutdown.assertOpen(); return this.agent.restoreFiles(...args); };
+    this.sessionView = (...args) => { this.shutdown.assertOpen(); return this.agent.sessionView(...args); };
+    this.forkPoints = (...args) => { this.shutdown.assertOpen(); return this.agent.forkPoints(...args); };
+    this.forkAt = (...args) => { this.shutdown.assertOpen(); return this.agent.forkAt(...args); };
+    this.activeTurnId = (...args) => { this.shutdown.assertOpen(); return this.agent.activeTurnId(...args); };
+    this.steer = (...args) => { this.shutdown.assertOpen(); return this.agent.steer(...args); };
     this.verification = new VerificationPlanRunner(this.workspaceRoot, this.storage, {
       runtime: this.runtime,
       scope: this.config,
@@ -176,6 +184,23 @@ export class AttestKernel {
     this.shutdown.assertOpen();
     return this.agent.previewRollback(sessionId, label);
   }
+
+  /** 按一次确认和当前策略回退检查点覆盖的历史与文件。 */
+  public readonly rollback: Agent['rollback'];
+  /** 只预览所选文件，不回卷会话。 */
+  public readonly previewFiles: Agent['previewFiles'];
+  /** 保留历史，仅恢复已确认的文件。 */
+  public readonly restoreFiles: Agent['restoreFiles'];
+  /** 当前连接可见的会话快照，recovery 标明是否完成了中断的恢复。 */
+  public readonly sessionView: Agent['sessionView'];
+  /** 已提交的完整回合位置。 */
+  public readonly forkPoints: Agent['forkPoints'];
+  /** 只创建历史分支，后续执行须单独调用 resume。 */
+  public readonly forkAt: Agent['forkAt'];
+  /** 返回当前可插话的回合 ID。 */
+  public readonly activeTurnId: Agent['activeTurnId'];
+  /** 排队并返回独立的步骤边界收据。 */
+  public readonly steer: Agent['steer'];
 
   /** 执行一次新任务（委托 `Agent.runTask`；开启证书时自动签发）。 */
   public async runTask(

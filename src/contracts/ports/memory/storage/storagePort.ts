@@ -5,6 +5,8 @@ import type { SessionEvent } from '../../runtime/event/sessionEvent.ts';
  * 存储端口：会话事件持久化的统一插口（可换后端：内存/文件/SQLite/云）。
  */
 export interface StoragePort {
+  /** 可同步证明本进程缓存仍对应同一份存档的身份。每次写入都须更换，无法证明时不提供。 */
+  historyToken?(sessionId: string): symbol | undefined;
   /** Apply the backend at-rest protection to durable rollback recovery state. */
   readonly journalCodec?: TextCodec;
   /**

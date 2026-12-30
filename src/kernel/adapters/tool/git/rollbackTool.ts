@@ -1,4 +1,5 @@
 import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
+import { AttestError, ErrorCode } from '../../../../contracts/errors/attestError.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import type { CheckpointManagerPort } from '../../../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
 import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
@@ -21,18 +22,23 @@ export class RollbackTool {
     return async (call: ToolCall, ctx: ToolContext): Promise<ToolResult> => {
       const raw = call.arguments['label'];
       const label = typeof raw === 'string' && raw.length > 0 ? raw : undefined;
+      if ('previewId' in call.arguments || 'paths' in call.arguments || 'mode' in call.arguments) {
+        return { callId: call.id, ok: false, error: '文件恢复范围及确认只能由宿主提交' };
+      }
       try {
         const meta = await manager.rollback(ctx.sessionId, label);
         return {
           callId: call.id,
           ok: true,
-          output: `已回滚到检查点 ${String(meta.label)}（${String(meta.eventCount)} 事件）`,
+          output: `已回滚到检查点 ${String(meta.label)}（${String(meta.eventCount)} 事件）` +
+            (meta.restored === 'events-only' ? '，仅回退历史，未恢复文件' : ''),
         };
       } catch (error) {
         return {
           callId: call.id,
           ok: false,
-          error: ErrorMessage.of(error),
+          error: error instanceof AttestError && error.code === ErrorCode.CONFLICT
+            ? `请由宿主核对并确认恢复范围。\n${ErrorMessage.of(error)}` : ErrorMessage.of(error),
         };
       }
     };

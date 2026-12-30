@@ -1,6 +1,7 @@
 import { WorkflowCompletion } from '../../foundation/workflowCompletion.ts';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { AgentPort } from '../../contracts/ports/runtime/agent/agentPort.ts';
+import { SessionView } from '../../contracts/ports/runtime/agent/sessionView.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { AcpRunResult } from "./agentAcpSession/acpRunResult.ts";
 export type { AcpRunResult } from "./agentAcpSession/acpRunResult.ts";
@@ -61,7 +62,9 @@ export class AgentAcpSession implements AcpSessionRuntime {
    * @returns 会话事件列表（不存在时为空数组）。
    */
   public async load(): Promise<readonly SessionEvent[]> {
-    const events = await this.agent.eventsOf(this.sessionId);
+    const view = await this.agent.sessionView?.(this.sessionId);
+    if (view?.recovery === 'deferred') throw new AttestError(ErrorCode.CONFLICT, '会话恢复尚未完成');
+    const events = view?.events ?? (await this.agent.eventsOf(this.sessionId)).map(SessionView.visible);
     if (events.length && this.blocked?.code === ErrorCode.TURN_NOT_SAVED) delete this.blocked;
     // 加载过的会话下一次 prompt 必须走 resume：否则 runTask 会把历史整段覆盖掉。
     this.started = true;

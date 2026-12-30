@@ -1,6 +1,8 @@
 
 /** Hub 选项。 */
 export interface WorkbenchHubOptions {
+  /** 自建直播缓冲可绑定同步存档身份，跨写入不复用旧增量。 */
+  readonly historyToken?: ((sessionId: string) => symbol | undefined) | undefined;
   /** 时钟注入（测试用）；缺省系统时钟。 */
   readonly now?: (() => string) | undefined;
   /** 毫秒时钟注入（LRU 判据，测试用）；缺省 `Date.now`。 */

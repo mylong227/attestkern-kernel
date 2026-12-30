@@ -1181,7 +1181,7 @@
   },
   {
     "file": "src/kernel/adapters/workspace/gitWorkspaceSnapshot.ts",
-    "line": 197,
+    "line": 198,
     "directive": "/* v8 ignore next 1 */",
     "target": "const part = parts[index] ?? '';",
     "owner": "src/kernel/adapters/workspace",
@@ -1531,7 +1531,7 @@
   },
   {
     "file": "src/kernel/core/agent.ts",
-    "line": 603,
+    "line": 638,
     "directive": "/* v8 ignore next 3 */",
     "target": "if (persistenceError === undefined && input.eventLog.size() !== persistedAt) {\n      persistenceError = await this.sessions.save(input.sessionId, input.eventLog.all(), persistedAt);\n    }",
     "owner": "src/kernel/core",
@@ -2541,7 +2541,7 @@
   },
   {
     "file": "src/kernel/workbench/workbenchHub.ts",
-    "line": 140,
+    "line": 154,
     "directive": "/* v8 ignore next 2 */",
     "target": "if (current === undefined || current.length === 0) return;\n      current.shift();",
     "owner": "src/kernel/workbench",
@@ -2551,7 +2551,7 @@
   },
   {
     "file": "src/kernel/workbench/workbenchHub.ts",
-    "line": 167,
+    "line": 181,
     "directive": "/* v8 ignore next */",
     "target": "this.bufferedEvents -= dropped?.length ?? 0;",
     "owner": "src/kernel/workbench",
@@ -2561,7 +2561,7 @@
   },
   {
     "file": "src/kernel/workbench/workbenchHub.ts",
-    "line": 182,
+    "line": 196,
     "directive": "/* v8 ignore next 2 */",
     "target": "if (info.sessionId === exceptSessionId) continue;\n        if ((this.listeners.get(info.sessionId)?.size ?? 0) > 0) continue;",
     "owner": "src/kernel/workbench",
@@ -2571,7 +2571,7 @@
   },
   {
     "file": "src/kernel/workbench/workbenchServer.ts",
-    "line": 242,
+    "line": 247,
     "directive": "/* v8 ignore next */",
     "target": "this.http.close((error) => (error === undefined ? resolve() : reject(error)));",
     "owner": "src/kernel/workbench",
@@ -2581,7 +2581,7 @@
   },
   {
     "file": "src/kernel/workbench/workbenchServer.ts",
-    "line": 259,
+    "line": 264,
     "directive": "/* v8 ignore next 2 */",
     "target": "if (origin === undefined) return false;\n    if (this.corsOrigin === '*') return true;",
     "owner": "src/kernel/workbench",
@@ -2591,7 +2591,7 @@
   },
   {
     "file": "src/kernel/workbench/workbenchServer.ts",
-    "line": 300,
+    "line": 305,
     "directive": "/* v8 ignore next */",
     "target": "url = new URL(request.url ?? '/', 'http://localhost');",
     "owner": "src/kernel/workbench",
@@ -2601,7 +2601,7 @@
   },
   {
     "file": "src/kernel/workbench/workbenchServer.ts",
-    "line": 334,
+    "line": 339,
     "directive": "/* v8 ignore next */",
     "target": "sessionId = decodeURIComponent(sessionMatch[1] ?? '');",
     "owner": "src/kernel/workbench",

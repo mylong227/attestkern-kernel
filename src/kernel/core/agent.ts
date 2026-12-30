@@ -1,5 +1,8 @@
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import { InterruptedToolCalls } from './interruptedToolCalls.ts';
+import { SessionView } from '../../contracts/ports/runtime/agent/sessionView.ts';
+import { HistoryBranch } from '../../foundation/historyBranch.ts';
+import type { ForkPoint } from '../../contracts/ports/runtime/agent/forkPoint.ts';
 import type { FileAttachment, ImageContent } from '../../contracts/ports/model/model.ts';
 import type { DelegationUsage } from '../../contracts/ports/runtime/delegation/delegationUsage.ts';
 import type { RuntimeFlagsPort } from '../../contracts/ports/runtime/runtimeFlagsPort.ts';
@@ -31,6 +34,7 @@ TaskComplexityClassifier,
 import { RunManifestBuilder } from './runManifestBuilder.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
 import type { Session } from './session/session.ts';
+import { SessionFork } from './session/sessionFork.ts';
 import { SessionStateStore } from './session/sessionStateStore.ts';
 import { EventFactory } from './eventFactory.ts';
 import { SessionRecorder } from './sessionRecorder.ts';
@@ -106,7 +110,8 @@ export class Agent implements AgentPort {
     this.envPort = runtime.host?.env;
     this.environment = bindings.environment;
     const autoCheckpoints = bindings.checkpoints;
-    this.sessions = new AgentSessionRuntime(runtime.storage, runtime.events, autoCheckpoints, undefined, bindings.log);
+    this.sessions = new AgentSessionRuntime(runtime.storage, runtime.events, autoCheckpoints, undefined, bindings.log,
+      events => RunManifestBuilder.assertOrganization(events, this.sections.security.authZenEvaluator?.organization));
     this.sessionStates = new SessionStateStore(SessionStateStore.MAX_SESSIONS, (id) => this.sessions.has(id), bindings.log);
     this.delegationUsage =
       this.sections.security.delegationUsage ??
@@ -331,6 +336,9 @@ export class Agent implements AgentPort {
     files?: readonly FileAttachment[],
     sessionId?: string,
   ): Promise<AgentResult> {
+    if (sessionId?.startsWith(HistoryBranch.PREFIX)) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, '历史分支标识只能通过分叉创建');
+    }
     return this.continueSession({ prompt, sessionId: sessionId ?? this.bindings.ids.next('sess'), images, files, explicit: sessionId !== undefined });
   }
 
@@ -369,7 +377,7 @@ export class Agent implements AgentPort {
     commands: readonly ResumeCommand[],
   ): Promise<AgentResult> {
     return this.sessions.withExecution(sessionId, async () => {
-      const history = await this.eventsOf(sessionId);
+      const history = await this.sessions.loadHistory(sessionId);
       const resumes = await AgentResumeGate.admit(async () => history, sessionId, commands);
       this.sessions.checkReservation(sessionId);
       return AgentResumeGate.run(sessionId, resumes, () =>
@@ -391,7 +399,23 @@ export class Agent implements AgentPort {
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
   ): Promise<AgentResult> {
-    return this.continueSession({ sourceId: sourceSessionId, prompt, sessionId: this.bindings.ids.next('sess'), images, files });
+    const sessionId = sourceSessionId.startsWith(HistoryBranch.PREFIX)
+      ? HistoryBranch.PREFIX + this.bindings.ids.next() : this.bindings.ids.next('sess');
+    return this.continueSession({ sourceId: sourceSessionId, prompt, sessionId, images, files });
+  }
+
+  public forkPoints(sourceSessionId: string) {
+    return this.sessions.forkPoints(sourceSessionId);
+  }
+
+  public forkAt(sourceSessionId: string, point: ForkPoint, revision?: string) {
+    const evaluator = this.sections.security.authZenEvaluator;
+    evaluator?.assertCurrent?.();
+    return this.sessions.forkAt(sourceSessionId, point, {
+      sessionId: HistoryBranch.PREFIX + this.bindings.ids.next(), eventId: this.bindings.ids.next(),
+      timestamp: new Date().toISOString(), ...(revision && { revision }),
+      ...(evaluator?.organization && { organization: evaluator.organization }),
+    });
   }
 
   /**
@@ -418,6 +442,12 @@ export class Agent implements AgentPort {
     return this.sessions.eventsOf(sessionId);
   }
 
+  /** 读取公开会话视图，既不派发工具也不向其他订阅者重放。 */
+  public async sessionView(sessionId: string): Promise<SessionView> {
+    const { events, ...status } = await this.sessions.readView(sessionId, () => this.bindings.openEffects(sessionId).pending(sessionId));
+    return new SessionView(sessionId, structuredClone(events), status);
+  }
+
   /**
    * 回放会话：加载并广播全部历史事件。
    *
@@ -431,7 +461,7 @@ export class Agent implements AgentPort {
     const events = await this.eventsOf(sessionId);
     for (const event of events) {
       const sink = this.runtime.events;
-      (sink.replay ?? sink.emit).call(sink, structuredClone(event));
+      (sink.replay ?? sink.emit).call(sink, structuredClone(SessionView.visible(event)));
     }
     return events;
   }
@@ -471,14 +501,10 @@ export class Agent implements AgentPort {
         // 原样 hydrate 进新会话，于是 fork 里做一次 rollback 写下的日志必然含「其他会话事件」
         // ⇒ 若这次回滚被中断（正该由日志兜底的场景），recover() 直接抛 STORAGE_CORRUPT，
         // 日志永不删除、恢复永久不可能。改标后 fork 的存档与日志同属目标会话。
-        eventLog.hydrate(
-          mode === 'fork'
-            ? history.map((event) => ({ ...event, sessionId }))
-            : history,
-        );
+        eventLog.hydrate(mode === 'fork' ? SessionFork.forExecution(history, sourceId, sessionId) : history);
       }
       this.sessions.checkReservation(sessionId);
-      const persistedEventCount = mode === 'resume' ? eventLog.size() : 0;
+      let persistedEventCount = mode === 'resume' ? eventLog.size() : 0;
       const recorder = new SessionRecorder(
         eventLog,
         this.runtime.events,
@@ -522,6 +548,14 @@ export class Agent implements AgentPort {
         effectivePrompt,
         this.environment,
       );
+      if (mode === 'fork' && sessionId.startsWith(HistoryBranch.PREFIX)) {
+        // 从历史分支继续执行时，首次工具派发前就必须能读到预算来源。
+        this.sessions.checkReservation(sessionId);
+        const storage = this.runtime.storage;
+        if (!storage.atomicAppend || !storage.append) throw new AttestError(ErrorCode.NOT_CONFIGURED, '历史分叉要求原子追加能力');
+        await storage.append(sessionId, eventLog.all(), 0);
+        persistedEventCount = eventLog.size();
+      }
       // 开场信息就绪。登记、装配、执行和收尾共用一个资源生命周期。
       const finished = await this.runSessionTurn({
         sessionId,
@@ -574,6 +608,7 @@ export class Agent implements AgentPort {
       this.runtime.retrieval.retainSession?.(sessionId);
       session.beginTurn();
       const signal = opened.entry.cancel.toAbortSignal();
+      this.steering.begin(sessionId, this.bindings.ids.next('turn'), signal);
       runner = this.bindings.assemble(this.stepAssembly, {
         ...turn, signal, persister: opened.entry.persister, sessionState: session.state,
       });

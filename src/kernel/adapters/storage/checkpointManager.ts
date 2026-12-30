@@ -1,3 +1,4 @@
+import { CheckpointCatalog } from './checkpointCatalog.ts';
 import { CheckpointFileOwnership } from './checkpointFileOwnership.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -9,6 +10,7 @@ import type { StoragePort } from '../../../contracts/ports/memory/storage/storag
 import type { CheckpointManagerPort } from '../../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
 import type { CheckpointMeta } from '../../../contracts/ports/runtime/checkpointManager/checkpointMeta.ts';
 import type { CheckpointPreview } from '../../../contracts/ports/runtime/checkpointManager/checkpointPreview.ts';
+import type { FileRestoreConfirmation } from '../../../contracts/ports/runtime/checkpointManager/fileRestoreConfirmation.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { LiveSessionRewindPort } from '../../../contracts/ports/runtime/liveSessionRewindPort.ts';
 import type { WorkspaceSnapshotPort } from '../../../contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
@@ -24,11 +26,6 @@ import { snapshotFileIo } from './snapshotFileIo.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 export type { CheckpointOptions } from "./checkpointManager/checkpointOptions.ts";
 export type { CheckpointMeta } from "../../../contracts/ports/runtime/checkpointManager/checkpointMeta.ts";
-
-/** 索引键前缀：用于在该 session 下登记全部检查点 meta（StoragePort 无 list，故自管索引）。 */
-const INDEX_PREFIX = 'checkpoint_index:';
-/** 检查点事件键前缀：以合成 sessionId 作为独立 key 落盘事件。 */
-const CK_PREFIX = 'checkpoint:';
 
 /**
  * 标签/会话 id 白名单（**fail-closed**）：只允许字母数字与 `_`/`-`，长度 1–64。
@@ -76,6 +73,10 @@ export class CheckpointManager implements CheckpointManagerPort {
   private readonly maxFileSnapshotBytes: number;
   private readonly rewind: LiveSessionRewindPort;
   private readonly registry: LiveSessionRewindRegistry;
+  private readonly now: () => string;
+  private readonly filesChanged: CheckpointOptions['filesChanged'];
+  private readonly historyChanged: CheckpointOptions['historyChanged'];
+  private readonly assertHistory: CheckpointOptions['assertHistory'];
 
   public constructor(
     /** 存储端口：检查点事件与索引都以合成 key 借其 events 通道落盘。 */
@@ -84,6 +85,10 @@ export class CheckpointManager implements CheckpointManagerPort {
     options: CheckpointOptions = {},
   ) {
     this.snapshotter = options.snapshotter;
+    this.now = options.now ?? (() => new Date().toISOString());
+    this.filesChanged = options.filesChanged;
+    this.historyChanged = options.historyChanged;
+    this.assertHistory = options.assertHistory;
     this.workspaceRoot = options.workspaceRoot;
     this.registry = (options.registryFactory ?? sharedRewindRegistryFactory).forScope(storage, log);
     const location = storage?.location;
@@ -164,14 +169,14 @@ export class CheckpointManager implements CheckpointManagerPort {
     // 有在跑会话的内存事件源就用它（权威）；否则回落到磁盘快照（跨进程/未开回合的形态）。
     const live = this.registry.sourceOf(sessionId);
     const events = live === undefined ? await this.storage.load(sessionId) : [...live()];
-    const key = CheckpointManager.checkpointKey(sessionId, label);
+    const key = CheckpointCatalog.checkpointKey(sessionId, label);
     const stored = await this.storage.persistedView?.(key, events) ?? events;
     const fileDigest = await this.snapshotFiles(sessionId, label);
     const meta: CheckpointMeta = {
       label,
-      ts: new Date().toISOString(),
+      ts: this.now(),
       eventCount: events.length,
-      eventDigest: CheckpointManager.digest(key, stored),
+      eventDigest: CheckpointCatalog.digest(key, stored),
       hasFileSnapshot: fileDigest !== undefined,
       ...(fileDigest === undefined ? {} : { fileDigest }),
     };
@@ -224,7 +229,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     if (this.snapshotter === undefined || meta.length === 0) {
       return [...meta];
     }
-    const kept = [...meta].sort(CheckpointManager.compareTimestampAsc);
+    const kept = [...meta].sort(CheckpointCatalog.compareTimestampAsc);
     const sizes = new Map<string, number>();
     let total = 0;
     for (const item of kept) {
@@ -280,7 +285,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     try {
       const snapshot = await this.snapshotter.capture(this.workspaceRoot, 'checkpoint');
       await snapshotFileIo.writeSnapshotFile(this.fileSnapshotPath(sessionId, label), snapshot);
-      return CheckpointManager.digest(CheckpointManager.checkpointKey(sessionId, label), snapshot);
+      return CheckpointCatalog.digest(CheckpointCatalog.checkpointKey(sessionId, label), snapshot);
     } catch (error) {
       // 文件快照失败时降级为纯事件检查点，但显式标记无文件快照（不谎称已捕获）。
       log.warn('checkpoint.file_snapshot.failed', {
@@ -292,10 +297,6 @@ export class CheckpointManager implements CheckpointManagerPort {
     }
   }
 
-  private static digest(key: string, payload: unknown): string {
-    return 'v1:' + createHash('sha256').update(Jcs.serialize({ key, payload })).digest('hex');
-  }
-
   /**
    * 列出该 session 的全部检查点（按 ts 升序）。
    * @param sessionId 目标会话 ID。
@@ -303,7 +304,7 @@ export class CheckpointManager implements CheckpointManagerPort {
    */
   public async list(sessionId: string): Promise<CheckpointMeta[]> {
     const index = await this.loadIndex(sessionId);
-    return [...index].sort(CheckpointManager.compareTimestampAsc);
+    return [...index].sort(CheckpointCatalog.compareTimestampAsc);
   }
 
   /** 迁移和回滚共用同一份会话、标签、数量及内容校验。 */
@@ -318,7 +319,7 @@ export class CheckpointManager implements CheckpointManagerPort {
       ? index.reduce((latest, item) => item.ts > latest.ts ? item : latest)
       : index.find((m) => m.label === label);
     if (!target) throw new AttestError(ErrorCode.NOT_FOUND, `无可用检查点: ${String(label)}`);
-    const key = CheckpointManager.checkpointKey(sessionId, target.label);
+    const key = CheckpointCatalog.checkpointKey(sessionId, target.label);
     const events = await this.storage.load(key);
     // 后端缺键可返回空数组，只有索引也声明零事件才是合法的纯文件检查点。
     if (events.length !== target.eventCount) {
@@ -328,7 +329,7 @@ export class CheckpointManager implements CheckpointManagerPort {
       );
     }
     if (events.some((event) => event.sessionId !== sessionId) ||
-        (target.eventDigest !== undefined && target.eventDigest !== CheckpointManager.digest(key, events))) {
+        (target.eventDigest !== undefined && target.eventDigest !== CheckpointCatalog.digest(key, events))) {
       throw new AttestError(ErrorCode.STORAGE_CORRUPT, '检查点事件与会话或标签不匹配');
     }
     const binding = JSON.stringify([this.stateDir, key, target.ts, target.eventDigest, target.fileDigest]);
@@ -354,15 +355,15 @@ export class CheckpointManager implements CheckpointManagerPort {
         if (files && (!this.workspaceRoot || resolve(files.root) !== resolve(this.workspaceRoot))) {
           throw new AttestError(ErrorCode.CONFLICT, '旧快照所属工作区不匹配');
         }
-        const preview = { ...target, eventDigest: CheckpointManager.digest(key, events),
-          ...(files ? { fileDigest: CheckpointManager.digest(key, files) } : {}) };
+        const preview = { ...target, eventDigest: CheckpointCatalog.digest(key, events),
+          ...(files ? { fileDigest: CheckpointCatalog.digest(key, files) } : {}) };
         if (approved === undefined) return preview;
         if (!CheckpointManager.META(approved) || Jcs.serialize(approved) !== Jcs.serialize(preview)) {
           throw new AttestError(ErrorCode.CONFLICT, '旧检查点与已核对的摘要不符');
         }
         guard();
         if (files && existsSync(path)) {
-          if (CheckpointManager.digest(key, await snapshotFileIo.readSnapshotFile(path)) !== preview.fileDigest) {
+          if (CheckpointCatalog.digest(key, await snapshotFileIo.readSnapshotFile(path)) !== preview.fileDigest) {
             throw new AttestError(ErrorCode.CONFLICT, '目标目录已有其他快照');
           }
         } else if (files) await snapshotFileIo.writeSnapshotFile(path, files);
@@ -370,15 +371,33 @@ export class CheckpointManager implements CheckpointManagerPort {
         await this.saveIndex(sessionId, index.map((m) => m === target ? preview : m));
         return preview;
       };
-      return this.storage.withSessionLock ? this.storage.withSessionLock(CheckpointManager.indexKey(sessionId), migrate) : migrate();
+      return this.storage.withSessionLock ? this.storage.withSessionLock(CheckpointCatalog.indexKey(sessionId), migrate) : migrate();
     });
   }
 
   /** 不自动恢复日志或写入任何文件，返回预览时刻的范围和差异。 */
   public async preview(sessionId: string, label?: string): Promise<CheckpointPreview> {
+    return this.inspect(sessionId, label);
+  }
+
+  /** 预览只恢复所选文件，未选中的冲突不会扩大本次授权。 */
+  public async previewFiles(sessionId: string, label: string, paths: readonly string[]): Promise<CheckpointPreview> {
+    if (!Array.isArray(paths)) throw new AttestError(ErrorCode.INVALID_ARGUMENT, '缺少文件选择');
+    return this.inspect(sessionId, label, [...paths]);
+  }
+
+  public pendingRecovery(sessionId: string): boolean {
+    return [this.legacyDir, this.stateDir].some(dir =>
+      existsSync(this.fileSnapshotPath(sessionId, CheckpointManager.RECOVERY_JOURNAL_LABEL, dir)));
+  }
+
+  private async inspect(sessionId: string, label?: string, paths?: readonly string[]): Promise<CheckpointPreview> {
+    const mode = paths === undefined ? 'rollback' : 'files';
+    this.registry.consumeRollbackPreview(sessionId, '');
     const { target, key, events, binding } = await this.readCheckpoint(sessionId, label, true);
-    const files = await this.checkedFiles(sessionId, target, key);
-    this.registry.consumeRollbackPreview(sessionId, binding);
+    this.assertHistory?.(events);
+    const full = await this.checkedFiles(sessionId, target, key);
+    const files = paths ? CheckpointFileOwnership.select(full, paths) : full;
     const observed = files && this.snapshotter?.preview && this.workspaceRoot
       ? await conditionalFileSet.capture(this.workspaceRoot, files).catch(() => undefined)
       : undefined;
@@ -389,27 +408,64 @@ export class CheckpointManager implements CheckpointManagerPort {
     const live = this.registry.sourceOf(sessionId)?.();
     const history = SessionEventValidator.prefixRelation(persisted, events, live);
     const head = live ?? persisted;
-    const ownership = files && CheckpointFileOwnership.inspect(files, head.slice(events.length));
+    this.assertHistory?.(head);
+    const ownership = full && CheckpointFileOwnership.inspect(full, head.slice(events.length));
     const entries = actions && files && ownership ? CheckpointFileOwnership.assess(
-      actions, { target: files, observed: observed?.files }, ownership,
+      actions, { target: files, observed: observed?.files }, paths ? { ...ownership, gaps: [] } : ownership,
     ) : undefined;
     let previewId: string | undefined;
-    const pendingRecovery = [this.legacyDir, this.stateDir].some(dir =>
-      existsSync(this.fileSnapshotPath(sessionId, CheckpointManager.RECOVERY_JOURNAL_LABEL, dir)));
-    if (observed && files && entries && !ownership?.unknown && history === 'prefix' && !pendingRecovery &&
+    const pendingRecovery = this.pendingRecovery(sessionId);
+    const restorable = observed && files && entries && !ownership?.unknown &&
         entries.length === files.entries.length && entries.every((entry, index) =>
           entry.path === files.entries[index]?.relPath && entry.action !== 'conflict' &&
-          entry.action !== 'skipped' && !files.entries[index]?.skipped)) {
+          entry.action !== 'skipped' && !files.entries[index]?.skipped);
+    if (history === 'prefix' && !pendingRecovery && (restorable || !target.hasFileSnapshot)) {
       previewId = randomUUID();
-      const scope = CheckpointManager.digest(binding, [previewId, head]);
-      this.registry.rememberRollbackPreview(sessionId, scope, observed.proof);
+      const scope = CheckpointCatalog.scope(binding, head, { previewId, paths: paths && files?.entries.map(entry => entry.relPath) });
+      this.registry.rememberRollbackPreview(sessionId, scope, observed?.proof ?? 'events-only');
     }
+    const selected = new Set(paths);
     return {
+      sessionId, mode,
+      ...(paths && full && { ignored: [
+        ...full.entries.filter(entry => !selected.has(entry.relPath)).map(entry => entry.relPath), ...(ownership?.gaps ?? []),
+      ] }),
       label: target.label, targetEventCount: target.eventCount, currentEventCount: (live ?? persisted).length,
       history, pendingRecovery, ...(previewId && { previewId }),
       coverage: !target.hasFileSnapshot ? 'events-only' : entries && !ownership?.unknown ? 'partial' : 'unavailable',
       entries: entries ?? [], automaticRestore: false,
     };
+  }
+
+  /** 单会话执行租约阻止在途工具或 write-behind 与仅文件事务交错。 */
+  public async restoreFiles(sessionId: string, label: string, confirmation: FileRestoreConfirmation): Promise<CheckpointMeta> {
+    CheckpointManager.assertSafeCheckpointId(sessionId, 'sessionId');
+    const { previewId, paths } = structuredClone(confirmation);
+    return this.registry.exclusive(this.storage, sessionId, async guard => {
+      if (this.registry.sourceOf(sessionId) || this.pendingRecovery(sessionId)) {
+        throw new AttestError(ErrorCode.CONFLICT, '请先结束当前回合或完成中断的恢复');
+      }
+      const { target, key, events, binding } = await this.readCheckpoint(sessionId, label, true);
+      this.assertHistory?.(events);
+      const files = CheckpointFileOwnership.select(await this.checkedFiles(sessionId, target, key), paths);
+      const head = await this.storage.load(sessionId);
+      this.assertHistory?.(head);
+      const scope = CheckpointCatalog.scope(binding, head, { previewId, paths: files.entries.map(entry => entry.relPath) });
+      const preview = this.registry.consumeRollbackPreview(sessionId, scope);
+      if (!preview || !this.snapshotter?.preview || !target.fileDigest) {
+        throw new AttestError(ErrorCode.CONFLICT, '文件恢复确认缺失或已失效，请重新预览');
+      }
+      await this.rollbackJournal(sessionId).restoreFiles(sessionId, persisted => {
+        guard();
+        this.assertHistory?.(persisted);
+        if (this.registry.sourceOf(sessionId) || persisted.length !== head.length ||
+            SessionEventValidator.prefixRelation(persisted, head) !== 'prefix' ||
+            SessionEventValidator.prefixRelation(persisted, events) !== 'prefix') {
+          throw new AttestError(ErrorCode.CONFLICT, '会话在确认预览后变化');
+        }
+      }, { files, label, preview, timestamp: this.now() });
+      return target;
+    });
   }
 
   private async checkedFiles(sessionId: string, target: CheckpointMeta, key: string) {
@@ -419,7 +475,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     const files = target.hasFileSnapshot && this.snapshotter !== undefined
       ? await snapshotFileIo.readSnapshotFile(this.fileSnapshotPath(sessionId, target.label))
       : undefined;
-    if (files && CheckpointManager.digest(key, files) !== target.fileDigest) {
+    if (files && CheckpointCatalog.digest(key, files) !== target.fileDigest) {
       throw new AttestError(ErrorCode.STORAGE_CORRUPT, '检查点文件与会话或标签不匹配');
     }
     if (files && (!this.workspaceRoot || resolve(files.root) !== resolve(this.workspaceRoot))) {
@@ -430,41 +486,54 @@ export class CheckpointManager implements CheckpointManagerPort {
   }
 
   public async rollback(sessionId: string, label?: string, previewId?: string): Promise<CheckpointMeta> {
-    const { target, key, events, binding } = await this.readCheckpoint(sessionId, label);
-    if (target.hasFileSnapshot && !this.snapshotter) {
-      throw new AttestError(ErrorCode.NOT_CONFIGURED, '当前适配器无法还原检查点文件');
-    }
-    const files = await this.checkedFiles(sessionId, target, key);
-    // 2026-12-12 CR5：回卷只能**向后截断**。目标检查点晚于当前历史时（先 checkpoint{a}（早）、
-    // 再 checkpoint{b}（晚），回滚到 a 之后又去回滚 b），旧实现会先把工作区文件与存档「前进」到
-    // b，再由 `rewind` 抛「事件日志回卷长度非法」⇒ 磁盘/工作区已是 b、内存停在 a 之后，
-    // 而回滚日志已被删除，无补偿手段。判定放在提交之前：一个字节都不写。
-    const head = this.registry.sourceOf(sessionId)?.() ?? await this.storage.load(sessionId);
-    const scope = CheckpointManager.digest(binding, [previewId ?? '', head]);
-    await this.rollbackJournal(sessionId).apply(sessionId, persisted => {
-      const live = this.registry.sourceOf(sessionId)?.();
-      const history = SessionEventValidator.prefixRelation(persisted, events, live);
-      if (history === 'ahead') {
-        throw new AttestError(
-          ErrorCode.INVALID_ARGUMENT,
-          `检查点 ${String(target.label)} 晚于当前历史（${String(events.length)} > ${String((live ?? persisted).length)} 条事件）：` +
-            `回滚只能回到更早的点，未做任何改动`,
-        );
+    CheckpointManager.assertSafeCheckpointId(sessionId, 'sessionId');
+    const commit = async (guard?: () => void): Promise<CheckpointMeta> => {
+      if (this.pendingRecovery(sessionId)) throw new AttestError(ErrorCode.CONFLICT, '请先完成中断的恢复');
+      const { target, key, events, binding } = await this.readCheckpoint(sessionId, label);
+      this.assertHistory?.(events);
+      if (target.hasFileSnapshot && !this.snapshotter) {
+        throw new AttestError(ErrorCode.NOT_CONFIGURED, '当前适配器无法还原检查点文件');
       }
-      if (history === 'diverged') throw new AttestError(ErrorCode.CONFLICT, '检查点与当前历史分支不一致');
-      const ownership = files && CheckpointFileOwnership.inspect(files, (live ?? persisted).slice(events.length));
-      if (ownership?.unknown) throw new AttestError(ErrorCode.CONFLICT, '无法确认回合写入范围，未回退会话');
-      if (ownership?.gaps.length) {
-        throw new AttestError(ErrorCode.CONFLICT, '本次写入包含快照范围外的文件，未回退会话');
-      }
-      if (files && this.snapshotter?.preview &&
-          scope !== CheckpointManager.digest(binding, [previewId ?? '', live ?? persisted])) {
-        throw new AttestError(ErrorCode.CONFLICT, '会话在确认预览后变化');
-      }
-      return events;
-    }, files, this.registry.consumeRollbackPreview(sessionId, scope));
-    // 提交日志只在活动会话回卷成功后清理，异常由 recover 接续。
-    return target;
+      const files = await this.checkedFiles(sessionId, target, key);
+      // 2026-12-12 CR5：回卷只能**向后截断**。目标检查点晚于当前历史时（先 checkpoint{a}（早）、
+      // 再 checkpoint{b}（晚），回滚到 a 之后又去回滚 b），旧实现会先把工作区文件与存档「前进」到
+      // b，再由 `rewind` 抛「事件日志回卷长度非法」⇒ 磁盘/工作区已是 b、内存停在 a 之后，
+      // 而回滚日志已被删除，无补偿手段。判定放在提交之前：一个字节都不写。
+      const head = this.registry.sourceOf(sessionId)?.() ?? await this.storage.load(sessionId);
+      this.assertHistory?.(head);
+      const scope = CheckpointCatalog.scope(binding, head, { previewId: previewId ?? '' });
+      const preview = this.registry.consumeRollbackPreview(sessionId, scope);
+      if (previewId !== undefined && !preview) throw new AttestError(ErrorCode.CONFLICT, '回滚确认缺失或已失效，请重新预览');
+      await this.rollbackJournal(sessionId).apply(sessionId, persisted => {
+        guard?.();
+        const live = this.registry.sourceOf(sessionId)?.();
+        if (guard && live) throw new AttestError(ErrorCode.SESSION_BUSY, '同名会话正在执行');
+        this.assertHistory?.(live ?? persisted);
+        const history = SessionEventValidator.prefixRelation(persisted, events, live);
+        if (history === 'ahead') {
+          throw new AttestError(
+            ErrorCode.INVALID_ARGUMENT,
+            `检查点 ${String(target.label)} 晚于当前历史（${String(events.length)} > ${String((live ?? persisted).length)} 条事件）：` +
+              `回滚只能回到更早的点，未做任何改动`,
+          );
+        }
+        if (history === 'diverged') throw new AttestError(ErrorCode.CONFLICT, '检查点与当前历史分支不一致');
+        const ownership = files && CheckpointFileOwnership.inspect(files, (live ?? persisted).slice(events.length));
+        if (ownership?.unknown) throw new AttestError(ErrorCode.CONFLICT, '无法确认回合写入范围，未回退会话');
+        if (ownership?.gaps.length) {
+          throw new AttestError(ErrorCode.CONFLICT, '本次写入包含快照范围外的文件，未回退会话');
+        }
+        if ((previewId !== undefined || (files && this.snapshotter?.preview)) &&
+            scope !== CheckpointCatalog.scope(binding, live ?? persisted, { previewId: previewId ?? '' })) {
+          throw new AttestError(ErrorCode.CONFLICT, '会话在确认预览后变化');
+        }
+        return events;
+      }, files, preview);
+      // 提交日志只在活动会话回卷成功后清理，异常由 recover 接续。
+      return { ...target, restored: files ? 'events-and-files' : 'events-only' };
+    };
+    // 工具在当前回合的租约内同步回卷。宿主凭预览确认独立申请租约。
+    return previewId === undefined ? commit() : this.registry.exclusive(this.storage, sessionId, commit);
   }
 
   /**
@@ -482,7 +551,7 @@ export class CheckpointManager implements CheckpointManagerPort {
   private rollbackJournal(sessionId: string): CheckpointRollbackJournal {
     return new CheckpointRollbackJournal(
       this.fileSnapshotPath(sessionId, CheckpointManager.RECOVERY_JOURNAL_LABEL), this.storage, this.snapshotter, this.workspaceRoot,
-      undefined, this.rewind,
+      undefined, this.rewind, this.filesChanged, this.historyChanged, this.assertHistory,
     );
   }
 
@@ -492,7 +561,7 @@ export class CheckpointManager implements CheckpointManagerPort {
    * @returns 该会话全部检查点 meta（StoragePort 无 list，故以索引数组自管）。
    */
   private async loadIndex(sessionId: string, strict = false): Promise<CheckpointMeta[]> {
-    const raw = await this.storage.load(CheckpointManager.indexKey(sessionId));
+    const raw = await this.storage.load(CheckpointCatalog.indexKey(sessionId));
     const index = raw.filter((e) => e.sessionId === sessionId && e.type === 'system')
       .map((e) => e.payload)
       .filter((p): p is CheckpointMeta => CheckpointManager.META(p) &&
@@ -512,29 +581,8 @@ export class CheckpointManager implements CheckpointManagerPort {
       timestamp: m.ts,
       payload: m,
     }));
-    await this.storage.save(CheckpointManager.indexKey(sessionId), events);
+    await this.storage.save(CheckpointCatalog.indexKey(sessionId), events);
   }
-  /**
-   * 检查点按时间升序比较（同刻视为相等，保持稳定）。
-   * @param a 左检查点。
-   * @param b 右检查点。
-   * @returns 负数/0/正数。
-   */
-  private static compareTimestampAsc(a: CheckpointMeta, b: CheckpointMeta): number {
-    if (a.ts < b.ts) return -1;
-    if (a.ts > b.ts) return 1;
-    return 0;
-  }
-
-  /** 同一会话的所有标签共用索引键和迁移锁。 */
-  private static indexKey(sessionId: string): string {
-    return `${INDEX_PREFIX}${sessionId}`;
-  }
-  /** 存档和内容摘要共用完整的会话、标签键。 */
-  private static checkpointKey(sessionId: string, label: string): string {
-    return `${CK_PREFIX}${sessionId}:${label}`;
-  }
-
   /**
    * 校验检查点标识（标签或会话 id）。
    * @param value 待校验值

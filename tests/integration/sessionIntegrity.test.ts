@@ -581,3 +581,52 @@ it('自动证书文件不冲突；保存失败不重签历史，首次失败也�
     expect(readdirSync(dir)).toHaveLength(2);
   } finally { await kernel.close(); }
 });
+
+it('R19 加密 JSONL 的完成回合重启后可分叉、续跑，存储层不泄露验证记录', async () => {
+  const location = join(workspaceRoot, 'history');
+  const encrypted = () => new EncryptedStorage(new JsonlStorage(location), new AesGcmTextCodec({
+    keyFile: join(workspaceRoot, 'history.key'), envVar: 'TEST_CHECKPOINT_KEY',
+  }));
+  const open = () => AttestKernel.create({ workspaceRoot, workbench: false, storage: encrypted(), model });
+  const first = await open();
+  const original = await first.runTask('session-private-input').finally(() => first.close());
+  const id = original.sessionId;
+  const disk = new JsonlStorage(location);
+  const raw = await disk.load(id);
+  expect(JSON.stringify(raw)).not.toMatch(/session-private-input|stopReason/u);
+  const next = await open();
+  try {
+    const [point] = await next.forkPoints(id);
+    expect(point).toBeDefined();
+    const child = await next.forkAt(id, point!);
+    const resumed = await next.resume(child.sessionId, 'next');
+    expect(resumed.persisted).toBe(true);
+    expect(JSON.stringify(resumed.events)).toContain('session-private-input');
+    expect((await encrypted().load(id)).filter(event => event.type === 'turn_verification')).toHaveLength(1);
+    expect((await encrypted().load(child.sessionId)).at(-1)?.type).toBe('turn_verification');
+  } finally {
+    await next.close();
+  }
+});
+
+it('R19 旧存储保留的验证事件外层类型可继续读取，其他类型不接受错误标记', async () => {
+  const inner = new MemoryStorage();
+  const encrypted = new EncryptedStorage(inner, new AesGcmTextCodec({
+    keyFile: join(workspaceRoot, 'legacy.key'), envVar: 'TEST_CHECKPOINT_KEY',
+  }));
+  const event = {
+    id: 'e1', type: 'turn_verification' as const, sessionId: 'old', timestamp: '2026-12-30T00:00:00.000Z',
+    seq: 1, payload: { schemaVersion: 1, changes: [], phase: 'returned' },
+  };
+  await encrypted.save('old', [event]);
+  const [stored] = await inner.load('old');
+  expect(stored?.type).toBe('system');
+  await inner.save('old', [{ ...stored!, type: event.type }]);
+  expect(await encrypted.load('old')).toEqual([event]);
+  await inner.save('old', [{ ...stored!, type: 'assistant' }]);
+  await expect(encrypted.load('old')).rejects.toMatchObject({ code: ErrorCode.INTERNAL_ERROR });
+  await encrypted.save('old', [{ ...event, type: 'system', payload: { content: 'note' } }]);
+  const [system] = await inner.load('old');
+  await inner.save('old', [{ ...system!, type: 'turn_verification' }]);
+  await expect(encrypted.load('old')).rejects.toMatchObject({ code: ErrorCode.INTERNAL_ERROR });
+});

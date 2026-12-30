@@ -12,6 +12,10 @@ export class TeeEventPort implements EventPort {
    */
   public constructor(private readonly ports: readonly EventPort[]) {}
 
+  public historyChanged(sessionId: string): void {
+    for (const port of this.ports) port.historyChanged?.(sessionId);
+  }
+
   /**
    * 逐端口转发；单端口异常只告警。
    * @param event 会话事件。

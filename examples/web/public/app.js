@@ -21,7 +21,12 @@ const EVENT_TYPES = [
   'model',
   'rollback',
   'session_meta',
+  'turn_interrupted',
+  'turn_resumed',
+  'turn_verification',
 ];
+const MAX_STATE_POLLS = 30;
+const STATE_POLL_INTERVAL_MS = 2_000;
 
 class WebWorkbenchClient {
   constructor() {
@@ -36,6 +41,8 @@ class WebWorkbenchClient {
     this.sessionId = undefined;
     this.source = undefined;
     this.renderTimer = undefined;
+    this.viewGeneration = 0;
+    this.pollsRemaining = undefined;
   }
 
   async boot() {
@@ -68,6 +75,12 @@ class WebWorkbenchClient {
       return;
     }
     this.run.disabled = true;
+    this.viewGeneration++;
+    this.sessionId = undefined;
+    this.source?.close();
+    this.source = undefined;
+    this.pollsRemaining = undefined;
+    clearTimeout(this.renderTimer);
     this.messages.replaceChildren();
     this.ask.hidden = true;
     const response = await fetch('/api/tasks', {
@@ -85,47 +98,70 @@ class WebWorkbenchClient {
 
   subscribe(sessionId) {
     this.source?.close();
+    this.viewGeneration++;
     const url =
       `${this.config.workbenchUrl}/api/sessions/${encodeURIComponent(sessionId)}/events` +
-      `?token=${encodeURIComponent(this.config.token)}`;
-    this.source = new EventSource(url);
-    this.source.onopen = () => this.setStatus('直播中 · EventSource 已连接', 'live');
-    this.source.onerror = () => this.setStatus('SSE 断线（浏览器会自动重连带 Last-Event-ID）', 'error');
-    for (const type of EVENT_TYPES) {
-      this.source.addEventListener(type, (event) => {
-        let parsed;
-        try {
-          parsed = JSON.parse(event.data);
-        } catch {
-          return;
+      `?view=snapshot&token=${encodeURIComponent(this.config.token)}`;
+    const source = new EventSource(url);
+    this.source = source;
+    source.onopen = () => {
+      if (this.source === source) this.setStatus('直播中 · EventSource 已连接', 'live');
+    };
+    source.onerror = () => {
+      if (this.source === source) this.setStatus('SSE 断线（浏览器会自动重连带 Last-Event-ID）', 'error');
+    };
+    for (const type of ['snapshot', 'resync']) {
+      source.addEventListener(type, event => {
+        if (source !== this.source) return;
+        const update = JSON.parse(event.data);
+        if (update.sessionId !== sessionId) return;
+        if (type === 'snapshot') this.run.disabled = update.active !== false;
+        if (type === 'resync' && update.retryable === false) {
+          this.source = undefined;
+          source.close();
+          this.pollsRemaining = MAX_STATE_POLLS;
+          this.setStatus('完整快照过大，已停止直播并改用状态投影', 'error');
         }
-        if (parsed.type === 'assistant') {
-          this.run.disabled = false;
-        }
+        // 从同一会话的最新投影整体替换旧后缀。断开或重建视图都不重新提交任务。
+        this.messages.replaceChildren();
+        this.ask.hidden = true;
         this.scheduleRender();
+      });
+    }
+    for (const type of EVENT_TYPES) {
+      source.addEventListener(type, () => {
+        if (source === this.source) this.scheduleRender();
       });
     }
   }
 
-  scheduleRender() {
+  scheduleRender(delay = 60) {
+    this.viewGeneration++;
     if (this.renderTimer !== undefined) clearTimeout(this.renderTimer);
     this.renderTimer = setTimeout(() => {
       this.renderTimer = undefined;
       this.refreshState().catch((error) => this.fail(error));
-    }, 60);
+    }, delay);
   }
 
   async refreshState() {
     if (this.sessionId === undefined) return;
+    const generation = ++this.viewGeneration;
     const url =
       `${this.config.workbenchUrl}/api/sessions/${encodeURIComponent(this.sessionId)}/state` +
       `?token=${encodeURIComponent(this.config.token)}`;
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`state HTTP ${response.status}`);
-    this.renderState(await response.json());
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`state HTTP ${response.status}`);
+      const state = await response.json();
+      if (generation === this.viewGeneration && state.sessionId === this.sessionId) this.renderState(state);
+    } catch (error) {
+      if (generation === this.viewGeneration) throw error;
+    }
   }
 
   renderState(state) {
+    this.run.disabled = state.active !== false;
     this.messages.replaceChildren();
     for (const message of state.messages ?? []) {
       const item = document.createElement('li');
@@ -143,6 +179,18 @@ class WebWorkbenchClient {
       this.messages.append(item);
     }
     this.renderAsk(state.pendingAsk);
+    if (this.pollsRemaining !== undefined) {
+      if (state.active === false) {
+        clearTimeout(this.renderTimer);
+        this.pollsRemaining = undefined;
+        this.setStatus('任务已结束 · 已读取最新投影');
+      } else if (this.pollsRemaining > 0) {
+        this.pollsRemaining--;
+        this.scheduleRender(STATE_POLL_INTERVAL_MS);
+      } else {
+        this.setStatus('读取任务终态超时，已停止自动查询，请核对当前任务状态', 'error');
+      }
+    }
   }
 
   renderAsk(pendingAsk) {
@@ -174,6 +222,7 @@ class WebWorkbenchClient {
   }
 
   async answer(questionId, label) {
+    const sessionId = this.sessionId;
     const url =
       `${this.config.workbenchUrl}/api/sessions/${encodeURIComponent(this.sessionId)}/answers` +
       `?token=${encodeURIComponent(this.config.token)}`;
@@ -182,6 +231,7 @@ class WebWorkbenchClient {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ answers: [{ id: questionId, selected: [label] }] }),
     });
+    if (sessionId !== this.sessionId) return;
     if (!response.ok) throw new Error(`answers HTTP ${response.status}`);
     this.ask.hidden = true;
     await this.refreshState();

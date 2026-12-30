@@ -83,11 +83,14 @@ export interface AgentPort {
   replay(sessionId: string): Promise<readonly SessionEvent[]>;
 
   /**
-   * 读取会话历史事件（**纯读**，不广播；在跑会话取内存流，否则落盘加载）。
+   * 读取受信历史，不广播。离线读取可能完成中断的回滚，公开展示请用 sessionView。
    * @param sessionId 目标会话。
    * @returns 会话事件（按时间顺序）。
    */
   eventsOf(sessionId: string): Promise<readonly SessionEvent[]>;
+
+  /** 不触发执行的公开快照，含待办和恢复状态。 */
+  sessionView?(sessionId: string): Promise<import('./sessionView.ts').SessionView>;
 
   /**
    * 取消在跑回合（取消令牌按会话隔离）。

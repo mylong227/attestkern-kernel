@@ -5,9 +5,36 @@ import type { FileSnapshotEntry } from '../../../contracts/ports/tool/workspaceS
 import type { CheckpointPreview } from '../../../contracts/ports/runtime/checkpointManager/checkpointPreview.ts';
 import { Shape } from '../../../foundation/shape/shape.ts';
 import { WriteOwnership } from '../../../foundation/writeOwnership.ts';
+import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
 
 /** 只有检查点前像、连续写入记录和现场三个来源一致，才可确认文件回退。 */
 export class CheckpointFileOwnership {
+  /** 仅允许精确命中已记录的路径。实际读取时由条件文件集再次检查链接与目录身份。 */
+  public static select(files: FileSnapshot | undefined, paths: readonly string[]): FileSnapshot {
+    if (!files || !Array.isArray(paths) || !paths.length || paths.length > files.entries.length) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, '请选择检查点中已有的文件');
+    }
+    const selected = new Set<string>(paths);
+    const entries = files.entries.filter(entry => selected.has(entry.relPath));
+    if (selected.size !== paths.length || entries.length !== selected.size ||
+        new Set(entries.map(entry => entry.relPath.toLowerCase())).size !== selected.size) {
+      throw new AttestError(ErrorCode.CONFLICT, '恢复范围含重复路径或未覆盖的文件');
+    }
+    return { ...files, entries };
+  }
+
+  /** 把还原产生的逆向写入纳入下一次归属检查，旧验证和审查不再代表当前文件。 */
+  public static restoration(before: FileSnapshot, after: FileSnapshot, label: string) {
+    const changes = after.entries.map((entry, i) => ({
+      path: entry.relPath, before: this.fileHash(before.entries[i]!), after: this.fileHash(entry),
+    })).filter(change => change.before !== change.after);
+    return {
+      schemaVersion: 1, operation: 'files', label, changes,
+      verification: { schemaVersion: 1, state: 'stale', reason: 'files-restored' },
+      review: { state: 'stale', reason: 'files-restored' },
+    };
+  }
+
   public static assess(
     actions: CheckpointPreview['entries'],
     snapshots: { target: FileSnapshot; observed: FileSnapshot | undefined },

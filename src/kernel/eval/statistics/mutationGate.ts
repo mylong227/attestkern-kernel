@@ -95,8 +95,8 @@ export class MutationGate {
       'false',
     ]),
     storage('STORAGE_APPEND:stale-writer', 'bucket.length !== fromCount', [
-      'const bucket = this.buckets.get(sessionId) ?? [];',
-      'const bucket = (this.buckets.get(sessionId) ?? []).slice(0, fromCount);',
+      'const bucket = this.buckets.get(sessionId)?.events ?? [];',
+      'const bucket = (this.buckets.get(sessionId)?.events ?? []).slice(0, fromCount);',
     ]),
   ];
 

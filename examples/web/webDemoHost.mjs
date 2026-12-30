@@ -65,6 +65,10 @@ export class WebDemoHost {
   async listen() {
     this.workbench = WorkbenchServer.create({
       storage: this.storage,
+      sessionView: sessionId => {
+        if (!this.agent) throw new WebHostError(503, '宿主尚未就绪');
+        return this.agent.sessionView(sessionId);
+      },
       http: { host: '127.0.0.1', port: 0, token: this.token },
       corsOrigin: 'loopback',
     });
@@ -122,6 +126,8 @@ export class WebDemoHost {
       })
       .finally(() => {
         this.running = undefined;
+        // 末条模型消息早于会话收尾。通知连接重新读取已释放执行权的终态。
+        this.workbench?.hub.historyChanged(sessionId);
       });
     this.running = promise;
     return sessionId;

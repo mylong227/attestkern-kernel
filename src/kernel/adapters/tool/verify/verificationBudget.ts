@@ -4,6 +4,7 @@ import type { SessionEvent } from '../../../../contracts/ports/runtime/event/ses
 import type { VerificationSummary } from '../../../../contracts/ports/runtime/completionGate/verificationSummary.ts';
 import type { VerificationReconciliation } from '../../../../contracts/ports/runtime/completionGate/verificationReconciliation.ts';
 import { Shape } from '../../../../foundation/shape/shape.ts';
+import { HistoryBranch } from '../../../../foundation/historyBranch.ts';
 import { AttestError, ErrorCode } from '../../../../contracts/errors/attestError.ts';
 import type { CompletionGate } from '../../../../contracts/ports/runtime/completionGate/completionGate.ts';
 import type { SelfVerifyPolicy } from './selfVerifyPolicy.ts';
@@ -24,10 +25,10 @@ export class VerificationBudget {
   }> {
     const { owner, actor, root } = scope;
     const denied = { runs: 0, reason: 'budget-unavailable' as const };
-    const key = 'verification_budget:' + this.identity(owner);
     try {
+      const key = await this.ledgerKey(owner);
       return await this.update(key, (history, append) => {
-        const current = this.read(key, history, this.identity(actor));
+        const current = this.read(key, history, scope);
         const target = this.identity(JSON.stringify([root, policy.command]));
         if (current.failed && current.target !== target) {
           return { ...denied, runs: current.runs, failed: true };
@@ -45,7 +46,7 @@ export class VerificationBudget {
         const reservation = { runs: runs + 1 };
         const attemptId = randomUUID();
         const entry = this.event(key, history.length, {
-          run: reservation.runs, at, actor: this.identity(actor), target, status: 'reserved', attemptId,
+          run: reservation.runs, at, owner: this.identity(owner), actor: this.identity(actor), target, status: 'reserved', attemptId,
           ...(scope.turnId && { turnId: scope.turnId }),
           remainingRuns: policy.maxRunsPerSession - reservation.runs,
         });
@@ -66,13 +67,13 @@ export class VerificationBudget {
   }
 
   public async priorIssue(owner: string, includeChecklist = false): ReturnType<NonNullable<CompletionGate['priorIssue']>> {
-    const key = 'verification_budget:' + this.identity(owner);
     try {
+      const key = await this.ledgerKey(owner);
       const history = await this.load(key);
       const actors = includeChecklist ? [owner, this.checklistActor(owner)] : [owner];
       for (const name of actors) {
         const actor = this.identity(name);
-        const current = this.read(key, history, actor);
+        const current = this.read(key, history, { owner, actor: name });
         if (current.failed) return 'previous-failure';
         if ([...current.pending.values()].some(entry => entry.actor === actor)) return 'pending-verification';
       }
@@ -114,16 +115,16 @@ export class VerificationBudget {
 
   /** 应用前检查整份计划的额度，逐项派发仍由原有账本核准。 */
   public async permitsPlan(owner: string, checks: number, policy: SelfVerifyPolicy): Promise<boolean> {
-    const key = 'verification_budget:' + this.identity(owner);
-    const current = this.read(key, await this.load(key), this.identity(owner));
+    const key = await this.ledgerKey(owner);
+    const current = this.read(key, await this.load(key), { owner, actor: owner });
     return !current.pending.size && checks > 0 && current.runs + checks <= policy.maxRunsPerSession
       && (!current.runs || this.now() - current.at >= policy.cooldownMs);
   }
 
   /** 先复验原失败目标，不能用另一个子包的成功清除它。锁内 claim 仍会核对实际状态。 */
   public async retryIndex(owner: string, targets: readonly { root: string; command: string }[]): Promise<number> {
-    const key = 'verification_budget:' + this.identity(owner);
-    const current = this.read(key, await this.load(key), this.identity(owner));
+    const key = await this.ledgerKey(owner);
+    const current = this.read(key, await this.load(key), { owner, actor: owner });
     return current.failed
       ? targets.findIndex(item => this.identity(JSON.stringify([item.root, item.command])) === current.target)
       : -1;
@@ -140,9 +141,9 @@ export class VerificationBudget {
 
   /** 只返回原预占的非秘密标识。未知执行不得因查询或时间推移自动解除。 */
   public async pending(owner: string, actor = owner) {
-    const key = 'verification_budget:' + this.identity(owner);
+    const key = await this.ledgerKey(owner);
     const identity = this.identity(actor);
-    const current = this.read(key, await this.load(key), identity);
+    const current = this.read(key, await this.load(key), { owner, actor });
     return [...current.pending].filter(([, row]) => row.actor === identity).map(([run, row]) => ({
       run, attemptId: row.attemptId, turnId: row.turnId, targetId: row.target, remainingRuns: row.remainingRuns,
     }));
@@ -162,10 +163,10 @@ export class VerificationBudget {
   }
 
   public async settle(scope: { owner: string; actor: string; targetId?: string }, run: number, outcome: VerificationSummary): Promise<void> {
-    const key = 'verification_budget:' + this.identity(scope.owner);
+    const key = await this.ledgerKey(scope.owner);
     const actor = this.identity(scope.actor);
     await this.update(key, (history, append) => {
-      const current = this.read(key, history, actor);
+      const current = this.read(key, history, scope);
       const reservation = current.pending.get(run);
       if (reservation?.actor !== actor || (scope.targetId !== undefined && scope.targetId !== reservation.target)
         || !this.matchesAttempt(reservation.attemptId, outcome)) {
@@ -182,12 +183,22 @@ export class VerificationBudget {
     });
   }
 
+  /** 只为历史分支读取来源。旧预算与普通会话使用原键，检查结果仍由 actor 隔离。 */
+  private async ledgerKey(owner: string): Promise<string> {
+    if (owner.startsWith(HistoryBranch.PREFIX)) {
+      const root = HistoryBranch.owner(owner, await this.load(owner));
+      if (!root) throw new AttestError(ErrorCode.STORAGE_CORRUPT, '分支预算来源缺失或不一致');
+      owner = root;
+    }
+    return 'verification_budget:' + this.identity(owner);
+  }
+
   private identity(value: string): string {
     return createHash('sha256').update(value).digest('hex');
   }
 
   private event(key: string, index: number, payload: {
-    run: number; at: number; actor: string; target: string; status: string;
+    run: number; at: number; owner?: string | undefined; actor: string; target: string; status: string;
     attemptId?: string | undefined; turnId?: string | undefined; remainingRuns?: number | undefined;
     outcome?: string; reason?: string; planId?: string; coverageId?: string;
   }): SessionEvent {
@@ -197,14 +208,21 @@ export class VerificationBudget {
 
   private static readonly row = Shape.objectOf({
     run: Shape.isNonNegativeInt, at: Shape.isNonNegativeInt, actor: Shape.matching(/^[0-9a-f]{64}$/u),
+    owner: Shape.optional(Shape.matching(/^[0-9a-f]{64}$/u)),
     target: Shape.matching(/^[0-9a-f]{64}$/u),
     turnId: Shape.optional(Shape.isString), attemptId: Shape.optional(Shape.isString),
     remainingRuns: Shape.optional(Shape.isNonNegativeInt),
     status: Shape.literal('reserved', 'passed', 'failed', 'inconclusive'),
   });
 
-  private read(key: string, history: readonly SessionEvent[], actor: string) {
+  private read(key: string, history: readonly SessionEvent[], scope: { owner: string; actor: string }) {
+    const actor = this.identity(scope.actor);
+    const owner = this.identity(scope.owner);
+    // 分支功能上线前，旧记录只属于账本自身。受托执行者也须由原账本持有人对账。
+    const owned = (value: string | undefined): boolean =>
+      value === undefined ? key === 'verification_budget:' + owner : value === owner;
     const pending = new Map<number, {
+      owner: string | undefined;
       actor: string; target: string; turnId: string | undefined; attemptId: string | undefined; remainingRuns: number | undefined;
     }>();
     let runs = 0;
@@ -217,25 +235,28 @@ export class VerificationBudget {
       if (!VerificationBudget.row(row) || event.sessionId !== key || event.type !== 'system'
         || event.seq !== index + 1 || event.id !== key + '-' + (index + 1)
         || (row.status === 'reserved' ? row.run !== runs + 1
-          : pending.get(row.run)?.actor !== row.actor || pending.get(row.run)?.target !== row.target
+          : pending.get(row.run)?.owner !== row.owner ||
+            pending.get(row.run)?.actor !== row.actor || pending.get(row.run)?.target !== row.target
             || pending.get(row.run)?.turnId !== row.turnId || pending.get(row.run)?.attemptId !== row.attemptId
             || pending.get(row.run)?.remainingRuns !== row.remainingRuns)) {
         throw new AttestError(ErrorCode.STORAGE_CORRUPT, '验证预算记录不一致');
       }
       if (row.status === 'reserved') {
         pending.set(++runs, {
-          actor: row.actor, target: row.target, turnId: row.turnId, attemptId: row.attemptId, remainingRuns: row.remainingRuns,
+          owner: row.owner, actor: row.actor, target: row.target, turnId: row.turnId, attemptId: row.attemptId, remainingRuns: row.remainingRuns,
         });
         at = row.at;
       } else {
         pending.delete(row.run);
-        if (row.actor === actor && row.run > lastVerdict && row.status !== 'inconclusive') {
+        if (owned(row.owner) && row.actor === actor && row.run > lastVerdict && row.status !== 'inconclusive') {
           lastVerdict = row.run;
           failed = row.status === 'failed';
           target = row.target;
         }
       }
     }
+    // 次数与冷却跨分支累计。只允许查询和结算本会话名下的预占。
+    for (const [run, row] of pending) if (!owned(row.owner)) pending.delete(run);
     return { runs, at, failed, target, pending };
   }
 

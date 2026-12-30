@@ -212,10 +212,24 @@ export class SessionProjector {
     history: readonly SessionEvent[],
     live: readonly SessionEvent[],
   ): readonly SessionEvent[] {
-    const seen = new Set<string>();
-    const out: SessionEvent[] = [];
-    for (const event of [...history, ...live]) {
-      if (seen.has(event.id)) continue;
+    const out = [...history];
+    const seen = new Set(history.map(event => event.id));
+    const last = history.at(-1)?.seq;
+    // 有相同位置的旧缓存时只认存档。后续增量必须能接在当前存档尾部。
+    let divergent = false;
+    for (const event of live) {
+      if (seen.has(event.id)) {
+        if (event.seq === last) divergent = false;
+        continue;
+      }
+      if (last !== undefined && event.seq !== undefined && event.seq <= last) {
+        divergent = true;
+        continue;
+      }
+      if (divergent || (event.type === 'question' && event.seq === undefined)) continue;
+      const head = out.at(-1)?.seq;
+      if (head !== undefined && event.seq !== head + 1) break;
+      if (!out.length && event.seq !== 1) break;
       seen.add(event.id);
       out.push(event);
     }

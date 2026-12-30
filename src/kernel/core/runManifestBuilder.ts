@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import { Shape } from '../../foundation/shape/shape.ts';
 import { PolicyOrigin } from '../../foundation/policyOrigin.ts';
+import { HistoryBranch } from '../../foundation/historyBranch.ts';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { OrganizationPolicyReference } from '../../contracts/ports/security/authzen/organizationPolicyReference.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
@@ -53,7 +54,8 @@ export class RunManifestBuilder {
       let origin: ReturnType<typeof PolicyOrigin.ofSnapshot>;
       if (type === 'audit' && Shape.isObject(payload.record) && payload.record.kind === 'policy_snapshot') {
         origin = PolicyOrigin.ofSnapshot(payload.record.snapshot);
-      } else if (type === 'effect' && payload.kind === 'parent-integration') {
+      } else if ((type === 'effect' && payload.kind === 'parent-integration') ||
+          (type === 'session_meta' && payload.kind === HistoryBranch.KIND)) {
         origin = PolicyOrigin.normalized(payload.organization);
       } else if (type === 'effect' && payload.kind === 'subagent-handoff') {
         origin = Shape.isObject(payload.handoff) ? PolicyOrigin.normalized(payload.handoff.policy) : undefined;

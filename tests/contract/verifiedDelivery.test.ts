@@ -243,8 +243,10 @@ for (const mode of ['confirmed', 'stdout-only', 'changed-during-review', 'header
         const paths = pair ? [file, 'sibling.cjs'] : [file];
         const expected = patchMode ? paths.concat(paths.map(path => path + '.bak')) : paths;
         assert.deepEqual(facts.changes.map(item => item.path).sort(), expected.sort());
+        // 回合收敛与交付通过是两项独立事实。审查失败也必须保留真实的回合停止原因。
+        assert.equal(result.stopReason, 'converged', detail);
         assert.deepEqual(attempts[0]?.payload, {
-          phase: 'returned', turnId: facts.turnId, changes: facts.changes,
+          phase: 'returned', stopReason: result.stopReason, turnId: facts.turnId, changes: facts.changes,
           schemaVersion: 1, verification: result.verification, review: result.review,
           verificationState: result.verificationState, isolationPolicyVersion: 'fixture-v1',
         });

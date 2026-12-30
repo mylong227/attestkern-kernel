@@ -9,6 +9,7 @@ import type { WorkspaceSnapshotPort } from '../../../contracts/ports/tool/worksp
 import { AsyncFileLock } from '../../util/api/locks.ts';
 import { atomicFileWriter, conditionalFileSet, BoundedFileObserver } from '../../util/api/fileAccess.ts';
 import { SessionEventValidator } from './sessionEventValidator.ts';
+import { CheckpointFileOwnership } from './checkpointFileOwnership.ts';
 import { Shape } from '../../../foundation/shape/shape.ts';
 import type { CheckpointRollbackState } from './checkpointRollbackState.ts';
 import { snapshotFileIo } from './snapshotFileIo.ts';
@@ -25,6 +26,9 @@ export class CheckpointRollbackJournal {
     private readonly root: string | undefined,
     private readonly maximumBytes = CheckpointRollbackJournal.MAXIMUM_BYTES,
     private readonly rewind?: LiveSessionRewindPort,
+    private readonly filesChanged?: (sessionId: string) => void,
+    private readonly historyChanged?: (sessionId: string) => void,
+    private readonly assertHistory?: (events: readonly SessionEvent[]) => void,
   ) {
     if (!Number.isSafeInteger(maximumBytes) || maximumBytes <= 0 ||
         maximumBytes > CheckpointRollbackJournal.MAXIMUM_BYTES) throw new AttestError(ErrorCode.LIMIT_EXCEEDED, "无效的回滚日志容量上限");
@@ -50,6 +54,8 @@ export class CheckpointRollbackJournal {
   private async recoverPending(sessionId: string): Promise<void> {
     const state = await this.read(sessionId);
     if (state === undefined) return;
+    this.assertHistory?.(state.beforeEvents);
+    this.assertHistory?.(state.afterEvents);
     await this.restore(state, true);
     await this.finish(state);
   }
@@ -60,16 +66,29 @@ export class CheckpointRollbackJournal {
     files: FileSnapshot | undefined,
     preview?: string | null,
   ): Promise<void> {
-    const requested = { files, preview };
     const events = typeof target === 'function' ? target : () => target;
-    return this.storage.withSessionLock === undefined
-      ? this.applyLocked(sessionId, events, requested)
-      : this.storage.withSessionLock(sessionId, () => this.applyLocked(sessionId, events, requested));
+    return this.submit(sessionId, events, { files, preview });
+  }
+
+  /** 保留当前全部历史，在同一事务中追加文件变更与证据失效记录。 */
+  public async restoreFiles(
+    sessionId: string, validate: (current: readonly SessionEvent[]) => void,
+    request: { readonly files: FileSnapshot; readonly preview: string; readonly label: string; readonly timestamp: string },
+  ): Promise<void> {
+    return this.submit(sessionId, current => { validate(current); return current; }, request);
+  }
+
+  private async submit(
+    sessionId: string, events: (current: readonly SessionEvent[]) => readonly SessionEvent[],
+    requested: { files: FileSnapshot | undefined; preview: string | null | undefined; label?: string; timestamp?: string },
+  ): Promise<void> {
+    const apply = () => this.applyLocked(sessionId, events, requested);
+    return this.storage.withSessionLock === undefined ? apply() : this.storage.withSessionLock(sessionId, apply);
   }
 
   private async applyLocked(
     sessionId: string, events: (current: readonly SessionEvent[]) => readonly SessionEvent[],
-    requested: { files: FileSnapshot | undefined; preview: string | null | undefined },
+    requested: Parameters<CheckpointRollbackJournal['submit']>[2],
   ): Promise<void> {
     snapshotFileIo.assertLocation(this.path);
     await mkdir(dirname(this.path), { recursive: true });
@@ -77,11 +96,10 @@ export class CheckpointRollbackJournal {
     const lock = new AsyncFileLock(this.path);
     if (!(await lock.acquire())) throw new AttestError(ErrorCode.CONFLICT, '检查点回滚正在执行');
     try {
-      await this.recoverPending(sessionId);
-      // 先处理未完成的日志，再在锁内核对最新历史。预览不能替代本次提交前的判断。
+      if (await this.read(sessionId)) throw new AttestError(ErrorCode.CONFLICT, '请先完成上一次恢复并重新预览');
       const beforeEvents = await this.storage.load(sessionId);
-      const afterEvents = events(beforeEvents);
-      const { files, preview } = requested;
+      let afterEvents = events(beforeEvents);
+      const { files, preview, label, timestamp } = requested;
       if (files?.entries.some(entry => entry.skipped)) {
         throw new AttestError(ErrorCode.CONFLICT, '文件快照不完整，无法安全地同时回退会话和工作区');
       }
@@ -93,8 +111,20 @@ export class CheckpointRollbackJournal {
           throw new AttestError(ErrorCode.CONFLICT, '回滚预览缺失或已过期，请核对文件和暂存区后重新预览');
         }
       }
+      const operationId = randomUUID();
+      if (label !== undefined) {
+        if (!files || !observed || !preview || !timestamp) throw new AttestError(ErrorCode.CONFLICT, '文件恢复缺少确认范围');
+        const tail = beforeEvents.findLast(event => event.seq !== undefined);
+        const seq = (tail?.seq ?? beforeEvents.length) + 1;
+        if (!Number.isSafeInteger(seq)) throw new AttestError(ErrorCode.LIMIT_EXCEEDED, '事件序号已达上限');
+        afterEvents = [...beforeEvents, {
+          sessionId, seq, timestamp, id: operationId, type: 'turn_verification',
+          payload: CheckpointFileOwnership.restoration(observed.files, files, label),
+        }];
+      }
       const state: CheckpointRollbackState = {
-        version: 2, operationId: randomUUID(), phase: 'prepared', sessionId,
+        ...(label === undefined ? { version: 2 } : { version: 3, mode: 'files' }),
+        operationId, phase: 'prepared', sessionId,
         beforeEvents, afterEvents,
         ...(observed && { workspaceIdentity: observed.identity, beforeFiles: observed.files }),
         afterFiles: files,
@@ -125,7 +155,11 @@ export class CheckpointRollbackJournal {
         JSON.stringify(state) !== JSON.stringify(pending)) {
       throw new AttestError(ErrorCode.CONFLICT, '恢复日志已被其他操作替换');
     }
-    if (state.phase === 'committed') await this.rewind?.rewind(state.sessionId, state.afterEvents.length);
+    if (state.phase === 'committed') {
+      if (state.mode !== 'files') await this.rewind?.rewind(state.sessionId, state.afterEvents.length);
+      if (state.afterFiles) this.filesChanged?.(state.sessionId);
+      this.historyChanged?.(state.sessionId);
+    }
     snapshotFileIo.assertLocation(this.path);
     await rm(this.path);
   }
@@ -138,7 +172,7 @@ export class CheckpointRollbackJournal {
     await this.checkHistory(state);
     if (target || expected) {
       if (!this.snapshotter) throw new AttestError(ErrorCode.NOT_CONFIGURED, '恢复回滚需要工作区快照适配器');
-      if (state.version !== 2 || !target || !expected || !state.workspaceIdentity || (resuming && !this.root)) {
+      if (state.version === 1 || !target || !expected || !state.workspaceIdentity || (resuming && !this.root)) {
         throw new AttestError(ErrorCode.CONFLICT, '回滚缺少配对前后像或原始工作区身份，保留日志');
       }
       const root = this.root ?? target.root;
@@ -180,8 +214,9 @@ export class CheckpointRollbackJournal {
       const decoded = this.storage.journalCodec?.decode(content) ?? content;
       this.assertReadableSize(decoded);
       const state: unknown = JSON.parse(decoded);
-      if (!Shape.isObject(state) || !Shape.literal(1, 2)(state['version']) || state['sessionId'] !== sessionId ||
-          (state['version'] === 2 && !Shape.matching(/^[a-f0-9-]{36}$/u)(state['operationId'])) ||
+      if (!Shape.isObject(state) || !Shape.literal(1, 2, 3)(state['version']) || state['sessionId'] !== sessionId ||
+          (state['version'] === 3 ? state['mode'] !== 'files' : state['mode'] !== undefined) ||
+          (state['version'] !== 1 && !Shape.matching(/^[a-f0-9-]{36}$/u)(state['operationId'])) ||
           (state['workspaceIdentity'] !== undefined && !Shape.matching(/^[a-f0-9]{64}$/u)(state['workspaceIdentity'])) ||
           !Shape.literal('prepared', 'committed')(state['phase']) ||
           !Shape.arrayOf(SessionEventValidator.isEvent)(state['beforeEvents']) ||
@@ -195,10 +230,26 @@ export class CheckpointRollbackJournal {
         if (events.some((event) => event.sessionId !== sessionId)) throw new AttestError(ErrorCode.STORAGE_CORRUPT, "回滚日志含其他会话事件");
         SessionEventValidator.assertSequence(events);
       }
+      if (journal.mode === 'files') this.assertFilesOnly(journal);
       return journal;
     } catch (error) {
       if (!found && (error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
       throw error;
+    }
+  }
+
+  private assertFilesOnly(state: CheckpointRollbackState): void {
+    const { beforeFiles, afterFiles, beforeEvents, afterEvents } = state;
+    const tail = afterEvents.at(-1);
+    if (!beforeFiles || !afterFiles || !afterFiles.entries.length ||
+        beforeFiles.entries.length !== afterFiles.entries.length ||
+        afterFiles.entries.some((item, i) => item.skipped || item.relPath !== beforeFiles.entries[i]?.relPath) ||
+        afterEvents.length !== beforeEvents.length + 1 ||
+        SessionEventValidator.prefixRelation(afterEvents, beforeEvents) !== 'prefix' ||
+        tail?.id !== state.operationId || tail?.type !== 'turn_verification' ||
+        !Shape.isObject(tail.payload) || !Shape.isString(tail.payload['label']) ||
+        JSON.stringify(tail.payload) !== JSON.stringify(CheckpointFileOwnership.restoration(beforeFiles, afterFiles, tail.payload['label']))) {
+      throw new AttestError(ErrorCode.STORAGE_CORRUPT, '文件恢复日志未保留原历史或文件范围不一致');
     }
   }
 

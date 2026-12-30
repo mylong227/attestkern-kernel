@@ -58,6 +58,15 @@ try {
 其他调用者排队，回调结束或抛错后撤销重入资格。内置内存存储按会话排队，SQLite 的库锁只覆盖实际 SQL。
 升级时应先停止使用旧锁协议的进程，避免两个版本同时写同一数据库。
 
+#### 会话恢复、重连与分叉
+
+- `await kernel.sessionView(id)` 返回 `events`、`head`、`pending`、`recovery`。读取不会发起模型或工具调用。若要完成先前中断的回滚，读取可能写回文件和历史。`deferred` 表示需要处置遗留事务。
+- `await kernel.previewFiles(id, label, paths)` 返回逐文件动作、忽略项和可用时的一次性 `previewId`。用户核对后调用 `await kernel.restoreFiles(id, label, { paths, previewId })`。联合回滚另用 `previewRollback(id, label)` 和 `rollback(id, label, previewId)`。预览和执行按同一会话、标签与操作范围匹配。
+- `await kernel.forkPoints(id)` 列出可用回合边界。把选中的完整对象传给 `await kernel.forkAt(id, point)`，用返回的 `sessionId` 单独 `resume`。原 `fork(id, prompt)` 仍会发起执行。
+- `turn_verification` 的 v1 载荷新增可选字段 `stopReason`。有实际事件的正常收敛回合也会记录边界。`converged` 只说明该回合已收敛，交付结论仍须核对验证和审查记录。读取旧记录时不能用 `phase: returned` 推断收敛。
+- `kernel.activeTurnId(id)` 取得当前回合编号。`kernel.steer(id, { turnId, messageId, text })` 同步报告接收状态。用 `await receipt.completion` 区分已应用、未消费和写入结果未知。收据只驻留在当前进程。
+- 工作台 SSE 新客户端用 `?view=snapshot`，收到 `snapshot` 先整体替换本地数据，再接收直播。收到 `resync` 需要重新读取。兼容数字游标、订阅边界与示例见[第三批实施记录](P1_BATCH3_RESULTS.md)。
+
 #### 受控验证与异常恢复
 
 `kernel.planVerification(paths)` 只读。由受信宿主确定要检查的仓库相对路径，并检查 `gaps`、命令和目录。执行需要已启用的 `selfVerify`、可包装命令的沙箱和实际审批。宿主独立报告要提供本次运行真实覆盖的仓库相对路径。不接受直接复制计划生成的覆盖报告。

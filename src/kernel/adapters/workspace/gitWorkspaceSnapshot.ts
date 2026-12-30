@@ -99,7 +99,8 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
     }
     const entries = [...snapshot.entries];
     const known = new Set(entries.map(item => item.relPath));
-    const dirty = await this.git(['diff', '--name-only', '--no-renames', '--no-ext-diff', '-z', '--'], root);
+    // 内容恢复后 mtime 可能变化。部分 Git 即使禁用可选锁也会重写索引，破坏刚核对的身份。
+    const dirty = await this.git(['-c', 'diff.autoRefreshIndex=false', 'diff', '--name-only', '--no-renames', '--no-ext-diff', '-z', '--'], root);
     const untracked = await this.git(['ls-files', '--others', '--exclude-standard', '-z'], root);
     const budget = { maxFileBytes: this.maxFileBytes, maxTotalBytes: this.maxTotalBytes, usedBytes: 0 };
     for (const list of [{ files: dirty, tracked: true }, { files: untracked, tracked: false }]) {
