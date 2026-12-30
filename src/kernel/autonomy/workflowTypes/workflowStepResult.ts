@@ -8,9 +8,12 @@ import type { VerificationState } from '../../../contracts/ports/runtime/complet
  */
 export interface WorkflowStepResult {
   readonly id: string;
+  /** 失败时实际回滚数与待处理清单。 */
+  readonly rollback?: import('../workflowWriteSnapshot/workflowRestoreReport.ts').WorkflowRestoreReport;
   /** 只记录待恢复的会话引用，不将审批令牌写入工作流日志。 */
   readonly recovery?: Pick<AgentResult, 'sessionId' | 'interrupted' | 'persisted'> & { readonly inputHash?: string };
   readonly ok: boolean;
+  readonly persisted?: boolean;
   /**
    * 步骤**终态**（2026-10-08 增补：区分「设计内跳过」与「被上游拖死」）。
    *
@@ -46,6 +49,11 @@ export interface WorkflowStepResult {
    * 假完成沿 DAG 传播。`unverified` **不得**读成验证通过。
    */
   readonly verificationState?: VerificationState | undefined;
+  /** 实时步骤结果。旧日志重放时无结构化证据，不得从 done 伪造验证成功。 */
+  readonly verification?: AgentResult['verification'];
+  readonly review?: AgentResult['review'];
+  /** 仅在复用步骤时展示旧版记录。与本轮实时验证、审查分开。 */
+  readonly historicalEvidence?: import('../../../contracts/ports/autonomy/workflowHistory.ts').WorkflowHistory;
   /** 该步子代理回合累计模型 token 用量（工作流据此聚合派生成本；缺省＝模型未上报）。 */
   readonly usageTokens?: number | undefined;
 }

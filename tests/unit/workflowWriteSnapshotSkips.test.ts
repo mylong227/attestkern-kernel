@@ -12,16 +12,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { WorkflowWriteSnapshot } from '../../src/kernel/autonomy/workflowWriteSnapshot.ts';
+import { WorkflowWriteSnapshotCapturer } from '../../src/kernel/autonomy/workflowWriteSnapshot/workflowWriteSnapshotCapturer.ts';
+import { conditionalFileSet, BoundedFileObserver } from '../../src/kernel/util/api/fileAccess.ts';
+import { WorkflowWrites } from '../fixtures/workflowWrites.ts';
+
+const snapshots = new WorkflowWriteSnapshotCapturer(conditionalFileSet, new BoundedFileObserver());
 
 const rootOf = (): string => mkdtempSync(join(tmpdir(), 'attestkern-wf-snapshot-'));
 
-test('R4/p09-4：目录/通配符/越界写集如实入 skipped（带原因），不再静默跳过', () => {
+test('R4/p09-4：目录/通配符/越界写集如实入 skipped（带原因），不再静默跳过', async () => {
   const root = rootOf();
   try {
     mkdirSync(join(root, 'src'), { recursive: true });
     writeFileSync(join(root, 'a.ts'), 'original', 'utf8');
-    const snapshot = WorkflowWriteSnapshot.capture(root, [
+    const snapshot = await snapshots.capture(root, [
       'src',
       'src/*.ts',
       '../outside.ts',
@@ -38,32 +42,34 @@ test('R4/p09-4：目录/通配符/越界写集如实入 skipped（带原因）�
       ),
       '通配符声明必须留痕（目录写法同理）',
     );
-    const report = snapshot.restore();
+    const report = await snapshot.restore();
     assert.deepEqual(
       report.skipped.map((item) => item.reason).sort(),
-      ['directory', 'outside-workspace', 'wildcard'],
+      ['conflict', 'directory', 'outside-workspace', 'wildcard'],
       '捕获期跳过项必须原样出现在回滚报告里',
     );
-    assert.equal(report.restored, 1);
+    assert.equal(report.restored, 0, '写集不完整，整批保留');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('R4/p09-4：restored 只计真正恢复/删除的文件（不存在的条目不再虚高）', () => {
+test('R4/p09-4：restored 只计真正恢复/删除的文件（不存在的条目不再虚高）', async () => {
   const root = rootOf();
   try {
     writeFileSync(join(root, 'kept.txt'), 'original', 'utf8');
-    const missingOnly = WorkflowWriteSnapshot.capture(root, ['never-created.txt']);
+    const missingOnly = await snapshots.capture(root, ['never-created.txt']);
     assert.equal(missingOnly.size, 1);
     // 步骤什么都没建：恢复应当「什么都不做」，不得计 restored（旧实现 +1）。
-    assert.equal(missingOnly.restore().restored, 0, '原本不存在且未被创建 ⇒ 不计 restored');
+    assert.equal((await missingOnly.restore()).restored, 0, '原本不存在且未被创建 ⇒ 不计 restored');
 
-    const snapshot = WorkflowWriteSnapshot.capture(root, ['kept.txt', 'never-created.txt']);
+    const snapshot = await snapshots.capture(root, ['kept.txt', 'never-created.txt']);
     // 步骤改了文件、新建了文件：两者都真正恢复。
     writeFileSync(join(root, 'kept.txt'), 'changed', 'utf8');
     writeFileSync(join(root, 'never-created.txt'), 'new', 'utf8');
-    const restored = snapshot.restore();
+    snapshot.recordWrite(WorkflowWrites.effect('kept.txt', 'original', 'changed'));
+    snapshot.recordWrite(WorkflowWrites.effect('never-created.txt', null, 'new'));
+    const restored = await snapshot.restore();
     assert.equal(restored.restored, 2);
     assert.equal(readFileSync(join(root, 'kept.txt'), 'utf8'), 'original');
     assert.equal(existsSync(join(root, 'never-created.txt')), false);
@@ -73,38 +79,40 @@ test('R4/p09-4：restored 只计真正恢复/删除的文件（不存在的条�
   }
 });
 
-test('R4/p09-4：单文件回滚失败如实入 skipped（restore-failed），不影响其它文件', () => {
+test('R4/p09-4：单文件被替换如实入 skipped（restore-failed），整批停止', async () => {
   const root = rootOf();
   try {
     writeFileSync(join(root, 'good.txt'), 'original', 'utf8');
     writeFileSync(join(root, 'blocked.txt'), 'original', 'utf8');
-    const snapshot = WorkflowWriteSnapshot.capture(root, ['good.txt', 'blocked.txt']);
+    const snapshot = await snapshots.capture(root, ['good.txt', 'blocked.txt']);
     writeFileSync(join(root, 'good.txt'), 'changed', 'utf8');
+    snapshot.recordWrite(WorkflowWrites.effect('good.txt', 'original', 'changed'));
     // 把目标路径换成目录 ⇒ writeFileSync 抛 EISDIR。
     rmSync(join(root, 'blocked.txt'), { force: true });
     mkdirSync(join(root, 'blocked.txt'), { recursive: true });
-    const report = snapshot.restore();
-    assert.equal(report.restored, 1, '只有 good.txt 真正恢复');
+    const report = await snapshot.restore();
+    assert.equal(report.restored, 0, '单项冲突时其他文件不回写');
     assert.ok(
       report.skipped.some(
         (item) => item.reason === 'restore-failed' && item.path.endsWith('blocked.txt'),
       ),
       '回滚失败必须留痕（旧实现只 catch 掉，什么也不说）',
     );
-    assert.equal(readFileSync(join(root, 'good.txt'), 'utf8'), 'original');
+    assert.equal(readFileSync(join(root, 'good.txt'), 'utf8'), 'changed');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('R4/p09-4：二进制内容按字节还原（不因留痕改造而回归）', () => {
+test('R4/p09-4：二进制内容按字节还原（不因留痕改造而回归）', async () => {
   const root = rootOf();
   try {
     const bytes = Buffer.from([0, 255, 1, 128]);
     writeFileSync(join(root, 'bin.dat'), bytes);
-    const snapshot = WorkflowWriteSnapshot.capture(root, ['bin.dat']);
+    const snapshot = await snapshots.capture(root, ['bin.dat']);
     writeFileSync(join(root, 'bin.dat'), 'text');
-    assert.equal(snapshot.restore().restored, 1);
+    snapshot.recordWrite(WorkflowWrites.effect('bin.dat', bytes, 'text'));
+    assert.equal((await snapshot.restore()).restored, 1);
     assert.deepEqual(readFileSync(join(root, 'bin.dat')), bytes);
   } finally {
     rmSync(root, { recursive: true, force: true });

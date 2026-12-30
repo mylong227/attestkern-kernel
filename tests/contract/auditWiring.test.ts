@@ -7,6 +7,7 @@
  *  3. `RunManifest.policySnapshotHash` 写入 session_meta；
  *  4. `AatExporter.build/verify` 可离线复核整段会话。
  */
+import { TrustedCommandSandbox } from '../fixtures/trustedCommandSandbox.ts';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -60,7 +61,8 @@ test('audit-wiring：执行前决策记录 + AAT 导出复核', async () => {
     model: new MockModel(),
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
-    sandbox: new PassthroughSandbox(),
+    minimumIsolation: TrustedCommandSandbox.policy,
+    sandbox: new TrustedCommandSandbox(new PassthroughSandbox(), root),
     riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: false,
@@ -203,7 +205,8 @@ test('cta-enforce：读文件后执行 shell，无 step-up 回执即拒', async 
     model: new TaintedScriptModel(),
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
-    sandbox: new PassthroughSandbox(),
+    minimumIsolation: TrustedCommandSandbox.policy,
+    sandbox: new TrustedCommandSandbox(new PassthroughSandbox(), root),
     riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: false,

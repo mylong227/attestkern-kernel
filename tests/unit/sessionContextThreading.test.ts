@@ -35,7 +35,7 @@ const INHERITED_TEXT = '派生会话继承指令信道标记段落：INHERITED �
 
 const DEF = {
   steps: [
-    { id: 'a', prompt: '独立步骤不涉及' },
+    { id: 'a', prompt: '独立步骤不涉及', tools: [] },
     { id: 'b', prompt: `转发内容：${CANARY_PAYLOAD}`, dependsOn: ['a'] },
   ],
 };

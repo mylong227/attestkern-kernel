@@ -17,7 +17,7 @@ MCP 生产连接固定到官方 `2026-07-28`，发现失败直接拒绝；`ATTES
 
 从 `AttestKernel.create` 启动时，`ConfigSnapshotComposer` 组合已登记的模型访问和费用预算切片，再交给 `ConfigFactory` 装配。
 查看 [API 配置表](API.md#4-配置)核对可写字段、派生字段及切片约束。排查配置时先区分文件输入与 JavaScript 宿主的 `config`。
-文件加载器检查键名，直接传给 SDK 的未知字段仍可能被忽略，部署前应核对实际启用的审批、沙箱与预算。
+文件加载器校验文件键名。SDK 的 `config` 由 `AttestConfigInput` 检查，未知键和不可枚举键会引发 `ConfigError`。顶层宿主参数、文件字段和环境变量各有接收范围，不能互换。部署前应核对实际启用的审批、沙箱与预算。
 
 - `attestkern.json` 按用途分段，字段规格由 `configFieldSpecs.ts` 管理。`ConfigFile.load` 展平为内部 `FileConfig`，`save` 写嵌套结构。旧扁平键仍可读。需要迁移时，`npm run config:migrate` 会先备份用户级文件再转换。
 - 文件配置遇到未知键、类型错误、非法枚举或跨字段冲突时抛出 `ConfigError`。用 `ConfigError.knownConfigKeys()` 核对合法键。合并时递归处理普通对象，数组和标量整体替换，合并后再次验证。
@@ -106,3 +106,70 @@ curl -sN "http://127.0.0.1:<port>/api/sessions/<id>/events?token=<t>&from=0"
 - [ ] 工作台非回环绑定必须给 token、SSE 用 `?token=`、`corsOrigin` 别写 `*`。
 - [ ] 多会话隔离：不同 `sessionId` 并发；`cancel` 传 `sessionId`（缺省取消全部）；`eventsOf` 读内存、`replay` 才广播。
 - [ ] 升级前 `npm run verify` 全绿，发布前加 `clean:tsc` 与 `npm pack`。
+
+## 8 验证、审查与交付
+
+### 宿主接线
+
+以下片段中的 `sandbox`、`reporter` 和 `approvals` 均由可信宿主提供。只读查询不会调用模型或启动测试。宿主应单独核对审批策略，避免将就绪状态解释为已授权。
+
+```ts
+const kernel = await AttestKernel.create({
+  workspaceRoot, model, storage, sandbox, approvals,
+  minimumIsolation: { trust: 'unknown', policyVersion: 'org-v1', required: [] },
+  config: { selfVerify: { enabled: true, command: 'node --test', reporter } },
+})
+try {
+  const readiness = kernel.capabilities().readiness
+  const plan = kernel.planVerification(['packages/ui/src/button.ts'])
+  // 宿主单独审阅 plan.checks 和 plan.gaps。此处不会调度计划中的命令。
+  const result = await kernel.runTask(prompt)
+  const report = kernel.deliveryReport(result, { verification: true, review: true })
+} finally {
+  await kernel.close()
+}
+```
+
+- `minimumIsolation` 是 SDK 顶层输入。未提供时保留后端选择，按未知信任策略 `workspace-unknown-v1` 要求四项证明。启动后仍能读取能力状态，无证明时拒绝执行命令，`readiness.commands` 返回 `policy-denied`。SDK 顶层拼错或未知参数在启动时拒绝。显式声明 `unknown` 或 `untrusted` 要求读范围、写范围、网络出口、子进程四项证据全部成立，即使 `required` 为空。声明 `trusted` 时按指定项检查，即使 `required: []` 也必须提供有效的命令包装器和同版本后端证明。普通和提权沙箱分别接受检查。后端负责提供绑定根目录、平台、后端、策略版本与到期时间的证明，缺证拒绝。当前内置后端没有提供这套完整证明。迁移时需由宿主接入能独立核验隔离的后端并做平台实测，禁止用固定的成功值代替观测。
+- `config.selfVerify.reporter` 只接受宿主端口。每次授权运行单独调用 `begin`，按 `attemptId`、会话、根目录和命令摘要绑定独立计数源。只在确认该次运行完整结束后由 `read()` 提供 `{ total, passed, failed, coveredPaths }`，无法确认时返回 `undefined`，结束调用 `close()`。禁止把模型输出或合并日志当作独立计数。仅有退出码 0、零用例、冲突汇总、截断或缩小范围都不足以证明完整通过。
+- `planVerification` 返回待授权的命令和相对目录。显式命令优先，路径不安全、包管理器冲突、共享输入或证据不足会留下缺项。建议可能包含配置中的命令原文，只向授权宿主展示。计划中的 `planId` 绑定检查目录、命令、来源、路径与缺项。收尾时对账实际改动和命令尝试，发现漏跑、共享输入或目录不符时不得认定通过。单文件和多文件改动都需要独立报告返回实际覆盖的工作区相对路径 `coveredPaths`。必须与计划匹配，不能将计划路径直接复制为实测覆盖。尝试和计划一经绑定不得换绑。仅有计数时，严格验证会返回证据不足。当前每次核对一个工作区命令，不自动调度跨包命令、安装依赖或改写锁文件，多项必跑计划缺少结果时会拒绝通过。
+- `verification` 标注命令、计数与工作树观测范围。`review` 标注补丁摘要、覆盖、严重度和审查端口。共享端口也使用独立上下文，独立端口不保证远端模型不同。Git 根目录的观测范围为已跟踪文件与未忽略的新文件，前后复核清单。忽略路径若在提交的改动清单中，无法证明其后像时拒绝完整审查。非 Git 工程按目录有界遍历。版本使用分块散列并限制总字节，恢复快照仍保留单文件上限。根依赖目录优先采集安装器清单，缺少标记时有界遍历。清单无法检测保留安装记录的依赖正文篡改。超限、链接、身份无法核对或读取期间变化时降级。报告只描述返回时的观测，不能证明未保存缓冲区或之后的文件状态。
+
+- `turn_verification` 记录回合标识、结束阶段、写入前后摘要、验证、审查与隔离策略版本。审查被截断、过滤、仍有待执行工具调用或结束原因未知时，严格交付拒绝。旧模型端口允许省略结束原因。首次阻断后，补丁和版本均变化时可再审一次。
+- 每次受控验证先在 `verification_budget:<会话摘要>` 写入预占，再结算。按 `turnId`、`attemptId`、序号和余额对账。预占未结算时不自动重发，也不能据此认定进程已经启动。维护时先核对原执行器的结果，不要清空整份预算。存储需要会话锁。内置的内存、JSONL、SQLite 会话列表会过滤内部键，内存存储在进程退出时丢失。审计导出只提供回合摘要，重建每次尝试还需保留预算记录。持久化失败或进程被强制结束可能导致记录不全，应按未知处理。
+- 写后检查、回合末检查、长任务额外命令、子任务及已启用的候选代码评估按所属会话共用次数及冷却期。额外命令单独判定结果，不能替代主验证的覆盖证明。长任务参数应经宿主提供，初始化脚本不再展开自定义命令。候选评估沿用宿主审批和隔离，缺少归属或授权时不能据此晋升。隔离证明在包装后和实际启动前复核。
+- 长任务检查按会话、回合、计划、命令和文件版本复用。写入改变版本后若还剩额度，主检查与额外检查都要取得新结果。未改文件的回合末闸门只核对历史失败和待对账记录，不派发命令。过期结果不能进入下游。验证反馈仅展示固定命令名、退出状态、错误类别和本次写入已知目标的位置。自定义命令、子进程原文、异常文本不进入自动反馈。新写入的 `features.json` 不含验证命令。升级前的清单、脚本和历史不会批量清理，宿主应单独检查留存。
+- 工作流、SDK 与协议共用完成判据。宿主应明确返回 `persisted: true`。写步骤的应答丢失时由 `reconcile` 核对同一幂等键，只有确认原写入没有生效才返回 `'retry'`。缺少版本证明时不能直接复用历史成功。重叠写入串行执行。需要自动回滚的绑定应通过 `execute` 第四个参数 `recordWrite({ path, before, after })` 报告实际落盘前后的 SHA-256，文件缺失记为 `null`。任一冲突均保留现场。
+- 工作流中明确失败或中止的写步骤可按 `rollbackOnFailure` 条件恢复，挂起或保存失败时保留现场。内置执行路径将自动备份纳入恢复和并发判断。自定义绑定必须声明实际写集并报告每次文件变更。调度前会检查路径别名和文件身份，无法确认独立时串行执行。不要在运行中从外部切换目录联接。
+- 后台例程在派发、续租和提交时核对配置与租约。停用或修改排队中的任务会撤销原认领。已派发的执行可能已产生外部效果，先对账再决定是否重派。
+- 隔离工作流在 Git 仓库根运行。父树有未提交改动时，未提供 `verifyIntegration(repoRoot, paths)` 会拒绝应用并保留补丁。提供回调后，在父树应用补丁再验收，仅在回调明确通过且父树版本稳定时成功。验收失败会保留已应用内容、补丁和失败上下文，先核对父树再决定如何继续。无回调的干净父树必须与已验证候选版本一致。
+
+### 失败时的处理
+
+构建后运行 `node examples/ci.mjs` 可检查离线模拟链路。加 `--strict` 时因为没有真实测试证据应退出 10。正式接入使用独占内核实例运行 `new CiHost(kernel).run(prompt, { strict: true, signal })`，由示例关闭实例。标准输出为逐行 JSON，诊断走标准错误。若缺结束行，先按会话号查存储和副作用记录，避免重复派发。
+
+| 退出码 | 含义 | 下一步 |
+|---|---|---|
+| 0 | 满足所选交付条件 | 另行核对所需检查范围、证书和发布条件 |
+| 10 | 证据缺失、过期或未完成 | 查 `reasons`，对最终版本补齐缺项 |
+| 20 | 检查失败或存在阻断发现 | 复核失败，再修复并按预算复验 |
+| 30 | 验证被拒绝 | 核对审批和隔离证据 |
+| 40 | 取消或挂起 | 检查待决请求与已有执行记录 |
+| 50 | 保存、传输或收尾待核对 | 用原会话号对账，避免重发 |
+| 60 | 示例参数、宿主或协议错误 | 检查参数、安装和契约版本 |
+
+### 回放和回滚
+
+`await kernel.previewRollback(sessionId, label)` 返回历史关系、待恢复日志、文件动作及可用的确认标识。预览不修改工作区或历史，`automaticRestore` 始终为 `false`。出现 `conflict`、`skipped`、缺少写入归属或有待恢复日志时，先保留现场并核对。缺少原始工作区身份的旧快照需重新打点。历史步骤的 `historicalEvidence` 只解释旧执行。
+
+内置写入保留第一份 `<文件>.bak`，不覆盖已有备份。备份使用同目录临时文件和硬链接独占创建，不支持该操作时写入会失败。工具只为自己新建的备份记录摘要，不将其计为源码覆盖。用户修改了备份时保留现场。异常回合尽量保存写入凭据，无法确认范围时预览返回 `coverage: unavailable`。写入 Git 忽略且快照未覆盖的文件时会报告冲突。上述两种情况都拒绝联合回退。
+
+文件变更的确认由受信宿主通过维护入口的 `CheckpointManager` 完成。使用同一个管理器，先 `const view = await manager.preview(sessionId, label)`。核对文件和历史，取得用户确认后，若有 `view.previewId` 才调用 `await manager.rollback(sessionId, label, view.previewId)`。确认沿用默认审批时限 5 分钟，一次消费，重新预览会使前一次失效。绑定原会话、历史、快照、文件内容及身份、工作区和暂存区。宿主负责用户鉴权，不能把确认标识交给模型自行批准。只存事件的检查点不恢复文件。提交后若内存同步失败，保留日志并调用 `await manager.recover(sessionId)`，同步成功才清除日志。
+
+### 配对评测
+
+`npm run eval:compare -- --paired scripts/eval/fixtures/paired-controls.json` 仅演示统计规则。题目、运行条件和轮次固定，缺失首轮时不以第二轮补位。缺运行或缺费用时单位成功成本留空。样例数据不代表任何产品的实测效果。
+
+每次尝试可携带 `projectChecks`，取值为 `pass`、`fail` 或 `not-run`。统计器区分项目检查与任务裁决，内部通过仍可能出现外部失败。若要同时要求左侧候选通过，执行 `npm run eval:compare -- --paired <文件> --require-left --approved-sha256 <独立验收方提供的文件摘要>`。控制组、缺少项目检查、任务失败及安全否决都不会放行。旧版 `--receipts` 不接收此参数。强制验收时缺少摘要、摘要不匹配、任一侧缺计划轮次或存在跳过的必要检查都会拒绝。对照组已有失败也不能掩盖缺测。摘要通过受信渠道另行取得，只证明文件与指定输入一致，来源和裁决独立性仍须由宿主确认。配对区间使用每题首轮取值在 [-1, 1] 的差值和 Hoeffding 界，按题间独立假设报告 95% 保守区间，缺题不输出。缺失整行的费用和令牌也计入未知。
+
+选填的 `timeline` 包含 `coldStartMs`、`sessionReadyMs`、`firstOutputMs`、`firstEditMs`、`verifiedMs` 与 `peakRssBytes`。时间均从本次尝试起点算起，不能超过 `durationMs`。没有观测值的项传 `null`。分位数按最近秩统计已观测样本，包含失败与超时。各阶段的 `n` 可能不同，小样本不宜作趋势判断。

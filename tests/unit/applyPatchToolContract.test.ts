@@ -222,6 +222,8 @@ test('② 单文件：改写成功、生成 .bak、账本记住新基线', async
     assert.deepEqual(result, {
       callId: 'c2',
       ok: true,
+      writtenPaths: ['a.txt'],
+      writeEvidence: [FileContentLedger.change('a.txt', 'one\ntwo\nthree\n', 'one\nTWO\nthree\n', { backupDigest: FileContentLedger.hashOf('one\ntwo\nthree\n') })],
       output: '补丁已应用，变更 1 个文件: a.txt',
     });
     assert.equal(await readFile(file, 'utf8'), 'one\nTWO\nthree\n');
@@ -271,6 +273,7 @@ test('⑤ 无变化如实回报：只含上下文行的补丁不改文件、不�
     await writeFile(file, 'one\ntwo\n', 'utf8');
     const result = await new ApplyPatchTool(dir).handle(callOf('c5', contextOnly('a.txt', 1, 'one')), ctxOf(dir));
     assert.equal(result.ok, true);
+    assert.deepEqual(result.writtenPaths, []);
     assert.match(result.output ?? '', /补丁已解析，但\*\*未改变任何文件\*\*（a\.txt）/);
     assert.equal(await readFile(file, 'utf8'), 'one\ntwo\n');
     assert.equal(await exists(`${file}.bak`), false);
@@ -284,6 +287,7 @@ test('⑥ 部分无变化：变更与无变化分开陈述', async () => {
     const patch = `${replaceLine('a.txt', 1, 'one', 'ONE')}${contextOnly('b.txt', 1, 'bee')}`;
     const result = await new ApplyPatchTool(dir).handle(callOf('c6', patch), ctxOf(dir));
     assert.equal(result.ok, true);
+    assert.deepEqual(result.writtenPaths, ['a.txt']);
     assert.equal(result.output, '补丁已应用，变更 1 个文件: a.txt；另有 1 个文件无变化（b.txt）');
   });
 });

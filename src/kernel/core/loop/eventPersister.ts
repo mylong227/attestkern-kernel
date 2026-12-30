@@ -28,7 +28,7 @@ export class EventPersister {
   /** 已排队的落盘定时器句柄（一个窗口内至多一个，幂等）。 */
   private timer: ReturnType<typeof setTimeout> | undefined;
   /**
-   * flush 串行队列尾：每个 flush 都排在上一次之后。
+   * 无会话锁的存储使用本地串行队列。有锁的存储由同一把锁排序落盘与回滚。
    *
    * 为什么不是「在飞就返回」：那样**会丢掉请求**——定时器触发时若上一次写还在飞，
    * 新的那次直接 return，且它的定时器已被清空 ⇒ 期间新增的事件要等**下一次** schedule 才可能落盘；
@@ -86,10 +86,25 @@ export class EventPersister {
    * @returns 该次落盘尝试完成后的 Promise（不抛错：失败仅 warn）。
    */
   public async flush(): Promise<void> {
+    await this.persist();
+  }
+
+  private async persist(rewindSize?: number): Promise<void> {
     if (this.disposed) {
       return;
     }
-    const task = this.queue.then(() => this.saveSnapshot());
+    // 回滚已持有会话锁。若它等候本地队列，而队首写入又在等会话锁，就会互相阻塞。
+    // 在同一临界区读取快照并写入，排在回滚后的定时落盘只能读到回卷后的事件。
+    if (this.storage.withSessionLock) {
+      try {
+        await this.storage.withSessionLock(this.sessionId, () => this.saveSnapshot(rewindSize));
+      } catch (error) {
+        this.persistFailure = ErrorMessage.of(error);
+        this.diagnostics?.warn('session.persist.failed', { sessionId: this.sessionId, error: this.persistFailure });
+      }
+      return;
+    }
+    const task = this.queue.then(() => this.saveSnapshot(rewindSize));
     // 队列尾始终是「已处理错误」的 Promise，避免一次 getEvents 抛错让后续 flush 全部连锁失败。
     this.queue = task.catch(() => undefined);
     await task;
@@ -128,29 +143,12 @@ export class EventPersister {
   /**
    * 事件流回卷后的对齐（**检查点回滚必须经过这里**，否则回滚会被在飞写覆盖回去）。
    *
-   * 两个动作，缺一不可：
-   *
-   * 1. **等在飞写落地**（`await this.queue`）：调用方（`CheckpointManager.rollback`）已经在磁盘上
-   *    写好了截断后的事件，但队列里可能还有一次**更早排队**的落盘，它读取的是回卷**之前**的全量
-   *    快照——不等它落地，回滚会被这一次写原样覆盖（2026-10-03 登记的 P1 缺陷的持久化侧）。
-   * 2. **强制立即重写**（`forceWrite` + `flush()`）：等完之后磁盘上很可能是那次旧的全量写，必须由
-   *    我们自己把截断后的快照写回去。**不能只标记脏等下一次 schedule**：下一次 schedule 依赖
-   *    「还有新事件产生」，而回滚后可能整回合再无新事件 ⇒ 陈旧全量快照会一直留在盘上。
-   *
-   * 至于「长度判脏不够用」：回卷后的条数可能恰好等于 `lastSavedCount`（例如回滚到上一次成功落盘
-   * 的点），按长度判会**跳过**这次必需的重写，故用独立的 `forceWrite` 标志（与缺陷 1 的判据同源）。
+   * 回卷与后台落盘共用一个串行边界。即便长度未变也要立即重写，回滚后可能再无新事件。
    * @param size 回卷后的事件条数（语义与 `AppendOnlyEventLog.rewindTo` 一致）。
    * @returns 该次对齐完成后的 Promise（不抛错：落盘失败仅 warn，与 flush 契约一致）。
    */
   public async rewindTo(size: number): Promise<void> {
-    if (this.disposed) {
-      return;
-    }
-    await this.queue;
-    // 与内存对齐：长度相等时靠 forceWrite 判脏，故此处只需保持「上次落盘条数」语义一致。
-    this.lastSavedCount = size;
-    this.forceWrite = true;
-    await this.flush();
+    await this.persist(size);
   }
 
   /**
@@ -160,7 +158,11 @@ export class EventPersister {
    * 也不静默——`lastSavedCount` 不前进，故下一次 flush 会重试同一批（直到成功或回合结束）。
    * @returns 无返回值。
    */
-  private async saveSnapshot(): Promise<void> {
+  private async saveSnapshot(rewindSize?: number): Promise<void> {
+    if (rewindSize !== undefined) {
+      this.forceWrite ||= rewindSize > 0 || this.lastSavedCount > 0;
+      this.lastSavedCount = rewindSize;
+    }
     // getEvents 也纳入 try（2026-10-03 修）：JSDoc 承诺 flush 不抛错，而 getEvents 是注入闭包
     // （现实现 eventLog.all() 不会抛，但契约不应依赖这一点）——闭包抛错会让 flush reject，
     // 定时器路径 `void this.flush()` 进而成为未处理 Promise rejection。
@@ -174,7 +176,7 @@ export class EventPersister {
       });
       return;
     }
-    if (events.length === 0 || (events.length === this.lastSavedCount && !this.forceWrite)) {
+    if (!this.forceWrite && (events.length === 0 || events.length === this.lastSavedCount)) {
       return;
     }
     await this.write(events);

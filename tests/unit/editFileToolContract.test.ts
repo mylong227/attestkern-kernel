@@ -84,6 +84,7 @@ test('① 唯一命中：改写成功、生成 .bak、账本记住新基线', as
     assert.deepEqual(result, {
       callId: 'c1',
       ok: true,
+      writeEvidence: [FileContentLedger.change('a.txt', ORIGINAL, 'alpha\nBRAVO\ncharlie\n', { backupDigest: FileContentLedger.hashOf(ORIGINAL) })],
       output: '已替换 1 处（首次命中在第 2 行）: a.txt\n替换后片段：\nBRAVO',
     });
     assert.equal(await readFile(file, 'utf8'), 'alpha\nBRAVO\ncharlie\n');

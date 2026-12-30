@@ -17,7 +17,6 @@ import { TextMergeConflictMessage } from './merge/textMergeConflictMessage.ts';
 import { log } from '../../../util/api/logging.ts';
 import { FileContentLedger } from './fileContentLedger.ts';
 import { PatchApplier } from './patchApplier.ts';
-import type { FilePatch } from './patchApplier.ts';
 import { WorkspaceFileCoordinator, type FileWriteLease } from './workspaceFileCoordinator.ts';
 import { WorkspaceFilePath } from './workspaceFilePath.ts';
 import { ToolTexts } from '../../../util/api/toolMessages.ts';
@@ -105,8 +104,8 @@ export class ApplyPatchTool {
         error: `${parsed.error}\n${ApplyPatchTool.FORMAT_HINT}`,
       };
     }
-    const targets = this.resolveTargets(call, parsed.files);
-    if (targets === undefined) {
+    const targets = PatchApplier.targets(parsed.files, call.arguments['path']);
+    if (targets.length === 0) {
       return {
         callId: call.id,
         ok: false,
@@ -372,25 +371,6 @@ const identityOf = (target: string): string => {
   }
 
   /**
-   * 解析目标文件清单：`path` 仅在单文件补丁时覆盖（多文件补丁以各自 `+++` 头为准）。
-   *
-   * @param call 工具调用（实参可能含 path）。
-   * @param files 补丁中的文件段。
-   * @returns 目标相对路径列表；无法确定时为 undefined。
-   */
-  private resolveTargets(
-    call: ToolCall,
-    files: readonly FilePatch[],
-  ): readonly string[] | undefined {
-    const explicit = call.arguments['path'];
-    if (typeof explicit === 'string' && explicit !== '' && files.length === 1) {
-      return [explicit];
-    }
-    const targets = files.map((file) => file.targetFile).filter((target) => target !== '');
-    return targets.length > 0 ? targets : undefined;
-  }
-
-  /**
    * 原子写入全部产出（两阶段提交 + 失败回滚），并**回报每个目标是否真的变了**。
    *
    * 为什么必须比对前后内容（编码能力，2026-09-26 缺口修复）：旧实现无条件回一句
@@ -481,6 +461,11 @@ const identityOf = (target: string): string => {
     return {
       callId,
       ok: true,
+      writtenPaths: written,
+      writeEvidence: pending.map(output => FileContentLedger.change(
+        output.targetFile, existing.has(output.targetFile) ? currents.get(output.targetFile) : undefined, output.content,
+        leases.get(resolve(root, output.targetFile)),
+      )),
       output:
         ApplyPatchTool.describe(
           pending.map((output) => output.targetFile),

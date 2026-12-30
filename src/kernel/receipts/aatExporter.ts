@@ -1,3 +1,4 @@
+import { Shape } from '../../foundation/shape/shape.ts';
 import { randomUUID } from 'node:crypto';
 import type {
   AatOutcome, AatRecord, AatTrustLevel, AatVerdict, BuildAatOptions, BuildAatResult,
@@ -196,6 +197,23 @@ export class AatExporter {
           },
           outcome: payload.ok === true ? 'success' : 'failure',
           recordPhase: 'post_execution',
+        };
+      }
+      case 'turn_verification': {
+        const payload = Shape.isObject(event.payload) ? event.payload : {};
+        const verification = Shape.isObject(payload['verification']) ? payload['verification'] : {};
+        const review = Shape.isObject(payload['review']) ? payload['review'] : {};
+        const phase = payload['phase'];
+        const failed = phase === 'exception' || verification['state'] === 'failed' || review['state'] === 'error';
+        return {
+          timestamp: event.timestamp, actionType: 'lifecycle', recordPhase: 'post_execution',
+          outcome: failed ? 'failure' : phase === 'interrupted' ? 'escalated' : 'success',
+          actionDetail: {
+            event: 'turn_verification', scope: 'turn-summary', turn_id: payload['turnId'] ?? null,
+            phase: phase ?? null, attempt_id: verification['attemptId'] ?? null, plan_id: verification['planId'] ?? null,
+            verification: verification['state'] ?? null, review: review['state'] ?? null,
+            remaining_runs: verification['remainingRuns'] ?? null,
+          },
         };
       }
       case 'effect':

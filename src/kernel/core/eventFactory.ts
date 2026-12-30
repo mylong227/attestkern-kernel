@@ -1,3 +1,4 @@
+import type { TurnOutcome } from './turnRunner/turnOutcome.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type {
   ImageContent,
@@ -224,6 +225,18 @@ export class EventFactory implements EventFactoryPort {
    */
   public turnDiff(sessionId: string, diff: string): SessionEvent {
     return this.base(sessionId, 'turn_diff', { diff });
+  }
+
+  public turnVerification(sessionId: string, facts: Pick<TurnOutcome, 'verificationState'> & {
+    readonly turnId?: string;
+    readonly phase?: 'returned' | 'interrupted' | 'exception';
+    readonly changes?: readonly { path: string; before: string | null; after: string | null }[] | null;
+    readonly schemaVersion: 1;
+    readonly isolationPolicyVersion: string | null;
+    readonly verification: NonNullable<TurnOutcome['verification']> | null;
+    readonly review: NonNullable<TurnOutcome['review']> | null;
+  }): SessionEvent {
+    return this.base(sessionId, 'turn_verification', facts);
   }
 
   /**

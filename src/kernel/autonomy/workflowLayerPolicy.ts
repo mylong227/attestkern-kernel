@@ -11,7 +11,7 @@ import type { WorkflowStep } from '../../contracts/ports/autonomy/workflowStep.t
  * 且没有任何冲突检测。本类给出"该层是否必须退化为串行"的判据。
  *
  * 判据取向：**保守优先，知情放行**。
- *  - 未声明 `tools`（即拿到工具全集）或声明的集合里含任一写类工具 ⇒ 视为可能写；
+ *  - 声明了写集、未声明 `tools` 或授权写类工具，均视为可能写；
  *  - 层内有任何写者且还有只读步骤在场 ⇒ 串行（读者读集未声明，读-写一致性竞争排除不了）；
  *  - **全层皆写者**时，只有当每个写者都给出知情声明（`tools` 显式约束 + `writes` 写集已声明）
  *    且各写集**两两不相交**，才保持并发（看板 G2 遗留的"精确并发"就此收口）；
@@ -25,15 +25,10 @@ export class WorkflowLayerPolicy {
    * @returns 可能写文件为 true。
    */
   public static mayWrite(step: WorkflowStep): boolean {
-    if (step.tools === undefined) {
+    if (step.writes?.length || step.tools === undefined) {
       return true;
     }
     return step.tools.some((name) => MUTATING_TOOLS.has(name));
-  }
-
-  /** 宿主声明了写入，或工具授权允许写入时，不得据未确认的输入执行或重做。 */
-  public static requiresConfirmedInput(step: WorkflowStep): boolean {
-    return Boolean(step.writes?.length) || this.mayWrite(step);
   }
 
   /**
@@ -63,7 +58,7 @@ export class WorkflowLayerPolicy {
     }
     // 知情声明门槛：`tools` 未约束的步骤持有全工具集 ⇒ 其写集不可预测 ⇒ `writes` 声明不可采信。
     const fullyDeclared = writers.every(
-      (step) => step.tools !== undefined && step.writes !== undefined,
+      (step) => step.tools !== undefined && Boolean(step.writes?.length),
     );
     if (!fullyDeclared) {
       return true;
@@ -135,7 +130,7 @@ export class WorkflowLayerPolicy {
    */
   private static normalizeWritePath(raw: string): string {
     const slashed = raw.replaceAll('\\', '/').trim();
-    if (slashed === '') return '';
+    if (!slashed || slashed.startsWith('/') || /[:*?]/u.test(slashed)) return '';
     const normalized = posix.normalize(slashed).replace(/\/+$/, '');
     if (normalized === '.' || normalized === '') return '';
     return process.platform === 'win32' ? normalized.toLowerCase() : normalized;

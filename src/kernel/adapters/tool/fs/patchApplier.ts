@@ -23,6 +23,12 @@ const LINE_NUMBER_PREFIX = /^[ \t]*\d+[→:|\t][ \t]?/;
  * 统一 diff 应用器：解析 + 应用（纯逻辑，失败时不产生任何新内容）。
  */
 export class PatchApplier {
+  /** 单文件允许显式覆盖，多文件以各自的补丁头为准。 */
+  public static targets(files: readonly FilePatch[], explicit: unknown): readonly string[] {
+    if (files.length === 1 && typeof explicit === 'string' && explicit !== '') return [explicit];
+    return files.every(file => file.targetFile !== '') ? files.map(file => file.targetFile) : [];
+  }
+
   /** 由严到宽的匹配级别顺序。 */
   private static readonly LEVELS: readonly MatchLevel[] = [0, 1, 2];
 

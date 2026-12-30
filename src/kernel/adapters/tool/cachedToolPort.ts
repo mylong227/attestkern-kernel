@@ -99,6 +99,17 @@ export class CachedToolPort implements ToolPort {
     return this.inner.unregister?.(name) ?? false;
   }
 
+  /** 透明包装不能凭 lastFailure 方法的存在虚构写后验证能力。 */
+  public get verificationSource(): ToolPort['verificationSource'] {
+    const source = this.inner.verificationSource;
+    return typeof source === 'function' ? source.bind(this.inner)
+      : source ?? (this.inner.lastFailure === undefined ? false : undefined);
+  }
+
+  public releaseVerification(sessionId: string): void {
+    this.inner.releaseVerification?.(sessionId);
+  }
+
   /** {@inheritdoc ToolPort.lastFailure}（inner 实现了才透传）。 */
   public lastFailure?(sessionId: string): string | undefined {
     return this.inner.lastFailure?.(sessionId);

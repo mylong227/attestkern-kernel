@@ -233,6 +233,7 @@ export interface AttestRuntime {
   readonly embedding?: EmbeddingPort | undefined;
   /** 进化闭环控制器（P1，可选）：注入后 Agent 任务完成后可在 fail-closed 门禁下跑发现→评估→晋升；缺省 undefined，零破坏。 */
   readonly evolution?: EvolutionController | undefined;
+  readonly evolutionCycle?: (sessionId: string, turn?: { turnId: string; signal: AbortSignal }) => ReturnType<EvolutionController['cycle']>;
   /**
    * 预算降级信号端口（P5 自动降档，可选）：由 ConfigFactory 桥 `costBudget` 注入；非空时
    * `StepContextBuilder` 在软阈值越过后收敛检索预算（缩 fileK / 关语义路）。缺省 undefined，零破坏。

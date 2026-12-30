@@ -31,7 +31,7 @@ vi.mock('../../../../src/kernel/autonomy/workflowIsolation/workflowIsolationCrea
         changedPaths: () => isolationState.changed,
         commit: () => {
           isolationState.committed += 1;
-          return 1;
+          return { ok: true, state: 'identical' };
         },
         discard: () => {
           isolationState.discarded += 1;
@@ -91,7 +91,7 @@ test('WorkflowIsolatedRun.run：隔离成功时先过逐路径门禁再提交，
   assert.deepEqual(guarded, [['a.txt']]);
   assert.equal(isolationState.committed, beforeCommitted + 1);
   assert.equal(isolationState.discarded, beforeDiscarded + 1);
-  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(result, { ok: true, integration: { ok: true, state: 'identical' } });
 });
 
 test('WorkflowIsolatedRun.run：结果 not ok 时丢弃且不提交；无 guard 时不触发门禁', async () => {

@@ -45,7 +45,7 @@ export class ReviewDiffTool implements ReviewPort {
   /**
    * @param model 审查模型（与主模型可不同；由组合根注入）。
    */
-  public constructor(private readonly model: ModelPort) {}
+  public constructor(private readonly model: ModelPort, private readonly reviewer?: ReviewReport['reviewer']) {}
 
   /**
    * 执行审查。
@@ -104,8 +104,15 @@ export class ReviewDiffTool implements ReviewPort {
       maxOutputTokens: 4_000,
     });
     const raw = output.text ?? '';
-    const findings = ReviewDiffTool.parse(raw);
-    return { ok: findings !== undefined, findings: findings ?? [], raw };
+    // 可解析的尾段不能证明模型已正常完成。兼容不提供结束原因的旧端口。
+    const complete = !output.toolCalls?.length && (output.finishReason === undefined ||
+      ['stop', 'end_turn', 'stop_sequence', 'completed'].includes(output.finishReason.toLowerCase()));
+    const parsed = ReviewDiffTool.parse(raw);
+    return {
+      ok: complete && parsed !== undefined, findings: parsed?.findings ?? [], raw,
+      ...(this.reviewer && { reviewer: this.reviewer }),
+      ...(!complete || parsed?.partial === true ? { partial: true } : {}),
+    };
   }
 
   /**
@@ -143,7 +150,7 @@ export class ReviewDiffTool implements ReviewPort {
    * @param raw 模型原始文本。
    * @returns findings；无法解析时为 undefined。
    */
-  private static parse(raw: string): readonly ReviewFinding[] | undefined {
+  private static parse(raw: string): Pick<ReviewReport, 'findings' | 'partial'> | undefined {
     const text = raw
       .trim()
       .replace(/^```(?:json)?\s*/i, '')
@@ -158,10 +165,11 @@ export class ReviewDiffTool implements ReviewPort {
           ? (parsed as { findings: unknown[] }).findings
           : undefined;
       if (list === undefined) return undefined;
-      return list
+      const findings = list
         .map((item) => ReviewDiffTool.normalize(item))
         .filter((item): item is ReviewFinding => item !== undefined)
         .slice(0, 20);
+      return findings.length === list.length ? { findings } : { findings, partial: true };
     } catch {
       return undefined;
     }

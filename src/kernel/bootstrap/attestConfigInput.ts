@@ -142,6 +142,17 @@ const fields = {
 /** JavaScript 宿主输入只接受 AttestConfig 自身声明的可写字段。 */
 export class AttestConfigInput {
   public resolve(input: AttestKernelInput, env: Readonly<NodeJS.ProcessEnv>) {
+    const keys = {
+      workspaceRoot: true, model: true, providerPresets: true, storage: true, approvals: true,
+      riskAcknowledgement: true, sandbox: true, minimumIsolation: true, maxSteps: true, config: true,
+      workbench: true, mcpServers: true, mcp: true, mcpServe: true, telemetry: true, receipts: true,
+    } satisfies Record<keyof AttestKernelInput, true>;
+    for (const key of Reflect.ownKeys(input)) {
+      if (!Object.hasOwn(keys, key)) throw new ConfigError(`SDK 含未知的配置项 "${String(key)}"`);
+    }
+    if (!Object.hasOwn(input, 'minimumIsolation') && input.minimumIsolation !== undefined) {
+      throw new ConfigError('minimumIsolation 必须由宿主直接声明');
+    }
     const supplied = this.read(input.config);
     const hostSteps = input.maxSteps;
     // 被宿主覆盖的配置仍须合法。实际采用的值只在启动快照中校验。

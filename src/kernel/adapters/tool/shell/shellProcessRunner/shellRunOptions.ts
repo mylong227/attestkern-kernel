@@ -22,4 +22,5 @@ export interface ShellRunOptions {
    * 且只杀直接子进程。省略时行为与改造前逐字一致（零行为变更）。
    */
   readonly signal?: AbortSignal | undefined;
+  readonly assertDispatch?: () => void;
 }

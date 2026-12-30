@@ -18,6 +18,7 @@ import type { CompletionGate } from '../../../../contracts/ports/runtime/complet
 import type { CompletionGateContext } from '../../../../contracts/ports/runtime/completionGate/completionGateContext.ts';
 import { SelfVerifyPolicy } from './selfVerifyPolicy.ts';
 import { TurnEndCompletionGate } from './turnEndCompletionGate.ts';
+import type { VerificationBudget } from './verificationBudget.ts';
 import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
 
 /**
@@ -30,13 +31,31 @@ export class TurnCompletionGateFactory {
    * @param deps 工具端口、自验证声明与工作区根（端口契约，见 `ports/runtime/completionGate.ts`）。
    * @returns 闸门；显式退出、或探测不到测试命令时为 undefined（不设闸门）。
    */
-  public static of(deps: CompletionGateContext, runner: TestCommandRunner): CompletionGate | undefined {
+  public static of(deps: CompletionGateContext, runner: TestCommandRunner, budget?: VerificationBudget): CompletionGate | undefined {
     const lastFailure = deps.tools.lastFailure;
-    if (typeof lastFailure === 'function') {
+    const source = deps.tools.verificationSource;
+    if (source !== false && typeof lastFailure === 'function') {
+      const read = source?.call(deps.tools);
+      const assess: NonNullable<CompletionGate['assess']> = async (sessionId, signal) => {
+        signal?.throwIfAborted();
+        const current = read?.(sessionId, deps.workspaceRoot);
+        const failure = (await lastFailure.call(deps.tools, sessionId)) ?? (current || !read ? undefined : await budget?.blocker(sessionId));
+        signal?.throwIfAborted();
+        const blocked = Boolean(failure?.trim());
+        return {
+          blocker: current?.state === 'failed' && !blocked ? '[完成闸门] 写后自验证失败。' : failure,
+          verification: current !== undefined && !(blocked && current.state === 'passed') ? current : {
+            schemaVersion: 1, source: 'legacy',
+            state: blocked ? 'failed' : 'not-run',
+            reason: blocked ? 'legacy-blocker' : 'no-current-evidence',
+          },
+        };
+      };
       return {
         kind: 'status',
-        verify: async (sessionId: string): Promise<string | undefined> =>
-          lastFailure.call(deps.tools, sessionId),
+        observeRevision: deps.observeRevision,
+        assess,
+        verify: async (sessionId, signal) => (await assess(sessionId, signal)).blocker,
       };
     }
     const cfg = deps.selfVerify;
@@ -44,6 +63,8 @@ export class TurnCompletionGateFactory {
       return undefined;
     }
     const policy = SelfVerifyPolicy.forWorkspace(deps.workspaceRoot, {
+      ...(cfg.maxRunsPerSession === undefined ? {} : { maxRunsPerSession: cfg.maxRunsPerSession }),
+      ...(cfg.cooldownMs === undefined ? {} : { cooldownMs: cfg.cooldownMs }),
       ...(cfg?.command !== undefined ? { command: cfg.command } : {}),
       ...(cfg?.timeoutMs !== undefined ? { timeoutMs: cfg.timeoutMs } : {}),
       ...(cfg?.maxOutputBytes !== undefined ? { maxOutputBytes: cfg.maxOutputBytes } : {}),
@@ -52,7 +73,8 @@ export class TurnCompletionGateFactory {
     if (policy === undefined) {
       return undefined;
     }
-    const gate = new TurnEndCompletionGate({ policy, workspaceRoot: deps.workspaceRoot, runner });
-    return { kind: 'turn-end', verify: (sessionId, signal) => gate.verify(sessionId, signal) };
+    return new TurnEndCompletionGate({
+      policy, workspaceRoot: deps.workspaceRoot, runner, budget, observeRevision: deps.observeRevision,
+    });
   }
 }

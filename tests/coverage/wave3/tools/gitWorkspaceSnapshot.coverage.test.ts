@@ -206,6 +206,28 @@ test('capture：git 失败（非仓库）⇒ fail-closed 上抛', async () => {
   await assert.rejects(new GitWorkspaceSnapshot().capture(await tempRoot()), /not a git repository/);
 });
 
+test('restore：仅本实例捕获的快照原件允许直接还原，预览后必须保持前像一致', async () => {
+  const root = await tempRoot();
+  const file = join(root, 'a.txt');
+  await writeFile(file, 'before');
+  installGit({ porcelain: ' M a.txt\0' });
+  const adapter = new GitWorkspaceSnapshot();
+  const image = await adapter.capture(root);
+  await writeFile(file, 'modified');
+  await assert.rejects(adapter.restore(root, structuredClone(image)), { code: 'CONFLICT' });
+  await adapter.restore(root, image);
+  assert.equal(await readFile(file, 'utf8'), 'before');
+  const unchanged = await adapter.capture(root);
+  await adapter.restore(root, unchanged);
+  const second = await adapter.capture(root);
+  await adapter.preview(root, second);
+  await writeFile(file, 'edited');
+  await assert.rejects(adapter.restore(root, unchanged), { code: 'CONFLICT' });
+  await assert.rejects(adapter.restore(root, second), { code: 'CONFLICT' });
+  await assert.rejects(adapter.restore(root, second), { code: 'CONFLICT' });
+  assert.equal(await readFile(file, 'utf8'), 'edited');
+});
+
 test('restore：文本/base64 写回、content=null 删除、skipped 跳过', async () => {
   const root = await tempRoot();
   await mkdir(join(root, 'nested'), { recursive: true });
@@ -222,7 +244,9 @@ test('restore：文本/base64 写回、content=null 删除、skipped 跳过', as
     ],
   };
   // 根带尾分隔符：restore 内部会归一化。
-  await new GitWorkspaceSnapshot().restore(`${root}/`, snapshot);
+  const adapter = new GitWorkspaceSnapshot();
+  await adapter.preview(root, snapshot);
+  await adapter.restore(`${root}/`, snapshot);
   assert.equal(await readFile(join(root, 'nested', 'text.txt'), 'utf8'), 'restored');
   assert.equal(existsSync(join(root, 'gone.txt')), false);
   assert.equal(await readFile(join(root, 'keep.txt'), 'utf8'), 'untouched');

@@ -23,7 +23,8 @@ import type {
   ToolResult,
 } from '../../src/index.ts';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
-import { Agent, AutoApproval, ConfigFactory, DenyApproval, MemoryStorage, PassthroughSandbox, PolicySandbox, Runtime, SilentEventPort } from '../../src/index.ts';
+import { AttestKernel, AutoApproval, DenyApproval, MemoryStorage, PassthroughSandbox, PolicySandbox, SilentEventPort } from '../../src/index.ts';
+import { TrustedCommandSandbox } from '../fixtures/trustedCommandSandbox.ts';
 // 只审计门禁接线：关掉 repo-map（慢且与断言无关）。vitest forks 每文件独立进程，不外溢。
 process.env.ATTESTKERN_REPO_MAP = '0';
 
@@ -74,18 +75,19 @@ const runScenario = async (spec: {
   };
   const storage = new MemoryStorage();
   try {
-    const config = ConfigFactory.build({
+    const kernel = await AttestKernel.create({
       workspaceRoot,
       maxSteps: 4,
       model,
       storage,
-      events: new SilentEventPort(),
       approvals: spec.approvals,
-      sandbox: spec.sandbox(workspaceRoot),
-      ...(spec.riskAcknowledgement === undefined ? {} : { riskAcknowledgement: spec.riskAcknowledgement }),
-      tools,
+      minimumIsolation: TrustedCommandSandbox.policy,
+      sandbox: new TrustedCommandSandbox(spec.sandbox(workspaceRoot), workspaceRoot),
+      config: { tools, events: new SilentEventPort(), riskAcknowledgement: spec.riskAcknowledgement },
+      receipts: false,
+      telemetry: false,
     });
-    const result = await new Agent(await Runtime.createRuntime(config)).runTask('跑一条命令');
+    const result = await kernel.runTask('跑一条命令').finally(() => kernel.close());
     const events = await storage.load(result.sessionId);
     const toolResults = events
       .filter((event) => event.type === 'tool_result')

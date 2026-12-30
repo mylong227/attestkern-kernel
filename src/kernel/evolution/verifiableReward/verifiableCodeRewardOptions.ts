@@ -4,6 +4,7 @@ import type { CodeCandidate } from "../rlvrLoop.ts";
 /** 代码级可验证奖励的公共选项（`verifiableRewardForCode` / `verifiableVerdictForCode` 共用）。 */
 export interface VerifiableCodeRewardOptions {
   /** 工作目录抽取器（可选；缺省继承当前进程 cwd）。 */
+  readonly executeVerification?: ((command: string) => Promise<boolean | undefined>) | undefined;
   readonly cwdFor?: (candidate: CodeCandidate) => string | undefined;
   /** 命令中的代码路径占位符（默认 `%CODE_FILE%`）。 */
   readonly codeFileToken?: string;

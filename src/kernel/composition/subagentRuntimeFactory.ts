@@ -1,3 +1,5 @@
+import { TurnDiffTracker } from '../core/install/turn.ts';
+import { configBuilder } from '../config/configBuilder.ts';
 import { Agent } from './agent.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
@@ -49,6 +51,7 @@ export class SubagentRuntimeFactory {
     maxSteps: number,
     signal?: AbortSignal,
     inheritedTask?: string,
+    trackWrites = false,
   ): AttestRuntime {
     const storage = sessionStorageInstaller.forSubagent(ports.storage, ports.workspaceRoot);
     // 自建的隔离存储（JSONL/SQLite）由本工厂拥有：运行时 dispose 时关闭句柄；
@@ -72,7 +75,9 @@ export class SubagentRuntimeFactory {
       const sandbox = ports.sandbox.rescope?.(ports.workspaceRoot) ?? ports.sandbox;
       const { startup } = ports;
       const intentPolicyMode = startup?.intentPolicyMode ?? ToolIntentPolicy.modeOf(undefined);
+      const turnDiff = trackWrites ? new TurnDiffTracker() : undefined;
       const config: ResolvedConfig = {
+        ...(turnDiff && { turnDiffTracker: turnDiff, hooks: configBuilder.buildHooks(turnDiff, ports.workspaceRoot) }),
         ...this.inheritedPolicyOf(ports),
         workspaceRoot: ports.workspaceRoot,
         maxSteps,
@@ -117,6 +122,7 @@ export class SubagentRuntimeFactory {
       return {
         config: ConfigSections.freeze(config),
         ...installed,
+        ...(turnDiff && { turnDiff }),
         toolResourceGate: ports.toolResourceGate ?? new ToolResourceGate(),
         intentPolicyMode,
         escalation: ports.escalation,

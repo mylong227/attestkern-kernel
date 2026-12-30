@@ -9,5 +9,6 @@ export interface TestCommandRunner {
     maxOutputBytes: number,
     sessionId: string,
     signal?: AbortSignal | undefined,
+    attemptId?: string | undefined,
   ): Promise<TestRunOutcome>;
 }

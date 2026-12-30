@@ -11,6 +11,9 @@ export interface ToolContext {
   /** Host-owned, budgeted auxiliary model invocation for this turn. */
   readonly invokeModel?: ModelInvoker | undefined;
   readonly sessionId: string;
+  /** 宿主为受限子任务绑定的父验证预算，工具参数无权指定。 */
+  readonly verificationSessionId?: string;
+  readonly verificationTurnId?: string;
   readonly workspaceRoot: string;
   /** Host-owned subprocess environment; models cannot set this through tool arguments. */
   readonly environment?: Readonly<Record<string, string>> | undefined;

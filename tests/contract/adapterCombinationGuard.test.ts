@@ -56,8 +56,9 @@ test('S1-1：AutoApproval × PassthroughSandbox 经 ConfigFactory 构造期即�
 
 test('S1-2：显式 ACK 口令放行同一组合（逃生门是固定字符串而非布尔）', async () => {
   const root = workspace();
+  const { events, ...sdk } = baseInput(root);
   const kernel = await AttestKernel.create({
-    ...baseInput(root),
+    ...sdk, config: { events },
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
     riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,

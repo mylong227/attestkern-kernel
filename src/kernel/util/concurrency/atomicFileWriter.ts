@@ -21,8 +21,9 @@ import { randomBytes } from 'node:crypto';
 import {
   chmodSync, closeSync, fsyncSync, mkdirSync, openSync, renameSync, statSync, unlinkSync, writeFileSync,
 } from 'node:fs';
-import { chmod, mkdir, open, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { chmod, link, mkdir, open, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
+import { FileErrorCode } from '../../../foundation/fileErrorCode.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import type { AtomicWriteOptions } from "./atomicFileWriter/atomicWriteOptions.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
@@ -31,7 +32,7 @@ export type { AtomicWriteOptions } from "./atomicFileWriter/atomicWriteOptions.t
 /** 只暴露写入与替换时实际用到的文件操作。 */
 export const atomicFileSystem = Object.freeze({
   chmodSync, closeSync, fsyncSync, mkdirSync, openSync, renameSync, unlinkSync, writeFileSync,
-  chmod, mkdir, open, rename, unlink, writeFile,
+  chmod, link, mkdir, open, rename, unlink, writeFile,
   stat: (path: string) => stat(path),
   statSync: (path: string) => statSync(path),
 });
@@ -53,6 +54,29 @@ export class AtomicFileWriter {
     private readonly host: Pick<NodeJS.Process, 'pid' | 'platform'> = process,
     private readonly timing = atomicTiming,
   ) {}
+
+  /** 先完成临时文件，再原子发布到空位。已有目标时不覆盖。 */
+  public async createExclusive(target: string, bytes: Uint8Array, guard: () => void): Promise<boolean> {
+    const temp = this.tempPathOf(target);
+    const handle = await this.files.open(temp, 'wx', 0o600);
+    try {
+      try {
+        await handle.writeFile(bytes);
+      } finally {
+        await handle.close();
+      }
+      guard();
+      try {
+        await this.files.link(temp, target);
+        return true;
+      } catch (error) {
+        if (FileErrorCode.of(error) === 'EEXIST') return false;
+        throw error;
+      }
+    } finally {
+      await this.files.unlink(temp);
+    }
+  }
 
   /**
    * 原子写入文本（父目录不存在时自动创建）。

@@ -228,8 +228,8 @@ test('可选注入面：calibratedApproval / auditPrincipal / ctaStepUp / identi
 });
 
 test('完成闸门：组合根工厂返回闸门 ⇒ 由长时程协调器包装后注入', () => {
-  const gate: CompletionGate = { check: async () => ({ ok: true }) } as unknown as CompletionGate;
-  const checklistFor = vi.fn(() => gate);
+  const gate: CompletionGate = { kind: 'status', verify: async () => undefined };
+  const checklistFor = vi.fn((_session: string, inner: CompletionGate) => inner);
   const completionGateFactory = vi.fn(() => gate);
   const runner = AgentStepAssembler.assemble(
     depsOf({
@@ -244,6 +244,7 @@ test('完成闸门：组合根工厂返回闸门 ⇒ 由长时程协调器包装
   assert.ok(runner instanceof TurnRunner);
   assert.equal(completionGateFactory.mock.calls.length, 1);
   assert.equal(checklistFor.mock.calls.length, 1);
+  assert.equal(checklistFor.mock.calls[0]?.[1], gate);
 });
 
 test('完成闸门：组合根无工厂 ⇒ 传入 undefined 闸门（长时程仍被询问）', () => {

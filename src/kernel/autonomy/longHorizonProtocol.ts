@@ -28,6 +28,7 @@ writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import { HarnessTexts } from '../core/api/messages.ts';
 import { VerifyCommandRunner } from '../util/api/verifyCommand.ts';
 import { LongHorizonStateStore, PROGRESS_FILE } from './longHorizonStateStore.ts';
@@ -247,7 +248,8 @@ export class LongHorizonProtocol {
         next: nextStep,
       }),
       HarnessTexts.longHorizon('primerVerify', {
-        command: state.verifyCommand ?? HarnessTexts.longHorizon('primerVerifyUnset'),
+        command: state.verifyCommand === 'npm test' ? 'npm test'
+          : state.verifyCommand ? '由宿主执行验证' : HarnessTexts.longHorizon('primerVerifyUnset'),
       }),
       HarnessTexts.longHorizon('primerStateFiles', { slug: state.slug }),
     ].join('\n');
@@ -313,7 +315,7 @@ export class LongHorizonProtocol {
    * @returns 验证结果。
    */
   public async verify(
-    options: { readonly force?: boolean | undefined; readonly signal?: AbortSignal | undefined } = {},
+    options: { readonly force?: boolean | undefined; readonly signal?: AbortSignal | undefined; readonly attemptId?: string | undefined } = {},
   ): Promise<LongHorizonVerifyResult> {
     const command = this.options.verifyCommand?.trim() ?? '';
     if (command === '') return LongHorizonProtocol.notRun(command, '未配置 verifyCommand');
@@ -321,7 +323,7 @@ export class LongHorizonProtocol {
       options.signal?.throwIfAborted();
       const decision = await this.options.sandbox?.check({ kind: 'command', target: command });
       if (decision?.allowed === false) {
-        return LongHorizonProtocol.notRun(command, `验证命令被沙箱拒绝：${decision.reason}`);
+        return { ...LongHorizonProtocol.notRun(command, `验证命令被沙箱拒绝：${decision.reason}`), denied: true };
       }
       const runner = this.options.verificationRunner;
       if (runner === undefined) {
@@ -331,14 +333,16 @@ export class LongHorizonProtocol {
         command, this.workspaceRoot,
         this.options.verifyTimeoutMs ?? VerifyCommandRunner.DEFAULT_TIMEOUT_MS,
         this.options.verifyMaxOutputBytes ?? VerifyCommandRunner.DEFAULT_MAX_OUTPUT_BYTES,
-        this.options.sessionId ?? this.slug, options.signal,
+        this.options.sessionId ?? this.slug, options.signal, ...(options.attemptId ? [options.attemptId] : []),
       );
       return {
         ...outcome, command, ran: true, truncated: outcome.truncated === true, error: undefined,
         ok: outcome.exitCode === 0 && !outcome.timedOut && outcome.truncated !== true,
       };
     } catch (error) {
-      return LongHorizonProtocol.notRun(command, error instanceof Error ? error.message : String(error));
+      const unavailable = LongHorizonProtocol.notRun(command, ErrorMessage.of(error));
+      return error instanceof AttestError && error.code === ErrorCode.PERMISSION_DENIED
+        ? { ...unavailable, denied: true } : unavailable;
     }
   }
 
@@ -377,7 +381,8 @@ export class LongHorizonProtocol {
       'set -euo pipefail',
       'cd "$(dirname "$0")/../../.."',
       `echo "task: ${this.slug}"`,
-      verify ?? `echo "未配置 verifyCommand（用项目自带测试/脚本验证）"`,
+      verify === 'npm test' ? 'npm test'
+        : verify ? 'echo "Run verification through the host" >&2; exit 1' : 'echo "未配置 verifyCommand（用项目自带测试/脚本验证）"',
       '',
     ].join('\n');
   }
@@ -393,7 +398,8 @@ export class LongHorizonProtocol {
       `rem 长时程任务启动/验证脚本（由 LongHorizonProtocol 生成；可手改，缺失时自动重建）`,
       'cd /d "%~dp0\\..\\..\\.."',
       `echo task: ${this.slug}`,
-      verify ?? `echo 未配置 verifyCommand（用项目自带测试/脚本验证）`,
+      verify === 'npm test' ? 'npm test'
+        : verify ? 'echo Run verification through the host & exit /b 1' : 'echo 未配置 verifyCommand（用项目自带测试/脚本验证）',
       '',
     ].join('\r\n');
   }

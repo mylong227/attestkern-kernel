@@ -8,7 +8,7 @@
  * 全部用真实临时工作区 + 内存记录器，不依赖 `TurnDiffTracker` 具体实现。
  */
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
@@ -33,7 +33,7 @@ afterEach(() => {
 /** 记录型 tracker：只实现端口消费面，调用序列即断言对象。 */
 class RecordingTracker implements TurnDiffTrackerPort {
   public readonly recorded: { sessionId: string; path: string; before: string | null }[] = [];
-  public readonly writes: { sessionId: string; path: string; after: string }[] = [];
+  public readonly writes: { sessionId: string; path: string; after: string | null }[] = [];
   public readonly invalidated: string[] = [];
   private readonly baselines = new Map<string, string | null>();
 
@@ -50,7 +50,7 @@ class RecordingTracker implements TurnDiffTrackerPort {
     this.recorded.push({ sessionId, path, before });
   }
 
-  public noteWrite(sessionId: string, path: string, after: string): void {
+  public noteWrite(sessionId: string, path: string, after: string | null): void {
     this.writes.push({ sessionId, path, after });
   }
 
@@ -104,6 +104,8 @@ test('classifyShell：脚本解释器与 PowerShell 写动词按 mutate 处理�
     'ruby gen.rb',
     'perl -i -pe "s/a/b/" a.txt',
     'cargo build',
+    'npm run build',
+    'pnpm run generate',
     'make all',
     'mklink link target',
     'icacls a.txt /grant Everyone:F',
@@ -123,6 +125,7 @@ test('classifyShell：单目标删除识别（含引号、flag、独立 flag 组
     path: 'sub/x.txt',
   });
   assert.deepEqual(TurnDiffHooks.classifyShell('rm -f x.txt'), { kind: 'delete', path: 'x.txt' });
+  assert.deepEqual(TurnDiffHooks.classifyShell('rm ./x.txt'), { kind: 'delete', path: './x.txt' });
   assert.deepEqual(TurnDiffHooks.classifyShell('del /f /q a.txt'), {
     kind: 'delete',
     path: 'a.txt',
@@ -130,7 +133,12 @@ test('classifyShell：单目标删除识别（含引号、flag、独立 flag 组
 });
 
 test('classifyShell：多目标 / 通配符 / 目录递归删除归为不可追踪变更', () => {
-  const cases = ['rm a.txt b.txt', 'rm -rf /', 'rm   ', 'del *', 'rmdir /s build', 'rd /s /q build'];
+  const cases = [
+    'rm a.txt b.txt', 'rm -rf /', 'rm   ', 'del *', 'rmdir /s build', 'rd /s /q build',
+    'rm x *.txt', 'rm x /tmp/y', 'del /s x', "del 'a b'", 'rm x;touch', 'rm x>y', 'rm "x$(echo y)"',
+    'rm "x"y', 'rm x\nls', 'ls -la && npm test', 'ls\ncmd', 'node -e "run()"', 'python -c "run()"',
+    'npm test', 'pnpm test', 'npx tool', 'yarn test', 'make', 'custom-command',
+  ];
   for (const command of cases) {
     assert.deepEqual(TurnDiffHooks.classifyShell(command), { kind: 'mutate' }, command);
   }
@@ -197,15 +205,34 @@ test('pre：shell 删除目录 ⇒ 整回合 invalidate（目录删除无法用�
   assert.deepEqual(tracker.invalidated, [SESSION]);
 });
 
-test('pre：shell 只读/不可追踪变更与缺参命令不登记基线', async () => {
+test('pre：shell 只读与缺参命令不登记基线；不可追踪变更在执行前即失效', async () => {
   const directory = workspaces.create('diff-pre-noop');
   const tracker = new RecordingTracker();
   const hooks = hooksOf(tracker, directory);
   await hooks.pre?.(contextOf(TOOL_NAMES.shell, { command: 'ls -la' }));
-  await hooks.pre?.(contextOf(TOOL_NAMES.shell, { command: 'npm install' }));
   await hooks.pre?.(contextOf(TOOL_NAMES.shell));
   assert.deepEqual(tracker.recorded, []);
   assert.deepEqual(tracker.invalidated, []);
+  await hooks.pre?.(contextOf(TOOL_NAMES.shell, { command: 'npm install' }));
+  assert.deepEqual(tracker.recorded, []);
+  assert.deepEqual(tracker.invalidated, [SESSION]);
+});
+
+test('混合工具仅在明确查询时保留差异，写入或未知动作撤销差异', async () => {
+  const tracker = new RecordingTracker();
+  const hooks = hooksOf(tracker, workspaces.create('diff-memory'));
+  for (const context of [
+    contextOf(TOOL_NAMES.scratchpad, { action: 'read' }),
+    contextOf(TOOL_NAMES.workflowMemory, { action: 'recall' }),
+    contextOf(TOOL_NAMES.memoryDirectory, { command: 'view' }),
+  ]) {
+    await hooks.pre?.(context);
+    await hooks.post?.(context, resultOf(true));
+  }
+  assert.deepEqual(tracker.invalidated, []);
+  await hooks.pre?.(contextOf(TOOL_NAMES.scratchpad, { action: 'clear' }));
+  await hooks.pre?.(contextOf(TOOL_NAMES.scratchpad, {}));
+  assert.deepEqual(tracker.invalidated, [SESSION, SESSION]);
 });
 
 test('pre：写类工具首次触碰读基线；同回合重复触碰不覆盖（tracker 唯一事实源）', async () => {
@@ -222,7 +249,7 @@ test('pre：写类工具首次触碰读基线；同回合重复触碰不覆盖�
   assert.equal(tracker.hasBaseline(SESSION, 'a.ts'), true);
 });
 
-test('pre：写类工具目标不存在 ⇒ 记 null；非追踪工具/非法 path/缺 args 一律跳过', async () => {
+test('pre：写类工具目标不存在记 null，非法写入、派生回合和其他不可追踪变更均撤销差异', async () => {
   const directory = workspaces.create('diff-pre-skip');
   const tracker = new RecordingTracker();
   const hooks = hooksOf(tracker, directory);
@@ -233,8 +260,12 @@ test('pre：写类工具目标不存在 ⇒ 记 null；非追踪工具/非法 pa
   await hooks.pre?.(contextOf(TOOL_NAMES.writeFile));
   await hooks.pre?.(contextOf(TOOL_NAMES.writeFile, { path: '' }));
   await hooks.pre?.(contextOf(TOOL_NAMES.writeFile, { path: 42 }));
-  await hooks.pre?.(contextOf(TOOL_NAMES.patchCandidates, { path: 'a.ts' }));
+  for (const tool of [TOOL_NAMES.patchCandidates, TOOL_NAMES.runWorkflow, TOOL_NAMES.runGoal,
+    TOOL_NAMES.runPlan, TOOL_NAMES.subagent, TOOL_NAMES.runCode]) {
+    await hooks.pre?.(contextOf(tool, { path: 'a.ts' }));
+  }
   assert.deepEqual(tracker.recorded, []);
+  assert.deepEqual(tracker.invalidated, Array(9).fill(SESSION));
 });
 
 test('pre/post：apply_patch 走真实磁盘读写（before→after）', async () => {
@@ -242,35 +273,37 @@ test('pre/post：apply_patch 走真实磁盘读写（before→after）', async (
   workspaces.file(directory, 'b.ts', 'before\n');
   const tracker = new RecordingTracker();
   const hooks = hooksOf(tracker, directory);
-  const context = contextOf(TOOL_NAMES.applyPatch, { path: 'b.ts' });
+  const context = contextOf(TOOL_NAMES.applyPatch, { patch: '--- a/b.ts\n+++ b/b.ts\n@@ -1 +1 @@\n-before\n+after\n' });
   await hooks.pre?.(context);
   workspaces.file(directory, 'b.ts', 'after\n');
-  await hooks.post?.(context, resultOf(true));
+  await hooks.post?.(context, { ...resultOf(true), writtenPaths: ['b.ts'] });
   assert.deepEqual(tracker.recorded, [{ sessionId: SESSION, path: 'b.ts', before: 'before\n' }]);
   assert.deepEqual(tracker.writes, [{ sessionId: SESSION, path: 'b.ts', after: 'after\n' }]);
 });
 
-test('post：shell 失败不记账；mutate 成功 ⇒ invalidate', async () => {
+test('post：单目标删除失败与不可追踪命令均 invalidate，只读命令不影响差异', async () => {
   const directory = workspaces.create('diff-post-shell');
   const tracker = new RecordingTracker();
   const hooks = hooksOf(tracker, directory);
   await hooks.post?.(contextOf(TOOL_NAMES.shell, { command: 'rm a.txt' }), resultOf(false));
   assert.deepEqual(tracker.writes, []);
-  assert.deepEqual(tracker.invalidated, []);
+  assert.deepEqual(tracker.invalidated, [SESSION]);
   await hooks.post?.(contextOf(TOOL_NAMES.shell, { command: 'copy a b' }), resultOf(true));
   await hooks.post?.(contextOf(TOOL_NAMES.shell, { command: 'ls' }), resultOf(true));
   await hooks.post?.(contextOf(TOOL_NAMES.shell), resultOf(true));
-  assert.deepEqual(tracker.invalidated, [SESSION]);
+  assert.deepEqual(tracker.invalidated, [SESSION, SESSION]);
 });
 
-test('post：shell 删除成功且文件消失 ⇒ 以空内容表达删除', async () => {
+test('post：shell 删除成功且文件消失时，显式记录缺失', async () => {
   const directory = workspaces.create('diff-post-delete');
   const tracker = new RecordingTracker();
-  await hooksOf(tracker, directory).post?.(
-    contextOf(TOOL_NAMES.shell, { command: 'del gone.txt' }),
-    resultOf(true),
-  );
-  assert.deepEqual(tracker.writes, [{ sessionId: SESSION, path: 'gone.txt', after: '' }]);
+  const hooks = hooksOf(tracker, directory);
+  const context = contextOf(TOOL_NAMES.shell, { command: 'del gone.txt' });
+  workspaces.file(directory, 'gone.txt', 'before');
+  await hooks.pre?.(context);
+  unlinkSync(join(directory, 'gone.txt'));
+  await hooks.post?.(context, resultOf(true));
+  assert.deepEqual(tracker.writes, [{ sessionId: SESSION, path: 'gone.txt', after: null }]);
   assert.deepEqual(tracker.invalidated, []);
 });
 
@@ -278,58 +311,48 @@ test('post：shell 删除后文件仍在 ⇒ 命令没按预期生效，整回�
   const directory = workspaces.create('diff-post-delete-kept');
   workspaces.file(directory, 'kept.txt', 'still here');
   const tracker = new RecordingTracker();
-  await hooksOf(tracker, directory).post?.(
-    contextOf(TOOL_NAMES.shell, { command: 'rm kept.txt' }),
-    resultOf(true),
-  );
+  const hooks = hooksOf(tracker, directory);
+  const context = contextOf(TOOL_NAMES.shell, { command: 'rm kept.txt' });
+  await hooks.pre?.(context);
+  await hooks.post?.(context, resultOf(true));
   assert.deepEqual(tracker.writes, []);
   assert.deepEqual(tracker.invalidated, [SESSION]);
 });
 
-test('post：write_file 直接用入参内容，不读盘；非字符串内容 String() 归一', async () => {
+test('post：write_file 取合并后的真实内容，缺失或非字符串内容不冒充空文件', async () => {
   const directory = workspaces.create('diff-post-write');
   const tracker = new RecordingTracker();
   const hooks = hooksOf(tracker, directory);
-  await hooks.post?.(
-    contextOf(TOOL_NAMES.writeFile, { path: 'new.ts', content: 'export const x = 1;\n' }),
-    resultOf(true),
-  );
-  await hooks.post?.(contextOf(TOOL_NAMES.writeFile, { path: 'no-content.ts' }), resultOf(true));
-  await hooks.post?.(
-    contextOf(TOOL_NAMES.writeFile, { path: 'explicit-undefined.ts', content: undefined }),
-    resultOf(true),
-  );
-  await hooks.post?.(
-    contextOf(TOOL_NAMES.writeFile, { path: 'null-content.ts', content: null }),
-    resultOf(true),
-  );
-  await hooks.post?.(
-    contextOf(TOOL_NAMES.writeFile, { path: 'number.ts', content: 42 }),
-    resultOf(true),
-  );
-  assert.deepEqual(tracker.writes, [
-    { sessionId: SESSION, path: 'new.ts', after: 'export const x = 1;\n' },
-    { sessionId: SESSION, path: 'no-content.ts', after: '' },
-    { sessionId: SESSION, path: 'explicit-undefined.ts', after: '' },
-    { sessionId: SESSION, path: 'null-content.ts', after: '' },
-    { sessionId: SESSION, path: 'number.ts', after: '42' },
-  ]);
-  assert.deepEqual(tracker.invalidated, []);
+  const context = contextOf(TOOL_NAMES.writeFile, { path: 'new.ts', content: 'export const x = 1;\n' });
+  await hooks.pre?.(context);
+  workspaces.file(directory, 'new.ts', 'merged\n');
+  await hooks.post?.(context, resultOf(true));
+  for (const args of [
+    { path: 'no-content.ts' }, { path: 'undefined.ts', content: undefined },
+    { path: 'null.ts', content: null }, { path: 'number.ts', content: 42 },
+  ]) await hooks.post?.(contextOf(TOOL_NAMES.writeFile, args), resultOf(true));
+  assert.deepEqual(tracker.writes, [{ sessionId: SESSION, path: 'new.ts', after: 'merged\n' }]);
+  assert.deepEqual(tracker.invalidated, Array(4).fill(SESSION));
 });
 
-test('post：写后读不到内容（apply_patch 删除了文件）⇒ invalidate；失败/非追踪/缺 path 跳过', async () => {
+test('post：声称已写入却读不到、读取异常、失败和缺路径均撤销差异', async () => {
   const directory = workspaces.create('diff-post-invalidate');
   const tracker = new RecordingTracker();
   const hooks = hooksOf(tracker, directory);
-  await hooks.post?.(contextOf(TOOL_NAMES.applyPatch, { path: 'missing.ts' }), resultOf(true));
+  const missing = contextOf(TOOL_NAMES.applyPatch, { patch: '--- a/missing.ts\n+++ b/missing.ts\n@@ -0,0 +1 @@\n+x\n' });
+  await hooks.pre?.(missing);
+  await hooks.post?.(missing, { ...resultOf(true), writtenPaths: ['missing.ts'] });
   assert.deepEqual(tracker.invalidated, [SESSION]);
   tracker.reset();
   await hooks.post?.(contextOf(TOOL_NAMES.edit, { path: 'a.ts' }), resultOf(false));
   await hooks.post?.(contextOf(TOOL_NAMES.readFile, { path: 'a.ts' }), resultOf(true));
   await hooks.post?.(contextOf(TOOL_NAMES.writeFile), resultOf(true));
   await hooks.post?.(contextOf(TOOL_NAMES.writeFile, { path: '' }), resultOf(true));
+  writeFileSync(join(directory, 'binary'), Buffer.from([0xff]));
+  await hooks.pre?.(contextOf(TOOL_NAMES.edit, { path: 'binary' }));
+  assert.deepEqual(tracker.recorded, []);
   assert.deepEqual(tracker.writes, []);
-  assert.deepEqual(tracker.invalidated, []);
+  assert.deepEqual(tracker.invalidated, Array(4).fill(SESSION));
 });
 
 test('CR3：delete 目标越界（盘符 / UNC / ..）按 mutate 处理，不读区外文件', async () => {
@@ -337,7 +360,7 @@ test('CR3：delete 目标越界（盘符 / UNC / ..）按 mutate 处理，不读
     assert.deepEqual(TurnDiffHooks.classifyShell(command), { kind: 'mutate' }, command);
   }
 
-  // 基线侧第二道闸：写类工具的参数路径越界时同样不读盘（不登记基线、不 invalidate）。
+  // 写类工具的参数路径越界时撤销追踪，不读盘。
   const tracker = new RecordingTracker();
   const workspace = workspaces.create('diff-escape');
   const hooks = hooksOf(tracker, workspace);

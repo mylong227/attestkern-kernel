@@ -1,5 +1,5 @@
 import { RECURSION_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { realpathSync } from 'node:fs';
+import { lstatSync, realpathSync } from 'node:fs';
 import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
 import type { WorkflowStepBinding } from '../../contracts/ports/autonomy/workflowStepBinding.ts';
 export type { WorkflowStepBinding } from '../../contracts/ports/autonomy/workflowStepBinding.ts';
@@ -25,11 +25,14 @@ import type { WorkflowDef } from '../../contracts/ports/autonomy/workflowDef.ts'
 import type { WorkflowResult } from './workflowTypes/workflowResult.ts';
 import type { WorkflowStep } from '../../contracts/ports/autonomy/workflowStep.ts';
 import type { WorkflowStepResult } from './workflowTypes/workflowStepResult.ts';
-import { WorkflowWriteSnapshot } from './workflowWriteSnapshot.ts';
+import type { WorkflowWriteSnapshot } from './workflowWriteSnapshot.ts';
+import { BoundedFileObserver, conditionalFileSet } from '../util/api/fileAccess.ts';
 import { WorkflowWriteSnapshotCapturer } from './workflowWriteSnapshot/workflowWriteSnapshotCapturer.ts';
 import { WorkflowLedger } from './workflowRunner/workflowLedger.ts';
 import { WorkflowPrompts } from './workflowRunner/workflowPrompts.ts';
 import { WorkflowTopology } from './workflowRunner/workflowTopology.ts';
+import { WriteOwnership } from '../../foundation/writeOwnership.ts';
+import { WorkflowWriteTargets } from './workflowRunner/workflowWriteTargets.ts';
 
 /**
  * @beta
@@ -67,8 +70,8 @@ import { createHash } from 'node:crypto';
  *    **不改拓扑**、不引入环。条件不满足记为 `skipped`（设计内跳过，**不阻断下游**），
  *    与「被上游失败拖死」的 `blocked` 严格区分（后者 fail-closed 传播）。
  * 2. **运行状态持久化 + 断点续跑**（`options.persist` + {@link resume}）：追加式 JSONL 运行日志
- *    （不用 LangGraph 式全量快照，沿用本仓「追加日志 + 游标」哲学）；`resume` 只复用 `done` 步骤的产出，
- *    其余（失败 / 中断 / 跳过）按原顺序重跑并留下 attempt 级留痕。
+ *    （不用 LangGraph 式全量快照，沿用本仓「追加日志 + 游标」哲学）。仅只读步骤可直接复用；
+ *    已派发的写步骤按幂等键核对，只有确认尚未生效的操作才可重发。
  *
  * 复用 {@link Agent} 主循环意味着每步自动继承上下文压缩、工具结果外溢、FFI 原生后端等全部既有能力，
  * 本类只负责「DAG 调度 + 条件裁决 + 依赖注入 + 失败传播 + 运行存档」。
@@ -77,7 +80,8 @@ export class WorkflowRunner {
   private readonly maxConcurrency: number;
   private readonly ledger: WorkflowLedger;
   /** 声明写集的快照采集器（读取/分类在工作流实例内完成，不经静态入口）。 */
-  private readonly snapshots = new WorkflowWriteSnapshotCapturer();
+  private readonly snapshots = new WorkflowWriteSnapshotCapturer(conditionalFileSet, new BoundedFileObserver());
+  private readonly targets = new WorkflowWriteTargets({ lstatSync, realpathSync });
 
   public constructor(
     private readonly ports: SubagentPortsShape,
@@ -228,11 +232,11 @@ export class WorkflowRunner {
     const priority =
       this.options.priority === 'spec' ? undefined : WorkflowPriority.rank(def.steps);
     const context: RunContext = {
-      bindings: new Map(), replay, steps: byId,
+      bindings: new Map(), artifacts: new Map(), replay, steps: byId,
       partial: new Set(), waiting: new Set(),
       runId,
       log,
-      attemptBase: replay?.attempts ?? new Map<string, number>(),
+      attemptBase: new Map(replay?.attempts),
     };
     const statuses = new Map<string, WorkflowStepStatus>();
     const blackboard: Record<string, string> = {};
@@ -382,7 +386,7 @@ export class WorkflowRunner {
     const steps = runnable
       .map((id) => byId.get(id)!)
       .filter((s): s is WorkflowStep => s !== undefined);
-    const parallel = this.independentWorkspaces(steps, context) || !WorkflowLayerPolicy.shouldSerialize(steps);
+    const parallel = this.canRunTogether(steps, context);
     if (!parallel) {
       if (runnable.length > 1) {
         log.warn('workflow.layer.serialized', {
@@ -413,25 +417,31 @@ export class WorkflowRunner {
     const inputHash = createHash('sha256').update(stepPrompt).digest('hex');
     const deps = step.dependsOn ?? [];
     this.ledger.inheritState(step.id, deps, context);
-    const writes = WorkflowLayerPolicy.requiresConfirmedInput(step);
+    const writes = WorkflowLayerPolicy.mayWrite(step);
     if (context.waiting.has(step.id) || (context.partial.has(step.id) && writes)) {
       const failure = WorkflowStepResults.failed(step, '上游结果未确认，禁止继续执行该步骤', startedAt, this.options.onNodeUpdate);
       return recovery ? { ...failure, recovery } : failure;
     }
-    const checkWrite = !recovery && writes &&
-      (context.replay?.started?.has(step.id) || context.replay?.statuses.get(step.id) === 'done');
+    const priorArtifact = writes ? context.replay?.artifacts?.get(step.id) : undefined;
+    let checkWrite = !recovery && writes &&
+      (context.replay?.started?.has(step.id) || context.replay?.statuses.get(step.id) === 'done'
+        || context.replay?.evidence?.has(step.id) || priorArtifact !== undefined);
     const prior = context.replay?.inputHashes?.get(step.id);
     if (checkWrite && prior !== undefined && prior !== inputHash) {
       return WorkflowStepResults.failed(step, '待核对写入的输入已变化，请先核对旧回执', startedAt, this.options.onNodeUpdate);
     }
     const key = createHash('sha256').update(JSON.stringify([context.runId, step.id, inputHash])).digest('hex');
     this.options.onNodeUpdate?.({ id: step.id, status: 'running' });
-    context.log?.appendStepStart(context.runId, step.id, (context.attemptBase.get(step.id) ?? 0) + 1, inputHash);
     const binding = this.bindingOf(step, context);
+    const root = binding?.workspaceRoot ?? this.ports.workspaceRoot;
+    const paths = !binding && step.writes ? WriteOwnership.withBackups(step.writes) : step.writes;
     const attempts = recovery || checkWrite ? 1 : Math.max(1, Math.min(5, Math.floor(step.maxAttempts ?? 1)));
     let snapshot: WorkflowWriteSnapshot | undefined;
+    let returnedFailure: WorkflowStepResult | undefined;
     let lastError = `步骤未执行`;
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      if (attempt > 1) context.attemptBase.set(step.id, (context.attemptBase.get(step.id) ?? 0) + 1);
+      context.log?.appendStepStart(context.runId, step.id, (context.attemptBase.get(step.id) ?? 0) + 1, inputHash);
       const controller = new AbortController();
       const parent = this.options.signal;
       const forward = (): void => controller.abort(parent?.reason);
@@ -445,37 +455,60 @@ export class WorkflowRunner {
               controller.abort('timeout');
             }, step.timeoutMs)
           : undefined;
+      const bridge = new SubagentEventBridge();
+      let reconciling = checkWrite;
       try {
-        const bridge = new SubagentEventBridge();
+        controller.signal.throwIfAborted();
         if (recovery && recovery.inputHash !== inputHash && (deps.length || recovery.inputHash !== undefined)) {
           throw new AttestError(ErrorCode.CONFLICT, '挂起步骤输入已变化或无法核对，请宿主确认旧会话');
         }
         if (recovery && !binding?.recover) throw new AttestError(ErrorCode.NOT_READY, '等待宿主恢复会话，禁止自动重跑');
         if (checkWrite && !binding?.reconcile) throw new AttestError(ErrorCode.CONFLICT, '上次写入结果未知，请宿主核对后再恢复');
-        const previous = checkWrite ? await binding!.reconcile!(stepPrompt, controller.signal, key) : 'retry';
-        if (checkWrite) controller.signal.throwIfAborted();
-        if (!recovery && previous === 'retry' && step.rollbackOnFailure && step.writes?.length) {
-          if (snapshot === undefined) {
-            const captured = this.snapshots.capture(binding?.workspaceRoot ?? this.ports.workspaceRoot, step.writes);
-            snapshot = new WorkflowWriteSnapshot(captured.entries, captured.skipped);
+        const previous = checkWrite ? await this.reconcile(binding!, controller.signal, { prompt: stepPrompt, key }) : 'retry';
+        controller.signal.throwIfAborted();
+        if (!recovery && previous === 'retry') {
+          if (priorArtifact !== undefined) {
+            throw new AttestError(ErrorCode.CONFLICT, '已完成的写入不能按未执行重发，请核对原操作与当前产物');
           }
+          snapshot = step.rollbackOnFailure && paths?.length
+            ? await this.snapshots.capture(root, paths) : undefined;
+          controller.signal.throwIfAborted();
+          reconciling = false;
+          // 在进入宿主前就标记为已投递，异常（包括同步抛出）不能证明写入未生效。
+          checkWrite = writes;
         }
         const outcome = recovery ? await binding!.recover!(recovery.sessionId, controller.signal)
-          : previous !== 'retry' ? previous : binding ? await binding.execute(stepPrompt, controller.signal, key)
-          : await this.defaultStep(step, stepPrompt, bridge, controller.signal);
+          : previous !== 'retry' ? previous : binding ? await binding.execute(stepPrompt, controller.signal, key, snapshot?.recordWrite.bind(snapshot))
+          : await this.defaultStep({ tools: this.toolViewOf(step, context.runId), trackWrites: !!snapshot },
+            stepPrompt, bridge, controller.signal);
         if (recovery && outcome.sessionId !== recovery.sessionId) throw new AttestError(ErrorCode.CONFLICT, '恢复会话不匹配');
-        if (timedOut) {
+        // 已挂起或保存结果不明时，即使取消同时到达，也要保留原会话与写入现场。
+        const pending = WorkflowStepResults.recoveryReason(outcome);
+        if (timedOut && !pending) {
           throw new AttestError(ErrorCode.TIMEOUT, `步骤超时（${String(step.timeoutMs)}ms，已中止）`);
         }
+        if (context.log && paths?.length && !WorkflowStepResults.isIncomplete(outcome)) {
+          const artifact = (await this.snapshots.capture(root, paths)).revision();
+          if (priorArtifact !== undefined && (!artifact || priorArtifact !== artifact)) {
+            throw new AttestError(ErrorCode.CONFLICT, '写入产物已变化或历史版本不可核对，禁止复用');
+          }
+          if (artifact) context.artifacts.set(step.id, artifact);
+        }
+        if (!pending) controller.signal.throwIfAborted();
         const result = WorkflowStepResults.done(step, outcome, startedAt, this.options.onNodeUpdate);
-        return result.recovery ? { ...result, recovery: { ...result.recovery, inputHash } } : result;
+        if (result.recovery) return { ...result, recovery: { ...result.recovery, inputHash } };
+        if (!snapshot || !WorkflowStepResults.canRollback(result)) return result;
+        if (!binding) snapshot.observe(bridge.events());
+        returnedFailure = result;
+        break;
       } catch (error) {
+        if (!binding && snapshot) snapshot.observe(bridge.events());
         lastError = timedOut
           ? `步骤超时（${String(step.timeoutMs)}ms，已中止）`
           : error instanceof Error
             ? error.message
             : String(error);
-        if (attempt >= attempts || parent?.aborted === true) break;
+        if (reconciling || attempt >= attempts || parent?.aborted === true) break;
         log.warn('workflow.step.retry', {
           stepId: step.id,
           attempt,
@@ -486,8 +519,9 @@ export class WorkflowRunner {
         parent?.removeEventListener('abort', forward);
       }
     }
+    const failure = returnedFailure ?? WorkflowStepResults.failed(step, lastError, startedAt, this.options.onNodeUpdate);
     if (snapshot !== undefined) {
-      const report = snapshot.restore();
+      const report = await snapshot.restore();
       // R4/p09-4：`restored` 只计真正恢复的文件；跳过项（目录/通配符/越界/失败）如实入日志，
       // 不再让「files: 0, restored: 0」这种无声回滚冒充成功。
       log.warn('workflow.step.rollback', {
@@ -496,9 +530,23 @@ export class WorkflowRunner {
         restored: report.restored,
         skipped: report.skipped,
       });
+      return { ...failure, rollback: report };
     }
-    const failure = WorkflowStepResults.failed(step, lastError, startedAt, this.options.onNodeUpdate);
     return recovery ? { ...failure, recovery } : failure;
+  }
+
+  /** 即使核对端不响应取消，也不能在超时后凭迟到的许可重发。 */
+  private async reconcile(
+    binding: WorkflowStepBinding, signal: AbortSignal, request: { prompt: string; key: string },
+  ): Promise<AgentResult | 'retry'> {
+    const aborted = Promise.withResolvers<never>();
+    const cancel = (): void => aborted.reject(new AttestError(ErrorCode.CONFLICT, '写入核对已中止'));
+    signal.addEventListener('abort', cancel, { once: true });
+    try {
+      return await Promise.race([binding.reconcile!(request.prompt, signal, request.key), aborted.promise]);
+    } finally {
+      signal.removeEventListener('abort', cancel);
+    }
   }
 
   /** Resolve and retain the host's canonical workspace for this step/run. */
@@ -516,21 +564,24 @@ export class WorkflowRunner {
     return binding;
   }
 
-  /** Different workspaces may run concurrently only when neither contains the other. */
-  private independentWorkspaces(steps: readonly WorkflowStep[], context: RunContext): boolean {
-    if (this.options.bindStep === undefined) return false;
-    const roots = steps.map((step) => this.bindingOf(step, context)!.workspaceRoot
-      .replaceAll('\\', '/').replace(/\/+$/, '')).map((root) => process.platform === 'win32' ? root.toLowerCase() : root);
-    for (const [index, root] of roots.entries()) {
-      if (roots.slice(0, index).some((other) => root === other || root.startsWith(other + '/') || other.startsWith(root + '/'))) return false;
+  /** 嵌套工作区不能直接比较相对路径。同根按写集判断，互不包含的工作区可并行。 */
+  private canRunTogether(steps: readonly WorkflowStep[], context: RunContext): boolean {
+    if (steps.length <= 1) return true;
+    if (!this.options.bindStep && !steps.some(step => step.writes?.length)) {
+      return !WorkflowLayerPolicy.shouldSerialize(steps);
     }
-    return true;
+    const shared = this.options.bindStep ? undefined : realpathSync(this.ports.workspaceRoot);
+    return this.targets.canRunTogether(steps.map(step => ({
+      step, root: shared ?? this.bindingOf(step, context)!.workspaceRoot,
+    })));
   }
 
   /** Preserve the original shared-workspace execution when no host binding is supplied. */
-  private async defaultStep(step: WorkflowStep, prompt: string, bridge: SubagentEventBridge, signal: AbortSignal): Promise<AgentResult> {
-    const runtime = this.childRuntime.build(this.ports, this.toolViewOf(step), bridge,
-      this.ports.maxSteps, signal, prompt);
+  private async defaultStep(
+    input: { tools: ToolSubset; trackWrites: boolean }, prompt: string, bridge: SubagentEventBridge, signal: AbortSignal,
+  ): Promise<AgentResult> {
+    const runtime = this.childRuntime.build(this.ports, input.tools, bridge,
+      this.ports.maxSteps, signal, prompt, input.trackWrites);
     try {
       return await this.childRuntime.createAgent(runtime).runTask(prompt);
     } finally {
@@ -547,10 +598,10 @@ export class WorkflowRunner {
    * @param step 工作流步骤
    * @returns 单行摘要文本
    */
-  private toolViewOf(step: WorkflowStep): ToolSubset {
+  private toolViewOf(step: WorkflowStep, runId: string): ToolSubset {
     const names = step.tools ?? this.ports.tools.list().map((definition) => definition.name);
     const allowed = new Set(names.filter((name) => !RECURSION_TOOL_NAMES.has(name)));
-    return new ToolSubset(this.ports.tools, allowed);
+    return new ToolSubset(this.ports.tools, allowed, this.options.verificationSessionId ?? runId);
   }
 
 

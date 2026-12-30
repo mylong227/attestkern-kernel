@@ -17,7 +17,19 @@ export class ToolSubset implements ToolPort {
   public constructor(
     private readonly inner: ToolPort,
     private readonly allowed: ReadonlySet<string>,
+    private readonly verificationSessionId?: string,
   ) {}
+
+  /** 与缓存装饰器一样，仅透传实际验证来源。 */
+  public get verificationSource(): ToolPort['verificationSource'] {
+    const source = this.inner.verificationSource;
+    return typeof source === 'function' ? source.bind(this.inner)
+      : source ?? (this.inner.lastFailure === undefined ? false : undefined);
+  }
+
+  public releaseVerification(sessionId: string): void {
+    this.inner.releaseVerification?.(sessionId);
+  }
 
   /** 白名单内的工具定义。 */
   public list(): readonly ToolDefinition[] {
@@ -35,7 +47,8 @@ export class ToolSubset implements ToolPort {
     if (!this.allowed.has(call.name)) {
       return { callId: call.id, ok: false, error: `子智能体未被授权调用工具: ${String(call.name)}` };
     }
-    return this.inner.execute(call, context);
+    return this.inner.execute(call, this.verificationSessionId === undefined
+      ? context : { ...context, verificationSessionId: this.verificationSessionId });
   }
 
   /**

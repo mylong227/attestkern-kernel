@@ -5,7 +5,7 @@ import type { TurnFailureLedger } from "../turnFailureLedger.ts";
 
 /** 完成判定相关端口（闸门 / 审查 / 待办 / 失败台账）。 */
 export interface TurnCompletionServices {
-  /** 回合完成闸门（A1，可选）：模型声明完成时核验最近一次自验证（每回合至多一次）。 */
+  /** 回合完成闸门。结构化失败反馈后仅允许受控复核一次。 */
   readonly gate?: CompletionGate | undefined;
   /** 独立审查端口（VER-06，可选）：完成声明时跑一次干净上下文审查。 */
   readonly reviewer?: ReviewPort | undefined;

@@ -70,8 +70,7 @@ const TEST_FRAME_OUTPUT = [
 /** {@link FAILING_OUTPUT} 对应的完整回灌文本（失败摘要 + 位置候选）。 */
 const FAILING_NOTE =
   '[自验证回环] 改动源码后自动跑测试未通过（exit=1）：npm test\n' +
-  ' FAIL  src/calc.test.ts > add\n' +
-  'AssertionError: expected 3 to be 2\n' +
+  'AssertionError\n' +
   '位置候选（文件:行）：src/calc.ts:12';
 
 /** 脚本化的一次测试结果。 */
@@ -104,7 +103,7 @@ class FakeRunner implements TestCommandRunner {
     maxOutputBytes: number,
     sessionId: string,
     signal?: AbortSignal | undefined,
-  ): Promise<{ readonly exitCode: number | null; readonly output: string; readonly timedOut: boolean }> {
+  ): ReturnType<TestCommandRunner['run']> {
     this.calls.push({ command, cwd, timeoutMs, maxOutputBytes, sessionId, signal });
     const next = this.queue.shift();
     if (next?.throws !== undefined) throw next.throws;
@@ -113,6 +112,7 @@ class FakeRunner implements TestCommandRunner {
       exitCode: exitCode === undefined ? 0 : exitCode,
       output: next?.output ?? '',
       timedOut: next?.timedOut === true,
+      ...(next === undefined && { confirmedTests: { total: 1, passed: 1, failed: 0 } }),
     };
   }
 }
@@ -271,6 +271,7 @@ const wiringOf = (runner: TestCommandRunner, clock: FakeClock, extra: WiringExtr
     }),
     workspaceRoot: ROOT,
     runner,
+    observeRevision: async () => 'fixture-revision',
     shouldVerify: (toolName, args) =>
       toolName === 'edit' && typeof args['path'] === 'string' && args['path'].endsWith('.ts'),
     now: clock.now,
@@ -292,6 +293,25 @@ const rigOf = (extra: WiringExtra = {}, innerExtras: InnerExtras = {}): Rig => {
   const clock = new FakeClock();
   return { port: new SelfVerifyingToolPort(inner, wiringOf(runner, clock, extra)), inner, runner, clock };
 };
+
+test('自验证不将自定义命令、输出回显或启动异常交给模型与反思记录', async () => {
+  const marker = 'PRIVATE_ARGUMENT_FIXTURE';
+  for (const command of ['node --test --test-name-pattern=' + marker, 'npm test', 'node --test']) {
+    for (const outcome of [
+      { exitCode: 1, output: 'not ok 1 - ' + marker + '\n at f (' + marker + '.ts:2:1)' },
+      { timedOut: true, output: marker }, { throws: new Error('spawn ' + command + marker) },
+      { output: '# tests 0\n# pass 0\n' + marker },
+    ]) {
+      const observed = new FakeReflections();
+      const { port, runner } = rigOf({ policy: { command }, reflections: observed });
+      runner.queue.push(outcome);
+      const result = await port.execute(editOf('edit'), ctxOf('s'));
+      assert.equal(runner.calls[0]?.command, command);
+      assert.match(String(result.output), /自验证回环/u);
+      assert.equal(JSON.stringify([result, port.lastFailure('s'), observed]).includes(marker), false);
+    }
+  }
+});
 
 test('⓪ 对内层透明：端口名 / 工具清单 / 子集 / 反注册原样透传；未接决策引擎时无模式', () => {
   const runner = new FakeRunner();
@@ -350,18 +370,34 @@ test('② 测试通过即静默：结果逐字不变；执行器拿到策略与�
   assert.equal(port.lastFailure('other'), undefined);
 });
 
-test('③ 测试失败：失败摘要 + 位置候选回灌到同一次结果，并留作最近一次失败；之后通过即清除', async () => {
-  const { port, runner, clock } = rigOf({ policy: { maxRunsPerSession: 5 } });
-  runner.queue.push({ exitCode: 1, output: FAILING_OUTPUT });
-  assert.deepEqual(await port.execute(editOf('c1'), ctxOf('s1')), {
+test('③ 测试失败：回灌失败类别，隐藏非本次目标的堆栈路径；之后通过即清除', async () => {
+  const summary = FAILING_NOTE.split('\n位置候选')[0]!;
+  const clock = new FakeClock();
+  const path = 'src/index.ts';
+  const context = { ...ctxOf('s1'), workspaceRoot: process.cwd() };
+  let calls = 0;
+  const runner: TestCommandRunner = { run: async () => {
+    calls++;
+    if (calls === 1) return { exitCode: 1, output: FAILING_OUTPUT, timedOut: false };
+    return { exitCode: 0, output: '', timedOut: false, attemptId: 'run-' + calls,
+      confirmedTests: { total: 1, passed: 1, failed: 0, ...(calls === 3 && { coveredPaths: [path] }) } };
+  } };
+  const port = new SelfVerifyingToolPort(new InnerPort(), {
+    ...wiringOf(runner, clock, { policy: { maxRunsPerSession: 5 } }),
+    workspaceRoot: context.workspaceRoot, configuredCommand: 'npm test',
+  });
+  assert.deepEqual(await port.execute(editOf('c1', path), context), {
     callId: 'c1',
     ok: true,
-    output: `written\n\n${FAILING_NOTE}`,
+    output: `written\n\n${summary}`,
   });
-  assert.equal(port.lastFailure('s1'), FAILING_NOTE);
+  assert.equal(port.lastFailure('s1'), summary);
 
   clock.advance(1_000);
-  assert.deepEqual(await port.execute(editOf('c2'), ctxOf('s1')), { callId: 'c2', ok: true, output: 'written' });
+  assert.deepEqual(await port.execute(editOf('c2', path), context), { callId: 'c2', ok: true, output: 'written' });
+  assert.equal(port.lastFailure('s1'), summary);
+  clock.advance(1_000);
+  assert.deepEqual(await port.execute(editOf('c3', path), context), { callId: 'c3', ok: true, output: 'written' });
   assert.equal(port.lastFailure('s1'), undefined);
 });
 
@@ -383,7 +419,7 @@ test('④ 超时 / 无退出码 / 未能执行：各自如实回灌；「未能�
   runner.queue.push({ throws: new Error('spawn npm ENOENT') });
   const broken = await port.execute(editOf('c3'), ctxOf('s1'));
   assert.equal(broken.ok, true);
-  assert.equal(broken.output, 'written\n\n[自验证回环] 测试命令未能执行：spawn npm ENOENT');
+  assert.equal(broken.output, 'written\n\n[自验证回环] 测试命令未能执行：ENOENT');
   assert.equal(port.lastFailure('s1'), killed.output?.slice('written\n\n'.length));
 });
 
@@ -394,7 +430,7 @@ test('⑤ 内层结果没有 output 时，回灌直接作为 output', async () =
   assert.deepEqual(await port.execute(editOf('c1'), ctxOf('s1')), {
     callId: 'c1',
     ok: true,
-    output: '[自验证回环] 改动源码后自动跑测试未通过（exit=1）：npm test\nFAIL something broke',
+    output: '[自验证回环] 改动源码后自动跑测试未通过（exit=1）：npm test\n请在宿主端查看验证详情。',
   });
 });
 
@@ -442,27 +478,24 @@ test('⑧ 定向测试：记住失败文件 ⇒ 下次收窄命令先跑那一�
   ]);
 });
 
-test('⑨ 会话表有界：超过上限的会话按登记顺序淘汰（被淘汰会话的预算重新起算）', async () => {
+test('⑨ 会话表有界：超过容量明确拒绝，新会话不能使旧会话预算重新起算', async () => {
   const { port, runner } = rigOf({ policy: { maxRunsPerSession: 1 } });
   const limit = SelfVerifyingToolPort.MAX_TRACKED_SESSIONS;
   for (let index = 0; index <= limit; index += 1) {
     await port.execute(editOf(`c${String(index)}`), ctxOf(`s${String(index)}`));
   }
-  assert.equal(runner.calls.length, limit + 1);
+  assert.equal(runner.calls.length, limit);
+  const denied = await port.execute(editOf('extra'), ctxOf('extra'));
+  assert.match(String(denied.output), /容量不足/u);
 
   // s1 仍在表内且额度已用尽：不再跑。
   await port.execute(editOf('again-1'), ctxOf('s1'));
-  assert.equal(runner.calls.length, limit + 1);
+  assert.equal(runner.calls.length, limit);
 
-  // s0（最早登记）已被淘汰：再写可以跑（预算重新起算）；它的重新登记又把下一个最早的 s1
-  // 挤出表外，于是 s1 也重新起算。
+  // 最早登记的两个会话也不能通过新会话挤占恢复额度。
   await port.execute(editOf('again-0'), ctxOf('s0'));
   await port.execute(editOf('again-1'), ctxOf('s1'));
-  assert.equal(runner.calls.length, limit + 3);
-  assert.deepEqual(
-    runner.calls.slice(limit + 1).map((call) => call.sessionId),
-    ['s0', 's1'],
-  );
+  assert.equal(runner.calls.length, limit);
 });
 
 test('⑩ 假完成探测：未完成原因追加回灌（哪怕测试通过）；探测抛错或无发现 ⇒ 静默，测试照跑', async () => {
@@ -599,17 +632,39 @@ test('⑯ exit 0 + 零测试 ⇒ 记失败（R4/p19-3：status 闸门不再被�
   assert.match(String(port.lastFailure('s1')), /零测试/u);
 });
 
-test('⑰ 预算耗尽后不再粘滞旧失败：清 lastFailure 并给中性提示（R4/p19-5）', async () => {
+test('⑰ 预算耗尽明确记录未跑原因，保留此前失败，不能用无关改动消除失败', async () => {
   const { port, runner, clock } = rigOf({ policy: { maxRunsPerSession: 1 } });
+  const current = port.verificationSource();
   runner.queue.push({ exitCode: 1, output: FAILING_OUTPUT });
   await port.execute(editOf('c1'), ctxOf('s1'));
   assert.match(String(port.lastFailure('s1')), /自动跑测试未通过/u);
 
   clock.advance(1_000);
-  const next = await port.execute(editOf('c2'), ctxOf('s1'));
-  assert.equal(port.lastFailure('s1'), undefined, '预算耗尽后不得继续宣称失败');
+  const next = await port.execute(editOf('c2', 'other.ts'), ctxOf('s1'));
+  assert.equal(port.lastFailure('s1'), FAILING_NOTE);
+  assert.equal(current('s1', ROOT)?.reason, 'budget-exhausted');
+  assert.equal(current('s1', ROOT)?.previous?.state, 'failed');
   assert.match(String(next.output), /预算已用尽/u);
   assert.match(String(next.output), /未被验证/u);
+});
+
+test('仅有退出码、未经确认的输出、命令期间版本变更不能记为正奖励或消除前次失败', async () => {
+  const processRewards = new FakeProcessRewards();
+  let revision = 0;
+  const { port, runner, clock } = rigOf({
+    processRewards, policy: { maxRunsPerSession: 4 },
+    observeRevision: async () => runner.calls.length < 3 ? 'stable' : String(++revision),
+  });
+  runner.queue.push({ exitCode: 1, output: FAILING_OUTPUT }, { exitCode: 0 },
+    { exitCode: 0, output: '# tests 1\n# pass 1\n# fail 0' });
+  const read = port.verificationSource();
+  for (const state of ['failed', 'inconclusive', 'stale', 'stale']) {
+    await port.execute(editOf(state), ctxOf('s1'));
+    assert.equal(read('s1', ROOT)?.state, state);
+    assert.equal(port.lastFailure('s1'), FAILING_NOTE);
+    clock.advance(1_000);
+  }
+  assert.deepEqual(processRewards.samples.map(sample => sample.passed), [false]);
 });
 
 test('⑭ 过程奖励：测试实际跑了才记样本（带 noul、真实结果与时钟）；记录抛错 ⇒ 静默', async () => {

@@ -4,6 +4,7 @@ import type { WorkflowStepStatus } from '../../../contracts/ports/autonomy/workf
 import type { WorkflowRunReplay } from '../workflowRunLog.ts';
 import { WorkflowLayerPolicy } from '../workflowLayerPolicy.ts';
 import { WorkflowStepResults } from '../workflowStepResults.ts';
+import { WorkflowEvidence } from '../workflowRunLog/workflowEvidence.ts';
 import { WorkflowStepStatuses } from '../workflowStepStatuses.ts';
 import type { WorkflowStepResult } from '../workflowTypes/workflowStepResult.ts';
 import type { GraphNodeUpdate } from './graphNodeUpdate.ts';
@@ -30,11 +31,14 @@ export class WorkflowLedger {
     for (const id of replay.statuses.keys()) {
       const step = byId.get(id);
       if (!step || step.dependsOn?.some((dep) => !statuses.has(dep))) {
-        if (step && WorkflowLayerPolicy.requiresConfirmedInput(step) && replay.statuses.get(id) === 'done') {
+        if (step && WorkflowLayerPolicy.mayWrite(step) && replay.statuses.get(id) === 'done'
+          && step.dependsOn?.some((dep) => !replay.statuses.has(dep))) {
           throw new AttestError(ErrorCode.CONFLICT, `步骤 ${id} 的输入已失效，请核对先前写入后重新安排执行`);
         }
         continue;
       }
+      // 写入步骤的历史证明不能代替当前版本，留给执行器按幂等键核对。
+      if (WorkflowLayerPolicy.mayWrite(step)) continue;
       const result = WorkflowStepResults.reused(replay, id);
       if (result === undefined) {
         continue;
@@ -127,8 +131,12 @@ export class WorkflowLedger {
     if (blackboardValue !== undefined) {
       blackboard[out.id] = blackboardValue;
     }
+    const evidence = context.log ? WorkflowEvidence.of(out) : undefined;
+    const artifact = context.artifacts.get(out.id);
     context.log?.appendStepEnd(context.runId, {
       id: out.id,
+      ...(artifact ? { artifact } : {}),
+      ...(evidence ? { evidence } : {}),
       status: out.status,
       attempt: (context.attemptBase.get(out.id) ?? 0) + 1,
       ...(out.output !== undefined ? { output: out.output } : {}),

@@ -8,6 +8,7 @@
  * 协议本体用真实实现写到临时目录（前缀 `attestkern-cov-o-`），不带任何网络或子进程。
  */
 import assert from 'node:assert/strict';
+import { TestEvidenceVerdict } from '../../../../src/kernel/adapters/tool/verify/testEvidenceVerdict.ts';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -81,6 +82,17 @@ const coordinatorOf = (options: {
 }): LongHorizonCoordinator => {
   const deps: LongHorizonCoordinatorOptions = {
     workspaceRoot: options.root,
+    observeRevision: async () => 'a'.repeat(64),
+    evidence: {
+      commandId: command => TestEvidenceVerdict.commandId(command),
+      assess: (outcome, before, after) => {
+        const verdict = TestEvidenceVerdict.of(outcome.command, outcome.output);
+        return {
+          verification: verdict.summarize(outcome, { source: 'turn-end', before, after, narrowed: false }),
+          blocker: verdict.blocker(),
+        };
+      },
+    },
     env: envOf(options.env ?? {}),
     now: () => 1_700_000_000_000,
     ...(options.runner === undefined
@@ -212,22 +224,76 @@ test('finish：验证通过 / 失败 / 超时三种结论都如实写入进度',
   const recorder = new FakeRecorder();
 
   coordinator.begin('任务', recorderOf(recorder), 'sess-pass');
-  runner.outcome = { exitCode: 0, output: 'ok', timedOut: false };
+  runner.outcome = { exitCode: 0, output: 'ok', timedOut: false, confirmedTests: { total: 1, passed: 1, failed: 0 } };
+  assert.equal((await coordinator.checklistFor('sess-pass')?.assess?.('sess-pass'))?.verification.state, 'passed');
   await coordinator.finish('sess-pass', recorderOf(recorder));
-  assert.match(progressOf(root, 'verify-task'), /验证: passed（exit=0）/u);
+  assert.match(progressOf(root, 'verify-task'), /验证: passed（confirmed-tests）/u);
 
   coordinator.begin('任务', recorderOf(recorder), 'sess-fail');
   runner.outcome = { exitCode: 1, output: 'fail', timedOut: false };
+  assert.equal((await coordinator.checklistFor('sess-fail')?.assess?.('sess-fail'))?.verification.state, 'failed');
   await coordinator.finish('sess-fail', recorderOf(recorder));
-  assert.match(progressOf(root, 'verify-task'), /验证: failed（exit=1）/u);
+  assert.match(progressOf(root, 'verify-task'), /验证: failed（nonzero-exit）/u);
 
   coordinator.begin('任务', recorderOf(recorder), 'sess-timeout');
   runner.outcome = { exitCode: null, output: '', timedOut: true };
+  assert.equal((await coordinator.checklistFor('sess-timeout')?.assess?.('sess-timeout'))?.verification.reason, 'timeout');
   await coordinator.finish('sess-timeout', recorderOf(recorder));
-  assert.match(progressOf(root, 'verify-task'), /验证: failed（超时）/u);
+  assert.match(progressOf(root, 'verify-task'), /验证: inconclusive（timeout）/u);
+  assert.equal(runner.calls.length, 3);
 });
 
-test('finish：验证执行器异常 / 沙箱拒绝 ⇒ 记录 skipped 与可读原因', async () => {
+test('清单同版本只执行一次，零测试及截断不在进度中伪装通过，未派发的收尾也不执行', async () => {
+  const root = tempDir();
+  const runner = new FakeRunner();
+  const coordinator = coordinatorOf({
+    root, runner, env: { ATTESTKERN_LONG_HORIZON: '1', ATTESTKERN_LONG_HORIZON_TASK: 'bounded',
+      ATTESTKERN_LONG_HORIZON_VERIFY: 'node --test' },
+  });
+  const recorder = recorderOf(new FakeRecorder());
+  for (const reason of ['zero-tests', 'truncated']) {
+    coordinator.begin('check', recorder, reason);
+    runner.outcome = {
+      exitCode: 0, timedOut: false, output: '', truncated: reason === 'truncated',
+      confirmedTests: { total: 0, passed: 0, failed: 0 },
+    };
+    const gate = coordinator.checklistFor(reason);
+    const results = await Promise.all([gate?.assess?.(reason), gate?.assess?.(reason)]);
+    for (const result of results) assert.equal(result?.verification.reason, reason);
+    await coordinator.finish(reason, recorder);
+    assert.ok(progressOf(root, 'bounded').includes('验证: inconclusive（' + reason + '）'));
+  }
+  coordinator.begin('check', recorder, 'none');
+  await coordinator.finish('none', recorder);
+  assert.match(progressOf(root, 'bounded'), /验证: not-run/u);
+  assert.doesNotMatch(progressOf(root, 'bounded'), /验证: passed/u);
+  assert.equal(runner.calls.length, 2);
+});
+
+test('已有同一命令证据时直接复用，没有独立长任务命令时也沿用内层结论', async () => {
+  for (const command of ['npm test', '']) {
+    const root = tempDir();
+    const runner = new FakeRunner();
+    const coordinator = coordinatorOf({ root, runner, env: {
+      ATTESTKERN_LONG_HORIZON: '1', ATTESTKERN_LONG_HORIZON_TASK: 'same', ATTESTKERN_LONG_HORIZON_VERIFY: command,
+    } });
+    const recorder = recorderOf(new FakeRecorder());
+    coordinator.begin('check', recorder, 'session');
+    const verification = TestEvidenceVerdict.of('npm test', 'ok').summarize({
+      output: 'ok', timedOut: false, exitCode: 0, confirmedTests: { total: 1, passed: 1, failed: 0 },
+    }, { source: 'after-write', narrowed: false, before: 'a'.repeat(64), after: 'a'.repeat(64) });
+    const gate = coordinator.checklistFor('session', {
+      kind: 'status', verify: async () => assert.fail('unnecessary dispatch'),
+      assess: async () => ({ verification, blocker: undefined }),
+    });
+    assert.equal((await gate?.assess?.('session'))?.verification, verification);
+    await coordinator.finish('session', recorder);
+    assert.match(progressOf(root, 'same'), /验证: passed（confirmed-tests）/u);
+    assert.equal(runner.calls.length, 0);
+  }
+});
+
+test('finish：验证执行器异常 / 沙箱拒绝 ⇒ 记录证据不足与机读原因', async () => {
   const root = tempDir();
   const runner = new FakeRunner();
   runner.throwOnRun = true;
@@ -242,8 +308,9 @@ test('finish：验证执行器异常 / 沙箱拒绝 ⇒ 记录 skipped 与可读
   });
   const recorder = new FakeRecorder();
   coordinator.begin('任务', recorderOf(recorder), 'sess-error');
+  assert.equal((await coordinator.checklistFor('sess-error')?.assess?.('sess-error'))?.verification.reason, 'unavailable');
   await coordinator.finish('sess-error', recorderOf(recorder));
-  assert.match(progressOf(root, 'error-task'), /验证: skipped（runner exploded）/u);
+  assert.match(progressOf(root, 'error-task'), /验证: inconclusive（unavailable）/u);
 
   const deniedRoot = tempDir();
   const denied = coordinatorOf({
@@ -261,8 +328,10 @@ test('finish：验证执行器异常 / 沙箱拒绝 ⇒ 记录 skipped 与可读
   });
   const deniedRecorder = new FakeRecorder();
   denied.begin('任务', recorderOf(deniedRecorder), 'sess-denied');
+  assert.equal((await denied.checklistFor('sess-denied')?.assess?.('sess-denied'))?.verification.reason, 'denied');
   await denied.finish('sess-denied', recorderOf(deniedRecorder));
-  assert.match(progressOf(deniedRoot, 'denied-task'), /验证命令被沙箱拒绝：命令被策略拒绝/u);
+  assert.match(progressOf(deniedRoot, 'denied-task'), /验证: inconclusive（denied）/u);
+  assert.equal(runner.calls.length, 1);
 });
 
 test('finish：进度写盘/读取异常被吞掉（进度是增强，不掩盖回合异常）', async () => {
@@ -278,7 +347,7 @@ test('finish：进度写盘/读取异常被吞掉（进度是增强，不掩盖�
   assert.equal(coordinator.checklistFor('sess-swallow'), undefined, '记录仍应被清掉');
 });
 
-test('显式传进程环境表时走该表与挂钟缺省；exitCode=null 的验证结论按 exit=null 记录', async () => {
+test('显式传环境表时使用该表与缺省挂钟；缺少独立证据判据时不能宣称通过', async () => {
   const root = tempDir();
   const previous = process.env.ATTESTKERN_LONG_HORIZON;
   const previousVerify = process.env.ATTESTKERN_LONG_HORIZON_VERIFY;
@@ -295,8 +364,9 @@ test('显式传进程环境表时走该表与挂钟缺省；exitCode=null 的验
     });
     const recorder = new FakeRecorder();
     assert.equal(coordinator.begin('任务', recorderOf(recorder), 'sess-defaults'), true);
+    await coordinator.checklistFor('sess-defaults')?.assess?.('sess-defaults');
     await coordinator.finish('sess-defaults', recorderOf(recorder));
-    assert.match(progressOf(root, 'sess-sess-defaults'), /验证: failed（exit=null）/u);
+    assert.match(progressOf(root, 'sess-sess-defaults'), /验证: inconclusive（no-confirmed-checklist-report）/u);
   } finally {
     if (previous === undefined) delete process.env.ATTESTKERN_LONG_HORIZON;
     else process.env.ATTESTKERN_LONG_HORIZON = previous;

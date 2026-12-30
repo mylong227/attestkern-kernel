@@ -14,6 +14,7 @@ import { TextDiffSummary } from '../../../../foundation/textDiffSummary.ts';
 import { TextThreeWayMerge } from './merge/textThreeWayMerge.ts';
 import { TextMergeConflictMessage } from './merge/textMergeConflictMessage.ts';
 import { TextBom } from '../../../../foundation/textBom.ts';
+import type { FileWriteLease } from './fileWriteLeaseHandle/fileWriteLease.ts';
 import { FileContentLedger } from './fileContentLedger.ts';
 import { WorkspaceFileCoordinator } from './workspaceFileCoordinator.ts';
 import { ToolTexts } from '../../../util/api/toolMessages.ts';
@@ -153,11 +154,7 @@ export class WriteFileTool {
     absolute: string,
     content: string,
     intent: string | undefined,
-    lease: {
-      read(): Promise<string | undefined>;
-      backup(): Promise<void>;
-      write(c: string): Promise<void>;
-    },
+    lease: FileWriteLease,
     ledger: FileContentLedger,
     owner: string,
   ): Promise<ToolResult> {
@@ -166,6 +163,7 @@ export class WriteFileTool {
       return {
         callId: call.id,
         ok: true,
+        writeEvidence: [],
         output: `无变化: ${String(relative)} 内容与本会话读取到的现状逐字节相同，未写盘、未生成 .bak。`,
       };
     }
@@ -180,7 +178,7 @@ export class WriteFileTool {
       await lease.backup();
       await lease.write(content);
       ledger.remember(absolute, content, owner);
-      return { callId: call.id, ok: true, output: `已写入 ${String(relative)}` };
+      return { callId: call.id, ok: true, writeEvidence: [FileContentLedger.change(relative, current, content, lease)], output: `已写入 ${String(relative)}` };
     }
     // 先尝试三方合并：base=该会话基线全文，ours=本次要写的内容，theirs=磁盘现状。
     // 双方改不同区域 ⇒ 可交换，保留对方改动；改同一区域 ⇒ 冲突，绝不猜。
@@ -191,6 +189,7 @@ export class WriteFileTool {
         return {
           callId: call.id,
           ok: true,
+          writeEvidence: [],
           output: `无变化: ${String(relative)} 磁盘现状已包含本次改动（其他会话无重叠修改），未写盘。`,
         };
       }
@@ -200,6 +199,7 @@ export class WriteFileTool {
       return {
         callId: call.id,
         ok: true,
+        writeEvidence: [FileContentLedger.change(relative, current, merged.content, lease)],
         output:
           `已写入 ${String(relative)}（自动三方合并：保留了其他会话的非重叠改动）` +
           (merged.content === content ? '' : `；合并后的内容与本次提交不同，请复核。`),
@@ -224,7 +224,7 @@ export class WriteFileTool {
     await lease.backup();
     await lease.write(content);
     ledger.remember(absolute, content, owner);
-    return { callId: call.id, ok: true, output: `已写入 ${String(relative)}` };
+    return { callId: call.id, ok: true, writeEvidence: [FileContentLedger.change(relative, current, content, lease)], output: `已写入 ${String(relative)}` };
   }
 
   /**

@@ -18,7 +18,7 @@ export interface CheckpointManagerPort {
    * 回滚到选中快照：把其 events 覆盖写回主 session storage（"回到该点"）。
    * 不传 label 时回滚到最近一次快照；指定 label 不存在 fail-closed 抛错。
    */
-  rollback(sessionId: string, label?: string): Promise<CheckpointMeta>;
+  rollback(sessionId: string, label?: string, previewId?: string): Promise<CheckpointMeta>;
   /**
    * 登记在跑会话的**内存事件源**（可选，2026-11-07 审计 P1-20）：`snapshot` 优先取它，
    * 避免 write-behind 窗口内快照落后于用户看到的对话。

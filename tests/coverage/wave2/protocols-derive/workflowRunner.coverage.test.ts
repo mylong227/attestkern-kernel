@@ -5,6 +5,7 @@
  * 持久化落在临时工作区 `.attestkern/graph-runs`。
  */
 import assert from 'node:assert/strict';
+import { WorkflowWrites } from '../../../fixtures/workflowWrites.ts';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -33,6 +34,7 @@ const workspaceOf = async (prefix: string): Promise<string> => mkdtemp(join(tmpd
 /** 成功结果。 */
 const successOf = (step: WorkflowStep, extra: Partial<AgentResult> = {}): AgentResult => ({
   sessionId: `sess-${step.id}`,
+  persisted: true,
   steps: 1,
   events: [],
   finalText: `${step.id}-output`,
@@ -44,7 +46,8 @@ class Bindings {
   public readonly executed: string[] = [];
   public readonly prompts = new Map<string, string>();
   public readonly attempts = new Map<string, number>();
-  public behavior: (step: WorkflowStep, prompt: string, signal: AbortSignal, attempt: number) => Promise<AgentResult>;
+  public behavior: (step: WorkflowStep, prompt: string, signal: AbortSignal, attempt: number,
+    recordWrite: Parameters<WorkflowStepBinding['execute']>[3]) => Promise<AgentResult>;
 
   public constructor(public readonly workspaceRoot: string) {
     this.behavior = async (step) => successOf(step);
@@ -52,12 +55,12 @@ class Bindings {
 
   public bind = (step: WorkflowStep): WorkflowStepBinding => ({
     workspaceRoot: this.workspaceRoot,
-    execute: async (prompt, signal) => {
+    execute: async (prompt, signal, _key, recordWrite) => {
       const attempt = (this.attempts.get(step.id) ?? 0) + 1;
       this.attempts.set(step.id, attempt);
       this.executed.push(step.id);
       this.prompts.set(step.id, prompt);
-      return this.behavior(step, prompt, signal, attempt);
+      return this.behavior(step, prompt, signal, attempt, recordWrite);
     },
   });
 }
@@ -155,7 +158,7 @@ describe('WorkflowRunner 调度', () => {
       const runner = new WorkflowRunner(portsOf(workspace), { persist: true, bindStep: (step) => ({
         ...bindings.bind(step), recover: async () => { count++; return successOf(step); },
       }) });
-      const spec = { name: 'stable', steps: [{ id: 'a', prompt: 'A' }, { id: 'b', prompt: 'B', dependsOn: ['a'] }] };
+      const spec = { name: 'stable', steps: [{ id: 'a', prompt: 'A', tools: [] }, { id: 'b', prompt: 'B', dependsOn: ['a'], tools: [] }] };
       const first = await runner.run(spec);
       assert.equal((await runner.resume(first.runId)).ok, true);
       assert.equal((await runner.resume(first.runId)).ok, true);
@@ -171,7 +174,7 @@ describe('WorkflowRunner 调度', () => {
     } finally { await rm(workspace, { recursive: true, force: true }); }
   });
 
-  test('中止阻断下游，未通过验证的产出不允许直接或间接写入', async () => {
+  test('中止或验证失败阻断下游，截断或未验证的产出不允许直接或间接写入', async () => {
     const workspace = await workspaceOf('wf-partial-');
     try {
       for (const state of [{ aborted: true }, { verificationState: 'failed' as const }, { verificationState: 'unverified' as const }, { truncated: true }]) {
@@ -185,7 +188,10 @@ describe('WorkflowRunner 调度', () => {
           { id: 'e', prompt: 'E', dependsOn: ['a'] },
         ] });
         assert.equal(result.ok, false);
-        assert.deepEqual(bindings.executed, 'aborted' in state ? ['a'] : ['a', 'b']);
+        const failed = 'aborted' in state || state.verificationState === 'failed';
+        assert.equal(result.steps[0]?.status, failed ? 'failed' : 'done');
+        assert.equal(result.steps[1]?.status, failed ? 'blocked' : 'done');
+        assert.deepEqual(bindings.executed, failed ? ['a'] : ['a', 'b']);
       }
     } finally { await rm(workspace, { recursive: true, force: true }); }
   });
@@ -217,7 +223,7 @@ describe('WorkflowRunner 调度', () => {
       };
       const runner = new WorkflowRunner(portsOf(workspace), { persist: true, bindStep: bindings.bind });
       const first = await runner.run({ name: 'graph', steps: [
-        { id: 'source', prompt: 'A', tools: [] }, { id: 'other', prompt: 'X' },
+        { id: 'source', prompt: 'A', tools: [] }, { id: 'other', prompt: 'X', tools: [] },
         { id: 'middle', prompt: 'B', dependsOn: ['source'], tools: [] },
         { id: 'sink', prompt: 'C', dependsOn: ['middle'], tools: [] },
       ] });
@@ -364,7 +370,9 @@ describe('WorkflowRunner 执行细节', () => {
         if (step.id === 'b') throw new Error('永久失败');
         return successOf(step);
       };
-      const runner = new WorkflowRunner(portsOf(workspace), { bindStep: bindings.bind });
+      const runner = new WorkflowRunner(portsOf(workspace), {
+        bindStep: step => ({ ...bindings.bind(step), reconcile: async () => 'retry' as const }),
+      });
       const result = await runner.run({
         name: 'retry',
         steps: [
@@ -406,8 +414,9 @@ describe('WorkflowRunner 执行细节', () => {
       assert.equal(bindings.attempts.get('a'), 1);
 
       await writeFile(join(workspace, 'value.txt'), 'before');
-      bindings.behavior = async () => {
+      bindings.behavior = async (_step, _prompt, _signal, _attempt, recordWrite) => {
         await writeFile(join(workspace, 'value.txt'), 'after');
+        recordWrite?.(WorkflowWrites.effect('value.txt', 'before', 'after'));
         throw new Error('写后失败');
       };
       const rollback = await runner.run({
@@ -550,7 +559,11 @@ describe('WorkflowRunner 持久化与续跑', () => {
         } }) });
       assert.equal((await runner.resume(runId)).ok, false);
       assert.deepEqual(bindings.executed, []);
-      bindings.behavior = async () => { await writeFile(path, 'partial'); throw new Error('write failed'); };
+      bindings.behavior = async (_step, _prompt, _signal, _attempt, recordWrite) => {
+        await writeFile(path, 'partial');
+        recordWrite?.(WorkflowWrites.effect('file', 'confirmed', 'partial'));
+        throw new Error('write failed');
+      };
       const retry = new WorkflowRunner(portsOf(workspace), { persist: true,
         bindStep: (step) => ({ ...bindings.bind(step), reconcile: async (_prompt, _signal, key) => {
           assert.equal(key, keys[0]);
@@ -600,7 +613,7 @@ describe('WorkflowRunner 持久化与续跑', () => {
     } finally { await rm(workspace, { recursive: true, force: true }); }
   });
 
-  test.each(['truncated', 'aborted', 'crash'])('写入后 %s，未获确认不重做，核实完成后复用', async (mode) => {
+  test.each(['truncated', 'aborted', 'crash'])('写入后 %s，未获确认不重做，每次续跑都核实当前产物', async (mode) => {
     const workspace = await workspaceOf('wf-uncertain-');
     try {
       const bindings = new Bindings(workspace);
@@ -614,7 +627,8 @@ describe('WorkflowRunner 持久化与续跑', () => {
         ...bindings.bind(step), reconcile: async () => successOf(step),
       }) });
       assert.equal((await host.resume(first.runId)).ok, true);
-      assert.equal((await runner.resume(first.runId)).ok, true);
+      assert.equal((await runner.resume(first.runId)).ok, false);
+      assert.equal((await host.resume(first.runId)).ok, true);
       assert.deepEqual(bindings.executed, ['w']);
     } finally { await rm(workspace, { recursive: true, force: true }); }
   });
@@ -652,7 +666,8 @@ describe('WorkflowRunner 持久化与续跑', () => {
         return successOf(step);
       };
       const runner = new WorkflowRunner(portsOf(workspace), {
-        bindStep: (step) => ({ ...bindings.bind(step), reconcile: async () => 'retry' as const }),
+        bindStep: (step) => ({ ...bindings.bind(step), reconcile: async () =>
+          step.id === 'a' || bindings.attempts.get(step.id) === 2 ? successOf(step) : 'retry' as const }),
         persist: true,
         runId,
       });
@@ -664,7 +679,7 @@ describe('WorkflowRunner 持久化与续跑', () => {
       bindings.behavior = async (step) => successOf(step);
       const resumed = await runner.resume(runId);
       assert.equal(resumed.ok, true);
-      assert.deepEqual(resumed.resumed, ['a']);
+      assert.deepEqual(resumed.resumed, [], '写入步骤必须核对，不能直接复用旧文本');
       assert.equal(bindings.attempts.get('a'), 1, 'done 步骤不重跑');
       assert.equal(bindings.attempts.get('b'), 2, '失败步骤重跑');
       assert.equal(await readFile(join(workspace, '.attestkern', 'graph-runs', `${runId}.jsonl`), 'utf8').then((text) => text.length > 0), true);

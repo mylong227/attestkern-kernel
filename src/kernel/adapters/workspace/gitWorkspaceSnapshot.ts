@@ -1,12 +1,15 @@
 import { execFile } from 'node:child_process';
-import { lstat, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { lstat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
+import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { log } from '../../util/api/logging.ts';
 import { WorkspaceGuard } from '../../util/api/workspace.ts';
+import { BoundedFileObserver, ConditionalFileSet, conditionalFileSet } from '../../util/api/fileAccess.ts';
 import type { FileSnapshot } from '../../../contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
+import type { CheckpointPreview } from '../../../contracts/ports/runtime/checkpointManager/checkpointPreview.ts';
 import type { FileSnapshotEntry } from '../../../contracts/ports/tool/workspaceSnapshot/fileSnapshotEntry.ts';
 import type { WorkspaceSnapshotPort } from '../../../contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
 import type { GitWorkspaceSnapshotOptions } from "./gitWorkspaceSnapshot/gitWorkspaceSnapshotOptions.ts";
@@ -33,15 +36,18 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
   public readonly name = 'git';
 
   /** 单文件默认上限：2 MiB（超过即 skipped，不进入 JSON/内存）。 */
-  public static readonly DEFAULT_MAX_FILE_BYTES = 2 * 1024 * 1024;
+  public static readonly DEFAULT_MAX_FILE_BYTES = ConditionalFileSet.MAX_FILE_BYTES;
 
   /** 单次快照默认总预算：32 MiB。 */
-  public static readonly DEFAULT_MAX_TOTAL_BYTES = 32 * 1024 * 1024;
+  public static readonly DEFAULT_MAX_TOTAL_BYTES = ConditionalFileSet.MAX_TOTAL_BYTES;
 
   /** 生效单文件上限（构造时归一化，非正/非有限回落默认）。 */
   private readonly maxFileBytes: number;
   /** 生效单快照总预算（构造时归一化，非正/非有限回落默认）。 */
   private readonly maxTotalBytes: number;
+  private readonly files = new BoundedFileObserver();
+  /** null 仅授予本实例刚捕获的不可变原件。预览开始即撤销，失败也不能退回无条件覆盖。 */
+  private readonly restoreProofs = new WeakMap<FileSnapshot, string | null>();
 
   /**
    * @param options 单文件/总量上限（缺省 2 MiB / 32 MiB）。
@@ -61,10 +67,11 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
    * @param root 工作树根目录（须为 git 仓库，否则抛错）。
    * @returns 含根绝对路径与逐文件条目的快照（content 为回滚目标内容，null 表示回滚时删除）。
    */
-  public async capture(root: string): Promise<FileSnapshot> {
+  public async capture(root: string, mode?: 'checkpoint'): Promise<FileSnapshot> {
     // 校验为 git 仓库（非仓库则下面的命令会抛错，fail-closed）。
     await this.git(['rev-parse', '--is-inside-work-tree'], root);
-    const porcelain = await this.git(['status', '--porcelain', '-z'], root);
+    const porcelain = await this.git(['status', '--porcelain', '-z', '--untracked-files=all'], root);
+    const workspaceIdentity = await conditionalFileSet.identity(root);
     const context: CaptureContext = {
       root,
       budget: {
@@ -74,8 +81,100 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
       },
       guard: new WorkspaceGuard(root),
     };
-    const entries = await this.parsePorcelain(porcelain, context);
-    return { root: resolve(root), entries };
+    const entries = await this.parsePorcelain(porcelain, context, mode);
+    if (workspaceIdentity !== await conditionalFileSet.identity(root)) {
+      throw new AttestError(ErrorCode.CONFLICT, '捕获快照期间暂存区已变化');
+    }
+    const snapshot = Object.freeze({
+      root: resolve(root), entries: Object.freeze(entries.map(entry => Object.freeze(entry))), workspaceIdentity,
+    });
+    this.restoreProofs.set(snapshot, null);
+    return snapshot;
+  }
+
+  /** 不额外落盘整个仓库。仅对最初干净且索引未变的路径读取索引原文。 */
+  public async restoreTargets(root: string, snapshot: FileSnapshot): Promise<FileSnapshot> {
+    if (!snapshot.workspaceIdentity || snapshot.workspaceIdentity !== await conditionalFileSet.identity(root)) {
+      throw new AttestError(ErrorCode.CONFLICT, '缺少原始工作区证明或暂存区已经改变');
+    }
+    const entries = [...snapshot.entries];
+    const known = new Set(entries.map(item => item.relPath));
+    const dirty = await this.git(['diff', '--name-only', '--no-renames', '--no-ext-diff', '-z', '--'], root);
+    const untracked = await this.git(['ls-files', '--others', '--exclude-standard', '-z'], root);
+    const budget = { maxFileBytes: this.maxFileBytes, maxTotalBytes: this.maxTotalBytes, usedBytes: 0 };
+    for (const list of [{ files: dirty, tracked: true }, { files: untracked, tracked: false }]) {
+      for (const path of list.files.split('\0')) {
+        if (!path || known.has(path) || /^\.attestkern(?:-checkpoints)?\//iu.test(path)) continue;
+        if (entries.length >= 4096 || path.includes('\ufffd')) {
+          throw new AttestError(ErrorCode.LIMIT_EXCEEDED, '恢复范围过大或路径无法解码');
+        }
+        known.add(path);
+        entries.push(list.tracked
+          ? this.captureBytes(path, await this.gitBytes(['show', ':' + path], root), budget)
+          : { relPath: path, content: null });
+      }
+    }
+    return { ...snapshot, entries };
+  }
+
+  /** 只展示历史快照内记录的意图。缺失、冲突与无法读取必须分开处理。 */
+  public async preview(root: string, snapshot: FileSnapshot): Promise<CheckpointPreview['entries']> {
+    this.restoreProofs.delete(snapshot);
+    const proof = await conditionalFileSet.capture(root, snapshot).then(result => result.proof, () => undefined);
+    const guard = new WorkspaceGuard(root);
+    const results: Array<CheckpointPreview['entries'][number]> = [];
+    const seen = new Set<string>();
+    let remaining = this.maxTotalBytes;
+    for (const entry of snapshot.entries) {
+      const path = entry.relPath;
+      const key = resolve(root, path).toLowerCase();
+      if (!path || seen.has(key) || resolve(snapshot.root) !== resolve(root)
+        || !guard.isInside(path) || await this.hasLinkInPath(root, path)) {
+        results.push({ path, action: 'conflict' });
+        continue;
+      }
+      seen.add(key);
+      if (entry.skipped) {
+        results.push({ path, action: 'skipped' });
+        continue;
+      }
+      let observed = false;
+      try {
+        const full = guard.resolveSafe(path);
+        const info = await lstat(full, { bigint: true });
+        observed = true;
+        if (!info.isFile() || info.nlink !== 1n) {
+          results.push({ path, action: 'conflict' });
+        } else if (info.size > this.maxFileBytes || info.size > remaining) {
+          results.push({ path, action: 'skipped' });
+        } else if (entry.content === null) {
+          results.push({ path, action: 'would-delete' });
+        } else {
+          const expectedSize = Buffer.byteLength(entry.content, entry.encoding ?? 'utf8');
+          const charge = Math.max(Number(info.size), expectedSize);
+          if (charge > this.maxFileBytes || charge > remaining) {
+            results.push({ path, action: 'skipped' });
+            continue;
+          }
+          remaining -= charge;
+          const bytes = await this.files.read(full, info, charge);
+          if (!bytes || await this.hasLinkInPath(root, path)) {
+            results.push({ path, action: 'conflict' });
+            continue;
+          }
+          const matches = bytes.equals(Buffer.from(entry.content, entry.encoding ?? 'utf8'));
+          results.push({ path, action: matches ? 'keep' : 'would-write' });
+        }
+      } catch (error) {
+        const missing = !observed && (error as NodeJS.ErrnoException).code === 'ENOENT';
+        results.push({ path, action: missing ? (entry.content === null ? 'keep' : 'would-write') : 'conflict' });
+      }
+    }
+    if (proof && results.every((result, index) => result.action !== 'conflict'
+      && (result.action !== 'skipped' || snapshot.entries[index]?.skipped))) {
+      this.restoreProofs.set(snapshot, proof);
+    }
+    return results;
   }
 
   /** 解析 `git status --porcelain -z` 输出为文件快照条目。
@@ -86,6 +185,7 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
   private async parsePorcelain(
     porcelain: string,
     context: CaptureContext,
+    mode?: 'checkpoint',
   ): Promise<FileSnapshotEntry[]> {
     if (porcelain.length === 0) {
       return [];
@@ -120,7 +220,8 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
       if (relPath.length === 0) continue;
       // 删除：快照时刻文件已不在磁盘，回滚目标为 HEAD 版本（重建）；其余状态优先捕获
       // 快照时刻磁盘上的实际内容（读不到再回退 HEAD）。
-      entries.push(await this.entryFor(context, relPath, 'head'));
+      if (mode && /^\.attestkern(?:-checkpoints)?\//iu.test(relPath)) continue;
+      entries.push(await this.entryFor(context, relPath, mode ? 'delete' : 'head'));
     }
     return entries;
   }
@@ -161,7 +262,7 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
         log.warn('workspace.snapshot.capture.symlink_skipped', { root: context.root, relPath });
         return GitWorkspaceSnapshot.skipped(relPath, 'symbolic-link');
       }
-      const info = await lstat(full);
+      const info = await lstat(full, { bigint: true });
       if (!info.isFile()) {
         return GitWorkspaceSnapshot.skipped(relPath, 'not-a-regular-file');
       }
@@ -171,8 +272,15 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
           `too-large: ${String(info.size)} bytes > ${String(context.budget.maxFileBytes)}`,
         );
       }
-      return this.captureBytes(relPath, await readFile(full), context.budget);
-    } catch {
+      const bytes = await this.files.read(full, info, context.budget.maxFileBytes);
+      if (!bytes || await this.hasLinkInPath(context.root, relPath)) {
+        return GitWorkspaceSnapshot.skipped(relPath, 'file-changed-or-linked');
+      }
+      return this.captureBytes(relPath, bytes, context.budget);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        return GitWorkspaceSnapshot.skipped(relPath, 'unreadable');
+      }
       if (missing === 'delete') {
         return { relPath, content: null };
       }
@@ -238,51 +346,32 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
    * 既能写到区外，又会把链接实体化成普通文件（改坏现场）。现在：词法 + `WorkspaceGuard`
    * realpath 双遏制；目标本身是链接时**明确拒绝**并告警（保留现场，不跟写）。
    * @param root 工作树根目录。
-   * @param snapshot 先前 {@link capture} 产出的快照（仅手术式覆盖/删除其中列出的文件）。
+   * @param snapshot 本实例捕获的原件，其他来源或复制的快照必须重新预览或提供明确前像。
    *
    * @returns 无返回值。
    */
-  public async restore(root: string, snapshot: FileSnapshot): Promise<void> {
-    const rootNorm = resolve(root);
-    const guard = new WorkspaceGuard(rootNorm);
-    let escaped = 0;
-    let linked = 0;
+  public async restore(
+    root: string, snapshot: FileSnapshot, expected?: FileSnapshot & { readonly identity: string },
+  ): Promise<void> {
+    if (expected) return conditionalFileSet.replace(root, snapshot, expected);
+    // 显式低层还原兼容旧调用方；日志回滚一律提供逐文件前置条件。
+    const proof = this.restoreProofs.get(snapshot);
+    this.restoreProofs.delete(snapshot);
+    const guard = new WorkspaceGuard(root);
+    const entries: FileSnapshotEntry[] = [];
     for (const entry of snapshot.entries) {
-      // 跳过的条目 = 没有安全捕获，不能当成删除（那会毁掉现场）。
-      if (entry.skipped === true) {
-        continue;
-      }
-      try {
-        guard.resolveSafe(entry.relPath);
-      } catch (error) {
-        escaped += 1;
-        log.warn('workspace.snapshot.restore.escaped', {
-          root: rootNorm,
-          relPath: entry.relPath,
-          error: ErrorMessage.of(error),
-        });
-        continue;
-      }
-      const full = resolve(rootNorm, entry.relPath);
-      if (await this.hasLinkInPath(rootNorm, entry.relPath)) {
-        linked += 1;
-        log.warn('workspace.snapshot.restore.symlink_skipped', { root: rootNorm, relPath: entry.relPath });
-        continue;
-      }
-      if (entry.content === null) {
-        await rm(full, { force: true });
-        continue;
-      }
-      await mkdir(dirname(full), { recursive: true });
-      const bytes =
-        entry.encoding === 'base64'
-          ? Buffer.from(entry.content, 'base64')
-          : Buffer.from(entry.content, 'utf8');
-      await writeFile(full, bytes);
+      if (entry.skipped || !guard.isInside(entry.relPath) || await this.hasLinkInPath(root, entry.relPath)) continue;
+      entries.push(entry);
     }
-    if (escaped > 0 || linked > 0) {
-      log.warn('workspace.snapshot.restore.skipped', { root: rootNorm, escaped, linked });
+    if (!entries.length) return;
+    const target = { ...snapshot, entries };
+    const before = await conditionalFileSet.capture(root, target);
+    const changes = conditionalFileSet.changes(before.files, before.files, target);
+    if (!changes.target.entries.length) return;
+    if (proof !== null && proof !== before.proof) {
+      throw new AttestError(ErrorCode.CONFLICT, '回滚预览缺失或过期，拒绝覆盖外部编辑');
     }
+    await conditionalFileSet.replace(root, changes.target, { ...changes.expected, identity: before.identity });
   }
 
   /**
@@ -317,10 +406,15 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
    * @param cwd 工作树目录（git 执行上下文）。
    * @returns git 标准输出文本；命令失败（含非仓库）时 reject（fail-closed）。
    */
-  private git(args: readonly string[], cwd: string): Promise<string> {
+  /** 包含已跟踪与未忽略的新文件，使用 NUL 分隔，禁用仓库钩子。 */
+  public async manifest(root: string, signal?: AbortSignal): Promise<string> {
+    return this.git(['ls-files', '--cached', '--others', '--exclude-standard', '-z'], root, signal);
+  }
+
+  private git(args: readonly string[], cwd: string, signal?: AbortSignal): Promise<string> {
     return new Promise((resolvePromise, reject) => {
       execFile('git', [...GitWorkspaceSnapshot.HARDENING, ...args], {
-        cwd,
+        cwd, signal,
         maxBuffer: 64 * 1024 * 1024,
         env: GitWorkspaceSnapshot.gitEnv(),
       }, (err, stdout) => {

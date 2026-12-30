@@ -5,11 +5,13 @@
  *  - R3-U6：子代工具视图是**装饰后**端口，`lastFailure` 透明转发。
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { WorkflowRunner } from '../../src/kernel/composition/workflowRunner.ts';
+import { WriteFileTool } from '../../src/kernel/adapters/tool/fs/writeFileTool.ts';
 import { ConfigSnapshotComposer } from '../../src/kernel/composition/configSnapshotComposer.ts';
 import { KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
 import { ENV } from '../../src/contracts/ports/config/envName.ts';
@@ -42,6 +44,41 @@ const factoryPortsOf = (workspaceRoot: string, sandbox: unknown): SubagentPortsS
     spiller: { apply: async (_tool: string, result: unknown) => result },
     longTermMemory: undefined,
   }) as unknown as SubagentPortsShape;
+
+test('内置工作流失败时，子代理凭据同时恢复声明文件与自动备份', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'workflow-write-'));
+  const file = join(root, 'a.txt');
+  try {
+    writeFileSync(file, 'base');
+    const write = new WriteFileTool(root);
+    let sent = false;
+    let actual = '';
+    const runner = new WorkflowRunner({
+      ...factoryPortsOf(root, { name: 'allow', check: async () => ({ allowed: true }) }),
+      maxSteps: 4, goalMaxIterations: 1,
+      tools: { name: 'files', list: () => [write.definition], execute: async (call, context) => {
+        const result = await write.handle(call, context);
+        actual = readFileSync(file, 'utf8');
+        return result;
+      } },
+      model: { name: 'workflow-fixture', generate: async () => {
+        if (sent) throw new Error('after write');
+        sent = true;
+        return { toolCalls: [{ id: 'write', name: 'write_file', arguments: { path: './a.txt', content: 'agent' } }] };
+      } },
+    });
+    const result = await runner.run({ name: 'rollback', steps: [
+      { id: 'a', prompt: 'write', tools: ['write_file'], writes: ['a.txt'], rollbackOnFailure: true },
+    ] });
+    assert.equal(actual, 'agent', JSON.stringify(result.steps));
+    assert.equal(result.ok, false);
+    assert.equal(result.steps[0]?.rollback?.restored, 2, JSON.stringify(result.steps));
+    assert.equal(readFileSync(file, 'utf8'), 'base');
+    assert.equal(existsSync(file + '.bak'), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test('子代理在安装失败和正常关闭时都保留父级存储', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-subagent-ports-'));

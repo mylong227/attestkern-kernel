@@ -1,4 +1,5 @@
 /** 本地上游与内部装配夹具验证代理集成，公开契约扫描另由 contract 目录承担。 */
+import { TrustedCommandSandbox } from '../fixtures/trustedCommandSandbox.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createServer, request, type Server } from 'node:http';
 import { connect } from 'node:net';
@@ -54,7 +55,7 @@ describe('代理转发与证据', () => {
     const root = mkdtempSync(join(cache, 'egress-root-')); cleanup.push(async () => rmSync(root, { recursive: true, force: true }));
     const server = createServer((req, res) => { res.statusCode = req.headers.authorization === 'Bearer proxy-only' ? 200 : 401; res.end('accepted'); }); const port = await listen(server);
     const storage = new MemoryStorage();
-    const kernel = await KernelEnv.withSnapshot({ [ENV.home]: join(root, 'home'), [ENV.egressProxy]: '1' }, () => AttestKernel.create({ workspaceRoot: root, storage, model: { name: 'done', generate: async () => ({ text: 'done' }) }, sandbox: new PassthroughSandbox(), workbench: false, receipts: { issuerId: 'egress-test' }, config: { ssrfPolicy: { networkEgress: { allowedHosts: ['127.0.0.1'], blockPrivateRanges: false, injectCredentials: { '127.0.0.1': { authorization: 'Bearer proxy-only' } } } } } }));
+    const kernel = await KernelEnv.withSnapshot({ [ENV.home]: join(root, 'home'), [ENV.egressProxy]: '1' }, () => AttestKernel.create({ workspaceRoot: root, storage, model: { name: 'done', generate: async () => ({ text: 'done' }) }, minimumIsolation: TrustedCommandSandbox.policy, sandbox: new TrustedCommandSandbox(new PassthroughSandbox(), root), workbench: false, receipts: { issuerId: 'egress-test' }, config: { ssrfPolicy: { networkEgress: { allowedHosts: ['127.0.0.1'], blockPrivateRanges: false, injectCredentials: { '127.0.0.1': { authorization: 'Bearer proxy-only' } } } } } }));
     cleanup.push(() => kernel.close());
     expect(kernel.capabilities().egress).toBe('proxy');
     const result = await kernel.runtime.tools.execute({ id: 'shell-proxy', name: 'shell', arguments: { command: `curl --silent --fail --max-time 3 http://127.0.0.1:${port}/` } }, { sessionId: 'egress-shell', workspaceRoot: root });

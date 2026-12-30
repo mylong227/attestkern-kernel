@@ -10,6 +10,20 @@ export interface AttestKernelCapabilities {
   readonly planMode: boolean;
   readonly approvals: string;
   readonly sandbox: string;
+  /** 运行时只读观测，不启动模型、命令或外部服务。 */
+  readonly readiness?: {
+    readonly model: 'mock' | 'configured-unprobed';
+    readonly storage: 'memory' | 'configured-unprobed';
+    readonly commands: 'no-wrapper' | 'policy-denied' | 'requires-approval-check';
+    readonly verification: 'disabled' | 'no-independent-counts' | 'reporter-configured';
+    readonly isolation?: {
+      readonly trust: 'trusted' | 'untrusted' | 'unknown';
+      readonly policyVersion: string;
+      readonly required: readonly string[];
+      readonly missing: readonly string[];
+      readonly satisfied: boolean;
+    };
+  };
   /** 已配置客户端的出口档位；none 不代表 OS 级网络封锁。 */
   readonly egress: 'proxy' | 'blocked' | 'none';
   /** 网络出口隔离的机器可读能力自述（区分硬阻断/代理强制/仅建议）。 */

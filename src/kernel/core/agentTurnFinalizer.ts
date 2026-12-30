@@ -140,6 +140,7 @@ export class AgentTurnFinalizer {
       }
       // 回合结束：本会话文档重新进入检索索引的可淘汰集合。
       this.runtime.retrieval.releaseSession?.(sessionId);
+      this.runtime.tools?.releaseVerification?.(sessionId);
       // 回合结束：技能预授权（R7）**一轮即失效**——`SessionInjector` 已按本回合 prompt 重新登记，
       // 不清就会让某回合注入过的技能在整个会话里持续免审批（任务早已转向，旧授权还挂着）。
       // 放在 finally 收尾的公共路径上：成功、失败、挂起三种回合出口都会走到这里。
@@ -152,13 +153,13 @@ export class AgentTurnFinalizer {
    * @param sessionId 触发本轮进化的会话 ID，仅用于结构化日志关联。
    * @returns 无返回值。
    */
-  public async runEvolutionIfEnabled(sessionId: string): Promise<void> {
+  public async runEvolutionIfEnabled(sessionId: string, turn?: { turnId: string; signal: AbortSignal }): Promise<void> {
     const evo: EvolutionController | undefined = this.runtime.evolution;
     if (evo === undefined || !evo.autoRun) {
       return;
     }
     try {
-      const verdicts = await evo.cycle();
+      const verdicts = await (this.runtime.evolutionCycle?.(sessionId, turn) ?? evo.cycle());
       const promoted = verdicts.filter((v) => v.promoted).length;
       const budget = evo.budgetUsed();
       this.diagnostics?.info('evolution.cycle', {

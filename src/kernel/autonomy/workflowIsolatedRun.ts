@@ -3,6 +3,7 @@ import type { SubagentExecutionPorts } from '../../contracts/ports/subagent/suba
 import { log } from '../util/api/logging.ts';
 import { EffectExecutor } from '../core/api/workflow.ts';
 import type { WorkflowIsolatedRunOptions } from "./workflowIsolatedRun/workflowIsolatedRunOptions.ts";
+import type { WorkflowIntegration } from './workflowIsolation/workflowIntegration.ts';
 import { WorkflowIsolationCreator } from './workflowIsolation/workflowIsolationCreator.ts';
 import { WorkflowRunner, type WorkflowRunnerOptions } from './workflowRunner.ts';
 import type { WorkflowDef } from '../../contracts/ports/autonomy/workflowDef.ts';
@@ -42,8 +43,8 @@ export class WorkflowIsolatedRun {
         async () => undefined,
       );
     };
-    return await WorkflowIsolatedRun.run(
-      { isolate: true, repoRoot: ports.workspaceRoot, guard },
+    const result = await WorkflowIsolatedRun.run(
+      { isolate: true, repoRoot: ports.workspaceRoot, guard, verifyIntegration: options.verifyIntegration },
       async (root) => {
         const runner = new WorkflowRunner({
           ...ports,
@@ -54,18 +55,19 @@ export class WorkflowIsolatedRun {
         return await runner.run(def);
       },
     );
+    return result.integration?.ok === false ? { ...result, blackboard: {} } : result;
   }
 
   /**
    * 在隔离（或非隔离）工作区里执行一次运行。
    * @param options 隔离开关、主仓根与可选提交门禁。
    * @param body 运行体（收到本次应使用的工作区根）。
-   * @returns 运行结果（原样透传）。
+   * @returns 隔离步骤与父树验收全部通过才交付。
    */
   public static async run<T extends { readonly ok: boolean }>(
     options: WorkflowIsolatedRunOptions,
     body: (root: string) => Promise<T>,
-  ): Promise<T> {
+  ): Promise<Omit<T, 'ok'> & { readonly ok: boolean; readonly integration?: WorkflowIntegration }> {
     const isolation = options.isolate
       ? new WorkflowIsolationCreator().create(options.repoRoot)
       : undefined;
@@ -74,8 +76,10 @@ export class WorkflowIsolatedRun {
       if (isolation !== undefined) {
         if (result.ok) {
           // 提交前逐路径门禁：拒绝即抛错，finally 负责丢弃 worktree，主工作区零改动。
-          if (options.guard !== undefined) await options.guard(isolation.changedPaths());
-          isolation.commit();
+          const paths = isolation.changedPaths();
+          await options.guard?.(paths);
+          const integration = await isolation.commit(options.verifyIntegration);
+          return { ...result, ok: integration.ok, integration };
         } else {
           isolation.discard();
         }

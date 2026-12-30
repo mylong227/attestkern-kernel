@@ -10,7 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, test } from 'vitest';
 
 import type { ModelOutput, ModelPort, ModelRequest } from '../../../../src/contracts/ports/model/model.ts';
@@ -258,6 +258,58 @@ describe('WorkflowRunLog', () => {
 });
 
 describe('WorkflowIsolation / WorkflowIsolatedRun', () => {
+  test.each(['missing', 'incompatible', 'compatible', 'conflict', 'changed-during-check'])(
+    '合并后父树独立验收，未交付时保留补丁与失败上下文 %s', async mode => {
+      const repo = await workspaceOf('wf-integrated-');
+      const supports = async (root: string): Promise<boolean> => {
+        const versions: number[] = JSON.parse(await readFile(join(root, 'api.json'), 'utf8'));
+        return versions.includes(Number(await readFile(join(root, 'client.txt'), 'utf8')));
+      };
+      try {
+        initGitRepo(repo);
+        await writeFile(join(repo, 'api.json'), '[1,2]');
+        commitFile(repo, 'client.txt', '1');
+        await writeFile(join(repo, 'api.json'), mode === 'compatible' || mode === 'changed-during-check' ? '[1,2,3]' : '[1]');
+        if (mode === 'conflict') await writeFile(join(repo, 'client.txt'), '01');
+        assert.equal(await supports(repo), true);
+        let checks = 0;
+        const out = await WorkflowIsolatedRun.run({
+          isolate: true, repoRoot: repo,
+          verifyIntegration: mode === 'missing' ? undefined : async root => {
+            checks++;
+            assert.equal(root, repo);
+            const ok = await supports(root);
+            if (mode === 'changed-during-check') await writeFile(join(root, 'client.txt'), '3');
+            return ok;
+          },
+        }, async root => {
+          await writeFile(join(root, 'client.txt'), '2');
+          assert.equal(await supports(root), true);
+          return { ok: true };
+        });
+        assert.equal(out.ok, mode === 'compatible');
+        assert.equal(checks, mode === 'conflict' || mode === 'missing' ? 0 : 1);
+        assert.ok(out.integration?.baseline);
+        if (!out.ok) {
+          const path = out.integration?.patchPath;
+          assert.ok(path);
+          assert.match(await readFile(path, 'utf8'), /client.txt/u);
+          const context = JSON.parse(await readFile(join(dirname(path), 'integration.json'), 'utf8'));
+          assert.equal(context.state, mode === 'missing' ? 'requires-verification' :
+            mode === 'conflict' ? 'apply-failed' : 'verification-failed');
+          assert.equal(context.baseline, out.integration.baseline);
+          await rm(dirname(path), { recursive: true, force: true });
+        } else {
+          assert.equal(out.integration.state, 'verified');
+          assert.ok(out.integration.revision);
+          assert.notEqual(out.integration.revision, out.integration.baseline);
+        }
+        if (mode === 'missing' || mode === 'conflict') assert.equal(await supports(repo), true);
+        if (mode === 'incompatible') assert.equal(await supports(repo), false);
+      } finally { await rm(repo, { recursive: true, force: true }); }
+    }, 120_000,
+  );
+
   test('隔离运行：成功提交回主仓、失败丢弃、门禁拒绝即丢弃', async () => {
     const repo = await workspaceOf('attestkern-cov-g-iso-');
     try {

@@ -183,7 +183,9 @@ export class LongHorizonStateStore {
     if (path === undefined) {
       throw new AttestError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `features.json 路径越界（fail-closed）`);
     }
-    atomicFileWriter.writeSync(path, `${JSON.stringify(data, null, 2)}\n`);
+    // 命令及参数仅来自宿主，旧清单再次写入时也不保留。
+    const publicData = { ...data, verifyCommand: undefined };
+    atomicFileWriter.writeSync(path, `${JSON.stringify(publicData, null, 2)}\n`);
   }
 
   /**

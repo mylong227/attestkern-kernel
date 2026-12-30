@@ -16,7 +16,6 @@ import type {
 } from '../../contracts/ports/model/model.ts';
 import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
 import type { EventFactory } from './eventFactory.ts';
-import { ArrayAt } from '../../foundation/arrayAt.ts';
 import type { HostLogger } from '../../contracts/ports/host/hostLogger.ts';
 import { SessionRetrievalIndex } from './sessionRetrievalIndex.ts';
 
@@ -216,6 +215,12 @@ export class SessionRecorder {
     return this.record(this.eventFactory.turnDiff(this.sid, diff));
   }
 
+  public turnVerification(facts: Parameters<EventFactory['turnVerification']>[1]): SessionEvent {
+    return this.record(this.eventFactory.turnVerification(this.sid, {
+      ...facts, turnId: this.turnId,
+    }));
+  }
+
   /**
    * 记录回合挂起（R1 一等 interrupt/resume）：回合以挂起收尾，登记全部待裁决项。
    *
@@ -283,17 +288,17 @@ export class SessionRecorder {
    
    * @returns 无返回值。
    */
+  private turnId = 'unstarted';
+
+  public get verificationTurnId(): string {
+    return this.turnId;
+  }
+
   public markTurnStart(): void {
+    this.turnId = this.log.latest()?.id ?? String(this.eventSeq);
     // 2026-11-11 审计 P2：收窗**前**先从全日志倒扫本回合任务文本——user 事件在
     // markTurnStart 之前落盘，收窗后窗口内不再包含它。
-    const all = this.log.all();
-    for (let i = all.length - 1; i >= 0; i--) {
-      const event = ArrayAt.at(all, i);
-      if (event.type === 'user') {
-        this.turnGoalText = (event.payload as { content?: string }).content;
-        break;
-      }
-    }
+    this.turnGoalText = this.log.lastTextOf('user');
     this.turnStartIndex = this.log.size();
   }
 
@@ -302,7 +307,7 @@ export class SessionRecorder {
    * @returns 本回合最后一条 assistant 事件的文本；本回合无助手文本时为 undefined。
    */
   public lastAssistantText(): string | undefined {
-    return this.lastTextOf('assistant');
+    return this.log.lastTextOf('assistant', this.turnStartIndex);
   }
 
   /**
@@ -313,24 +318,9 @@ export class SessionRecorder {
    * @returns 用户消息正文；本回合没有任何用户文本时为 undefined。
    */
   public lastUserText(): string | undefined {
-    return this.lastTextOf('user') ?? this.turnGoalText;
+    return this.log.lastTextOf('user', this.turnStartIndex) ?? this.turnGoalText;
   }
 
-  /**
-   * 本回合内指定角色的最近一条文本（两个公开查询共用的倒扫实现）。
-   * @param type 目标事件类型（assistant / user）。
-   * @returns 最近一条文本；本回合无该类型事件时为 undefined。
-   */
-  private lastTextOf(type: 'assistant' | 'user'): string | undefined {
-    const all = this.log.all();
-    for (let i = all.length - 1; i >= this.turnStartIndex; i--) {
-      const event = ArrayAt.at(all, i);
-      if (event.type === type) {
-        return (event.payload as { content?: string }).content;
-      }
-    }
-    return undefined;
-  }
 
   /**
    * 全部事件（上下文投影用）。

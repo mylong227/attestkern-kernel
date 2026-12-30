@@ -43,7 +43,7 @@ export class RuntimeConfigInstaller {
       ...ports,
       ssrfPolicy: policies.ssrfPolicy,
     });
-    const core = CorePortsAssembler.assembleCorePorts(partial, snapshot.execution);
+    const core = CorePortsAssembler.assembleCorePorts(partial, snapshot.execution, snapshot.minimumIsolation);
     // 预算与模型族：成本预算 → 降档桥 → 模型 → 独立审查模型（装配见 {@link budgetModelParts}）。
     const { costBudget, budgetDegrade, model, reviewerModel } =
       BudgetModelAssembler.assemble(partial, configBuilder, snapshot.costBudget);

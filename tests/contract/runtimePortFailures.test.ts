@@ -1,3 +1,4 @@
+import { TrustedCommandSandbox } from '../fixtures/trustedCommandSandbox.ts';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -19,7 +20,8 @@ const withHost = async (model: ModelPort, use: (kernel: AttestKernel) => Promise
     const kernel = await AttestKernel.create({
       workspaceRoot, model, storage: new MemoryStorage(), maxSteps: 3,
       approvals: ports?.approvals,
-      sandbox: ports?.sandbox ?? new PolicySandbox({ workspaceRoot }),
+      minimumIsolation: TrustedCommandSandbox.policy,
+      sandbox: new TrustedCommandSandbox(ports?.sandbox ?? new PolicySandbox({ workspaceRoot }), workspaceRoot),
       config: { events: new SilentEventPort(), tools: ports?.tools, toolCallTimeoutMs: 50 },
       telemetry: false, receipts: false,
     });

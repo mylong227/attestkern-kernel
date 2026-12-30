@@ -7,6 +7,10 @@ import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCo
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
 import { WorkspaceIdentity } from './workspaceIdentity.ts';
+import { WorkspaceRevision } from '../adapters/workspace/workspaceRevision.ts';
+import { SelfVerifyPolicy } from '../adapters/tool/verify/selfVerifyPolicy.ts';
+import { VerificationBudget } from '../adapters/tool/verify/verificationBudget.ts';
+import { TestEvidenceVerdict } from '../adapters/tool/verify/testEvidenceVerdict.ts';
 import { CheckpointManager } from '../adapters/storage/checkpointManager.ts';
 import { EffectJournal } from '../adapters/storage/effectJournal.ts';
 import { LongHorizonCoordinator } from '../autonomy/longHorizonCoordinator.ts';
@@ -25,6 +29,7 @@ export type { AgentResult };
 export class Agent implements AgentPort {
   public readonly steering: SteeringQueue;
   private readonly loop: AgentLoop;
+  private readonly checkpoints: CheckpointManager;
 
   public constructor(runtime: AttestRuntime, skills?: SkillRegistryPort) {
     const environment = runtime.envSnapshot ?? Object.freeze({ ...(runtime.host?.env.current() ?? {}) });
@@ -57,7 +62,24 @@ export class Agent implements AgentPort {
       // 日志永不删除 ⇒ 该会话此后每次 resume 都在开场失败（只能手工删日志）。
       ...(runtime.workspaceSnapshot !== undefined ? { snapshotter: runtime.workspaceSnapshot } : {}),
     });
+    this.checkpoints = autoCheckpoints;
+    const taskRevision = new WorkspaceRevision();
     const longHorizon = new LongHorizonCoordinator({
+      withBudget: new VerificationBudget(Date.now, runtime.storage).additional(sections.workspace.workspaceRoot, {
+        cooldownMs: sections.tools.selfVerify?.cooldownMs ?? SelfVerifyPolicy.DEFAULT_COOLDOWN_MS,
+        maxRunsPerSession: sections.tools.selfVerify?.maxRunsPerSession ?? SelfVerifyPolicy.DEFAULT_MAX_RUNS_PER_SESSION,
+      }),
+      observeRevision: signal => taskRevision.observe(sections.workspace.workspaceRoot, signal),
+      evidence: {
+        commandId: command => TestEvidenceVerdict.commandId(command),
+        assess: (outcome, before, after) => {
+          const verdict = TestEvidenceVerdict.of(outcome.command, outcome.output);
+          return {
+            verification: verdict.summarize(outcome, { source: 'turn-end', before, after, narrowed: false }),
+            blocker: verdict.blocker(),
+          };
+        },
+      },
       workspaceRoot: sections.workspace.workspaceRoot,
       verificationRunner: runtime.verificationRunner,
       // 阶段4-d-5：生效环境取注入快照（envSnapshot / 宿主端口），core 不再自行读进程 env。
@@ -76,6 +98,11 @@ export class Agent implements AgentPort {
       assemble: AgentStepAssembler.assemble,
     });
     this.steering = this.loop.steering;
+  }
+
+  /** 只读预览，不执行回滚。 */
+  public previewRollback(sessionId: string, label?: string) {
+    return this.checkpoints.preview(sessionId, label);
   }
 
   public cancelCurrentRun(

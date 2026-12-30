@@ -6,7 +6,9 @@ import { runtimeLimits } from '../../util/runtimeLimits.ts';
 import type { SubagentPortSeed } from '../../../contracts/ports/config/subagentPortSeed.ts';
 import type { ExtraTool } from '../../../contracts/ports/tool/extraTool.ts';
 import { ShellTestCommandRunner } from '../../adapters/tool/verify/shellTestCommandRunner.ts';
+import { VerificationBudget } from '../../adapters/tool/verify/verificationBudget.ts';
 import type { SelfVerifyWiring } from '../../adapters/tool/verify/selfVerifyingToolPort/selfVerifyWiring.ts';
+import type { VerificationReporter } from '../../../contracts/ports/runtime/verificationReporter.ts';
 import type { ToolPackage } from '../../adapters/tool/toolPackage.ts';
 import { ToolPackageInstaller } from '../../adapters/tool/toolPackageInstaller.ts';
 import { AgentTools } from './agentTools.ts';
@@ -33,7 +35,9 @@ export class BuiltinTools {
     options: {
       readonly extraTools?: readonly ExtraTool[] | undefined;
       readonly deferredTools?: readonly string[] | undefined;
-      readonly verification?: Pick<SelfVerifyWiring, 'policy' | 'verdictPredictor' | 'verdictMode' | 'verdictTrace'> | undefined;
+      readonly verification?: (Pick<SelfVerifyWiring, 'configuredCommand' | 'policy' | 'verdictPredictor' | 'verdictMode' | 'verdictTrace'> & {
+        readonly reporter?: VerificationReporter | undefined;
+      }) | undefined;
     } = {},
   ): DefaultToolsResult {
     const registry = new RegistryToolPort();
@@ -56,7 +60,8 @@ export class BuiltinTools {
     if (options.verification !== undefined) {
       packages.push(WriteChecks.verification(seed.workspaceRoot, {
         ...options.verification,
-        runner: new ShellTestCommandRunner(seed.sandbox, ExecutionTools.gate(seed)),
+        budget: new VerificationBudget(Date.now, seed.storage),
+        runner: new ShellTestCommandRunner(seed.sandbox, ExecutionTools.gate(seed), { reporter: options.verification.reporter }),
       }));
     }
     const port = new ToolPackageInstaller(registry).install(packages);

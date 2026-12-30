@@ -112,6 +112,116 @@ test('RoutineScheduler：interval 到期、跨 scope 隔离与持久化', () => 
   }
 });
 
+test.each(['disabled', 'edited', 'reenabled'] as const)('排队期间变更配置使旧认领失效，不消耗尝试次数：%s', async mode => {
+  const root = mkdtempSync(join(tmpdir(), 'routine-queued-'));
+  try {
+    const path = join(root, 'routines.json');
+    const scheduler = new RoutineScheduler(path, { concurrency: 1 });
+    const editor = new RoutineScheduler(path);
+    const task: Routine = { name: 'waiting', prompt: 'old', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 } };
+    scheduler.add({ ...task, name: 'first' });
+    scheduler.add(task);
+    const calls: string[] = [];
+    await scheduler.tick(async routine => {
+      calls.push(routine.name);
+      if (routine.name !== 'first') return;
+      if (mode === 'edited') editor.add({ ...task, prompt: 'new' });
+      else editor.add({ ...task, enabled: false });
+      if (mode === 'reenabled') editor.add(task);
+    });
+    assert.deepEqual(calls, ['first']);
+    const [first, queued] = editor.list();
+    assert.ok(first?.lastRun);
+    assert.equal(queued?.lastRun, undefined);
+    assert.equal(queued?.lastAttempt, undefined);
+    assert.equal(queued?.attemptCount, undefined);
+    assert.equal(queued?.reconcileRequired, undefined);
+    assert.equal(queued?.leaseId, undefined);
+    if (mode === 'disabled') {
+      assert.equal(queued?.enabled, false);
+      assert.deepEqual(editor.runDue(), []);
+      editor.add(task);
+    }
+    await editor.tick(async routine => { calls.push(routine.prompt); });
+    assert.deepEqual(calls, ['first', mode === 'edited' ? 'new' : 'old']);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test.each(['disabled', 'edited', 'reenabled'] as const)('派发后变更配置保留原尝试对账，不能把旧结果写给新任务：%s', async mode => {
+  const root = mkdtempSync(join(tmpdir(), 'routine-inflight-'));
+  try {
+    const path = join(root, 'routines.json');
+    const scheduler = new RoutineScheduler(path);
+    const editor = new RoutineScheduler(path);
+    const task: Routine = { name: 'active', prompt: 'old', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 } };
+    scheduler.add(task);
+    let attempt: string | undefined;
+    await scheduler.tick(async routine => {
+      attempt = routine.attemptId;
+      if (mode === 'edited') editor.add({ ...task, schedule: { kind: 'interval', minutes: 5 } });
+      else editor.add({ ...task, enabled: false });
+      if (mode === 'reenabled') editor.add(task);
+    });
+    const [pending] = scheduler.list();
+    assert.ok(attempt);
+    assert.equal(pending?.attemptId, attempt);
+    assert.ok(pending?.reconcileRequired?.includes(attempt));
+    assert.equal(pending?.lastRun, undefined);
+    assert.equal(pending?.leaseId, undefined);
+    assert.equal(pending?.enabled, mode === 'disabled' ? false : undefined);
+    assert.deepEqual(scheduler.runDue(), []);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('旧写入者改参却保留租约时，派发和结算仍核对配置', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'routine-revision-'));
+  try {
+    const path = join(root, 'routines.json');
+    const scheduler = new RoutineScheduler(path, { concurrency: 1 });
+    for (const name of ['active', 'waiting']) {
+      scheduler.add({ name, prompt: 'old', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 } });
+    }
+    const calls: string[] = [];
+    await scheduler.tick(async routine => {
+      calls.push(routine.name);
+      const routines = scheduler.list().map(item => ({ ...item, prompt: 'new' }));
+      writeFileSync(path, JSON.stringify({ routines }));
+    });
+    assert.deepEqual(calls, ['active']);
+    const [active, waiting] = scheduler.list();
+    assert.equal(active?.lastRun, undefined);
+    assert.ok(active?.reconcileRequired);
+    assert.equal(waiting?.leaseId, undefined);
+    assert.equal(waiting?.lastAttempt, undefined);
+    await scheduler.tick(async routine => { calls.push(routine.name, routine.prompt); });
+    assert.deepEqual(calls, ['active', 'waiting', 'new']);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('租约到期后不提交任务结果，也不派发仍在排队的任务', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'lease-expiry-'));
+  const scheduler = new RoutineScheduler(join(root, 'routines.json'), { leaseMs: 1_000, concurrency: 1 });
+  for (const name of ['first', 'waiting']) {
+    scheduler.add({ name, prompt: 'inert', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 } });
+  }
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    const calls: string[] = [];
+    await scheduler.tick(async routine => {
+      calls.push(routine.name);
+      vi.setSystemTime(routine.leaseUntil! + 1);
+    });
+    assert.deepEqual(calls, ['first']);
+    for (const item of scheduler.list()) {
+      assert.equal(item.lastRun, undefined);
+      assert.ok(item.reconcileRequired);
+    }
+  } finally {
+    vi.useRealTimers();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('RoutineScheduler：cron 使用显式时区且非法时区不触发', () => {
   assert.equal(
     RoutineScheduler.matchesCron('0 9 * * *', new Date('2026-12-14T09:00:00.000Z'), 'UTC'),

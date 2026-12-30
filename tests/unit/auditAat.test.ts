@@ -408,3 +408,16 @@ test('AAT 复核：畸形外部记录（缺 actionDetail / null 项）返回问�
   assert.equal(verdict.ok, false);
   assert.ok(verdict.problems.some((problem) => problem.code === 'MISSING_FIELD'));
 });
+
+test('验证生命周期投影仅携带回合摘要，保留失败与次数，不暴露文件内容', () => {
+  const { records } = AatExporter.build([{
+    id: 'v1', type: 'turn_verification', sessionId: 's', seq: 1, timestamp: AT,
+    payload: { schemaVersion: 1, turnId: 'turn', phase: 'exception', changes: [{ path: 'not-for-export' }],
+      verification: { state: 'cancelled', attemptId: 'attempt', remainingRuns: 0 } },
+  }], { agentId: 'urn:agent:test', agentVersion: '1', principal: 'alice', trustLevel: 'L1', now: new Date(AAT_CLOSE) });
+  const record = records.find(item => item.actionDetail['event'] === 'turn_verification');
+  assert.equal(record?.outcome, 'failure');
+  assert.equal(record?.actionDetail['attempt_id'], 'attempt');
+  assert.equal(record?.actionDetail['remaining_runs'], 0);
+  assert.equal(JSON.stringify(records).includes('not-for-export'), false);
+});

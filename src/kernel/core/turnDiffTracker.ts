@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { TurnDiffTrackerPort } from '../../contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
 import { unifiedDiff } from '../../foundation/unifiedDiff.ts';
 import type { TurnDiffState } from "./turnDiffTracker/turnDiffState.ts";
@@ -26,7 +27,7 @@ export class TurnDiffTracker implements TurnDiffTrackerPort {
   private stateOf(sessionId: string): TurnDiffState {
     const existing = this.sessions.get(sessionId);
     if (existing !== undefined) return existing;
-    const created: TurnDiffState = { baseline: new Map(), current: new Map(), valid: true };
+    const created: TurnDiffState = { baseline: new Map(), current: new Map(), backups: new Map(), valid: true };
     this.sessions.set(sessionId, created);
     return created;
   }
@@ -38,6 +39,35 @@ export class TurnDiffTracker implements TurnDiffTrackerPort {
    */
   public isValid(sessionId: string): boolean {
     return this.stateOf(sessionId).valid;
+  }
+
+  public changes(sessionId: string) {
+    const state = this.sessions.get(sessionId);
+    if (!state?.valid) return undefined;
+    const digest = (content: string | null) => content === null ? null : createHash('sha256').update(content).digest('hex');
+    return [
+      ...Array.from(state.backups, ([path, after]) => ({ path, before: null, after })),
+      ...Array.from(state.current, ([path, after]) => ({
+        path, before: digest(state.baseline.get(path) ?? null), after: digest(after),
+      })),
+    ];
+  }
+
+  public noteBackup(sessionId: string, path: string, digest: string): void {
+    const state = this.stateOf(sessionId);
+    if (state.valid) state.backups.set(path, digest);
+  }
+
+  public postimageDigests(sessionId: string): ReadonlyMap<string, string> | undefined {
+    const state = this.sessions.get(sessionId);
+    if (!state?.valid || !state.current.size) return undefined;
+    const digests = new Map<string, string>();
+    for (const [path, text] of state.current) {
+      // 文件缺失没有内容摘要，不能把空文件的摘要当成删除的证据。
+      if (text === null) return undefined;
+      digests.set(path, createHash('sha256').update(text).digest('hex'));
+    }
+    return digests;
   }
 
   /**
@@ -57,6 +87,20 @@ export class TurnDiffTracker implements TurnDiffTrackerPort {
    */
   public hasBaseline(sessionId: string, path: string): boolean {
     return this.stateOf(sessionId).baseline.has(path);
+  }
+
+  /** 未报写入的补丁目标必须仍等于本回合最近一次确认的内容。 */
+  public matchesDigest(sessionId: string, path: string, digest: string | null): boolean {
+    const state = this.sessions.get(sessionId);
+    if (!state?.valid) return false;
+    const text = state.current.has(path) ? state.current.get(path) : state.baseline.get(path);
+    return text !== undefined && (text === null ? null : createHash('sha256').update(text).digest('hex')) === digest;
+  }
+
+  public matchesCurrent(sessionId: string, path: string, observed: string | null): boolean {
+    const state = this.sessions.get(sessionId);
+    if (!state?.valid) return false;
+    return (state.current.has(path) ? state.current.get(path) : state.baseline.get(path)) === observed;
   }
 
   /**
@@ -87,10 +131,10 @@ export class TurnDiffTracker implements TurnDiffTrackerPort {
    * 记录一次精确写入（baseline 侧取 {@link TurnDiffTracker.recordBaseline} 登记的值）。
    * @param sessionId 会话 id。
    * @param path 被写入的文件路径。
-   * @param after 写入后的完整内容。
+   * @param after 写入后的完整内容，删除为 null。
    * @returns 无返回值。
    */
-  public noteWrite(sessionId: string, path: string, after: string): void {
+  public noteWrite(sessionId: string, path: string, after: string | null): void {
     // 失效后拒绝写入（理由同上）。
     const state = this.stateOf(sessionId);
     if (!state.valid) {
@@ -101,7 +145,8 @@ export class TurnDiffTracker implements TurnDiffTrackerPort {
     if (!state.baseline.has(path)) {
       state.baseline.set(path, null);
     }
-    state.current.set(path, after);
+    if (state.baseline.get(path) === after) state.current.delete(path);
+    else state.current.set(path, after);
   }
 
   /** 标记该会话本回合出现不可精确追踪的变更：清空并永久失效，直到该会话 `reset()`。
@@ -112,6 +157,7 @@ export class TurnDiffTracker implements TurnDiffTrackerPort {
     const state = this.stateOf(sessionId);
     state.valid = false;
     state.baseline.clear();
+    state.backups.clear();
     state.current.clear();
   }
 
@@ -142,17 +188,16 @@ export class TurnDiffTracker implements TurnDiffTrackerPort {
     if (!state.valid || state.current.size === 0) {
       return undefined;
     }
-    const parts = [...state.current.keys()]
-      .sort()
-      .map((path) =>
-        unifiedDiff.renderUnifiedDiff(
-          path,
-          state.baseline.get(path) ?? '',
-          // 结构不可达：current 的键来自当前 Map 自身遍历，值必存在。
-          state.current.get(path) as string,
-        ),
-      )
-      .filter((diff) => diff !== '');
-    return parts.length === 0 ? undefined : parts.join('\n');
+    const parts: string[] = [];
+    for (const path of this.changedPaths(sessionId)) {
+      const before = state.baseline.get(path);
+      const after = state.current.get(path);
+      if (before === undefined || after === undefined) return undefined;
+      // 空文件增删没有行差异，仍须给审查者明确的路径和操作。
+      if (before === null && after === '') parts.push(`--- /dev/null\n+++ b/${path}`);
+      else if (before === '' && after === null) parts.push(`--- a/${path}\n+++ /dev/null`);
+      else parts.push(unifiedDiff.renderUnifiedDiff(path, before ?? '', after ?? ''));
+    }
+    return parts.join('\n');
   }
 }

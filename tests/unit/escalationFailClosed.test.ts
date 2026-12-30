@@ -11,6 +11,7 @@
  *  2. 显式配置（passthrough）仍然生效——不把用户自主配置一刀切掉；
  *  3. 配置校验拒绝「提权档弱于基础档」的声明（fail-closed）。
  */
+import { TrustedCommandSandbox } from '../fixtures/trustedCommandSandbox.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -90,7 +91,10 @@ test('显式配置 elevatedSandbox 仍然生效（用户自主不被一刀切）
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-elevated-explicit-'));
   try {
     const assembly = CorePortsAssembler.assembleCorePorts(
-      configOf(workspaceRoot, { elevatedSandbox: new PassthroughSandbox() }),
+      configOf(workspaceRoot, {
+        sandbox: new TrustedCommandSandbox(new RestrictedSandbox({ workspaceRoot }), workspaceRoot),
+        elevatedSandbox: new TrustedCommandSandbox(new PassthroughSandbox(), workspaceRoot),
+      }), undefined, TrustedCommandSandbox.policy,
     );
     assert.equal(assembly.ports.elevatedSandbox.name, 'passthrough');
     const gate = new ToolGate({

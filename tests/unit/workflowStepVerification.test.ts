@@ -36,18 +36,21 @@ test('回放即使标记 done 也不能复用截断、中止或验证失败的�
 const outcomeOf = (
   verificationState: AgentResult['verificationState'],
 ): AgentResult => ({
-  sessionId: 'sess-wf',
+  sessionId: 'sess-wf', persisted: true,
   finalText: '前序步骤的产出文本',
   steps: 2,
   events: [],
   ...(verificationState === undefined ? {} : { verificationState }),
 });
 
-test('verificationState=failed：结果透传该状态，下游注入值带「验证失败」前缀', () => {
+test('verificationState=failed：新结果阻断下游，旧 done 输出保留「验证失败」前缀', () => {
   const result = WorkflowStepResults.done(step, outcomeOf('failed'), Date.now());
 
   assert.equal(result.verificationState, 'failed', '验证状态不得被硬编码 done 丢掉');
-  const injected = WorkflowStepResults.blackboardValueOf(result);
+  assert.equal(result.status, 'failed');
+  assert.equal(result.ok, false);
+  assert.equal(WorkflowStepResults.blackboardValueOf(result), undefined);
+  const injected = WorkflowStepResults.blackboardValueOf({ ...result, status: 'done' });
   assert.ok(injected !== undefined, 'done 且无截断的步骤仍应注入下游');
   assert.match(injected, /【前序步骤验证失败/u, '下游注入必须带未通过核验标注');
   assert.match(injected, /前序步骤的产出文本/u, '标注不得吞掉正文');

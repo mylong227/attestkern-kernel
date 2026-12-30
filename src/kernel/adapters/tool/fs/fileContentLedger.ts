@@ -31,6 +31,8 @@
  * 2026-10-26：除哈希外，还按 `(路径, 会话)` 保存**基线全文**（`SessionBaselineStore`，有界），
  * 让 `write_file`/`edit`/`apply_patch` 能做真正的行级 diff3；文本超限/被淘汰时退回哈希口径。
  */
+import { TextBom } from '../../../../foundation/textBom.ts';
+import type { FileWriteLease } from './fileWriteLeaseHandle/fileWriteLease.ts';
 import { createHash } from 'node:crypto';
 import type { PathRecord } from "./fileContentLedger/pathRecord.ts";
 import { SessionBaselineStore } from './sessionBaselineStore.ts';
@@ -254,6 +256,15 @@ export class FileContentLedger {
    * @param content 文件内容。
    * @returns sha256 十六进制串。
    */
+  public static change(
+    path: string, before: string | undefined, after: string, lease?: Pick<FileWriteLease, 'backupDigest' | 'preservedBom'>,
+  ) {
+    const { backupDigest, preservedBom } = lease ?? {};
+    const digest = (text: string) => this.hashOf(preservedBom ? TextBom.prepend(text) : text);
+    return { path, before: before === undefined ? null : digest(before), after: digest(after),
+      ...(backupDigest && { backupDigest }) };
+  }
+
   public static hashOf(content: string): string {
     return createHash('sha256').update(content, 'utf8').digest('hex');
   }

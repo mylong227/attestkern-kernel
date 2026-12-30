@@ -336,6 +336,7 @@ export class JsonlStorage implements StoragePort {
       return names
         .filter((name) => name.endsWith('.jsonl'))
         .map((name) => SessionFileCodec.decode(name.slice(0, -'.jsonl'.length)))
+        .filter(SessionFileCodec.visible)
         .sort();
     } catch {
       return [];

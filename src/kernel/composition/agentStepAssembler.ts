@@ -1,4 +1,9 @@
 import { ToolResultPipeline } from '../security/toolResultPipeline.ts';
+import { selfVerifyCommandDetector } from '../adapters/tool/verify/selfVerifyCommandDetector.ts';
+import { TestEvidenceVerdict } from '../adapters/tool/verify/testEvidenceVerdict.ts';
+import { SelfVerifyPolicy } from '../adapters/tool/verify/selfVerifyPolicy.ts';
+import { IsolationGuard } from '../security/install/sandboxes.ts';
+import { WorkspaceRevision } from '../adapters/workspace/workspaceRevision.ts';
 import { ToolGate } from './toolGate.ts';
 import type { CompletionGate } from '../../contracts/ports/runtime/completionGate/completionGate.ts';
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
@@ -59,10 +64,14 @@ export class AgentStepAssembler {
       extractor: deps.runtime.memoryExtractor,
       workflowMemory: deps.runtime.workflowMemory,
     };
-    const completionGate = AgentStepAssembler.buildCompletionGate(deps, sections, recorder.sessionId());
+    const revision = new WorkspaceRevision(sections.tools.selfVerify?.timeoutMs ?? SelfVerifyPolicy.DEFAULT_TIMEOUT_MS);
+    const observeRevision = (signal?: AbortSignal, postimages?: ReadonlyMap<string, string>): Promise<string | undefined> =>
+      revision.observe(sections.workspace.workspaceRoot, signal, postimages);
+    const completionGate = AgentStepAssembler.buildCompletionGate(deps, sections, { sessionId: recorder.sessionId(), observeRevision, turnId: () => recorder.verificationTurnId });
+    const reviewer = deps.runtime.reviewer;
     const completion: TurnCompletionServices = {
       gate: completionGate,
-      reviewer: deps.runtime.reviewer,
+      reviewer: reviewer && { review: request => reviewer.review(request), observeRevision },
       reviewBlock: deps.reviewBlock,
       todo: sections.tools.todo,
       failureLedger: sessionState.failureLedger,
@@ -327,20 +336,52 @@ export class AgentStepAssembler {
    * 组装完成闸门：组合根工厂产的既有闸门 + 长时程收尾检查清单（按会话决定是否包）。
    * @param deps 运行时与长时程协调器。
    * @param sections 本回合配置视图。
-   * @param sessionId 会话 id。
+   * @param scope 会话与当前工作区观察器。
    * @returns 生效闸门；两者皆无时为 undefined。
    */
   private static buildCompletionGate(
     { runtime, longHorizon }: Pick<AgentStepAssemblerDeps, 'runtime' | 'longHorizon'>,
     sections: ReturnType<typeof ConfigSections.view>,
-    sessionId: string,
+    scope: { readonly sessionId: string; readonly turnId: () => string; readonly observeRevision: CompletionGate['observeRevision'] },
   ): CompletionGate | undefined {
     const inner = runtime.completionGateFactory?.({
       tools: runtime.tools,
       selfVerify: sections.tools.selfVerify,
       workspaceRoot: sections.workspace.workspaceRoot,
+      observeRevision: scope.observeRevision,
     });
     const lastFailure = runtime.tools.lastFailure?.bind(runtime.tools);
-    return longHorizon.checklistFor(sessionId, inner, lastFailure);
+    const gate = longHorizon.checklistFor(scope.sessionId, inner, lastFailure);
+    if (!gate) return undefined;
+    const policy = runtime.sandbox instanceof IsolationGuard ? runtime.sandbox.inspect().policyVersion : undefined;
+    return {
+      kind: gate.kind,
+      observeRevision: gate.observeRevision?.bind(gate),
+      verify: gate.verify.bind(gate),
+      ...(gate.priorIssue && { priorIssue: gate.priorIssue.bind(gate) }),
+      ...(gate.assess && { assess: async (sessionId: string, signal?: AbortSignal) => {
+        const paths = runtime.turnDiff?.postimageDigests?.(sessionId);
+        const plan = paths?.size ? selfVerifyCommandDetector.boundPlan(
+          sections.workspace.workspaceRoot, [...paths.keys()], sections.tools.selfVerify?.command,
+        ) : undefined;
+        const result = await gate.assess!(sessionId, signal, {
+          id: scope.turnId(),
+          ...(plan && { bind: summary => TestEvidenceVerdict.bind(summary, plan) }),
+        });
+        return plan ? { ...result, verification: TestEvidenceVerdict.bind(result.verification, plan) } : result;
+      } }),
+      bindVerification: (summary, paths) => {
+        const result = policy ? { ...summary, isolationPolicyVersion: policy } : summary;
+        if (!paths) return result.state === 'passed'
+          ? { ...result, state: 'inconclusive', reason: 'unobserved-input' } : result;
+        if (!paths.length) return result;
+        if (result.state === 'passed' && !result.planId) {
+          return { ...result, state: 'inconclusive', reason: 'missing-dispatch-plan' };
+        }
+        return TestEvidenceVerdict.bind(result, selfVerifyCommandDetector.boundPlan(
+          sections.workspace.workspaceRoot, paths, sections.tools.selfVerify?.command,
+        ));
+      },
+    };
   }
 }

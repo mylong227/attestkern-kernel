@@ -9,10 +9,12 @@
  * 回写**保留原文件的 BOM 策略**：写前看目标文件头三个字节，原来有 BOM 就补回一个——
  * 否则一次补丁会把 Windows 上常见的 BOM 文件悄悄改成无 BOM 形态。
  */
+import { createHash } from 'node:crypto';
 import { open, readFile, type FileHandle } from 'node:fs/promises';
 import type { AsyncFileLock } from '../../../util/api/locks.ts';
 import { atomicFileWriter } from '../../../util/api/fileAccess.ts';
 import { FileErrorCode } from '../../../../foundation/fileErrorCode.ts';
+import { WriteOwnership } from '../../../../foundation/writeOwnership.ts';
 import { TextBom } from '../../../../foundation/textBom.ts';
 import type { FileWriteLease } from "./fileWriteLeaseHandle/fileWriteLease.ts";
 export type { FileWriteLease } from "./fileWriteLeaseHandle/fileWriteLease.ts";
@@ -23,6 +25,7 @@ const BOM_BYTES = [0xef, 0xbb, 0xbf] as const;
 /** 写租约实现。 */
 export class FileWriteLeaseHandle implements FileWriteLease {
   /** 绝对路径。 */
+  public preservedBom = false;
   public readonly absolutePath: string;
   /** 已持有的跨进程锁。 */
   private readonly lock: AsyncFileLock;
@@ -57,6 +60,7 @@ export class FileWriteLeaseHandle implements FileWriteLease {
   public async write(content: string): Promise<void> {
     this.guard();
     const onDisk = await this.hasBomOnDisk();
+    this.preservedBom = onDisk;
     await atomicFileWriter.write(this.absolutePath, onDisk ? TextBom.prepend(content) : content, {
       preserveMode: true,
       // fencing 压到 rename 前一刻：写前 guard 与真正替换之间仍可能被接管，而
@@ -65,20 +69,23 @@ export class FileWriteLeaseHandle implements FileWriteLease {
     });
   }
 
-  /**
-   * 把当前内容写到 `<file>.bak`（不存在则跳过；保留原 BOM 形态，备份才可原样还原）。
-   * @returns 备份完成。
-   */
+  private createdBackup: string | undefined;
+  public get backupDigest(): string | undefined {
+    return this.createdBackup;
+  }
+
+  /** 独占创建首份逐字节备份，既有文件由原所有者保留。 */
   public async backup(): Promise<void> {
-    const current = await this.read();
-    if (current === undefined) return;
+    this.createdBackup = undefined;
+    const bytes = await readFile(this.absolutePath).catch((error: Error) => {
+      if (FileErrorCode.of(error) !== 'ENOENT') throw error;
+      return undefined;
+    });
+    if (!bytes) return;
     this.guard();
-    const onDisk = await this.hasBomOnDisk();
-    await atomicFileWriter.write(
-      `${this.absolutePath}.bak`,
-      onDisk ? TextBom.prepend(current) : current,
-      { preserveMode: false, beforeRenameAttempt: () => this.guard() },
-    );
+    if (await atomicFileWriter.createExclusive(WriteOwnership.backupPath(this.absolutePath), bytes, () => this.guard())) {
+      this.createdBackup = createHash('sha256').update(bytes).digest('hex');
+    }
   }
 
   /**

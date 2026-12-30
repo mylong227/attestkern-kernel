@@ -17,6 +17,11 @@ import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts
  * - 编码是幂等的；解码失败时原样返回（不抛错，列表/诊断不因一个坏名中断）。
  */
 export class SessionFileCodec {
+  /** 事件文件还承载内部账本，不能将其作为对话交给宿主。 */
+  public static visible(id: string): boolean {
+    return !/^verification_budget:[a-f0-9]{64}$/u.test(id);
+  }
+
   /** Windows 保留字符（encodeURIComponent 会转义其中大部分，这里显式列出便于阅读）。 */
   private static readonly WINDOWS_ILLEGAL = /[<>:"/\\|?*\u0000-\u001f]/u;
 

@@ -77,7 +77,7 @@ export class RunGoalTool {
     const bridge = new SubagentEventBridge();
     const runtime = this.ports.childRuntime.build(
       this.ports,
-      this.toolViewOf(call),
+      this.toolViewOf(call, context.verificationSessionId ?? context.sessionId),
       bridge,
       this.ports.maxSteps,
       // 取消传播：父会话取消 → 目标循环的在飞模型请求中止。
@@ -124,7 +124,7 @@ export class RunGoalTool {
    * @param call 工具调用（实参可能含 tools 数组）。
    * @returns 基于注册表过滤后的受限工具视图。
    */
-  private toolViewOf(call: ToolCall) {
+  private toolViewOf(call: ToolCall, owner: string) {
     const raw = call.arguments['tools'];
     const names = Array.isArray(raw)
       ? raw.filter((entry): entry is string => typeof entry === 'string')
@@ -134,7 +134,7 @@ export class RunGoalTool {
         (name) => !RECURSION_TOOL_NAMES.has(name),
       ),
     );
-    return new ToolSubset(this.ports.tools, allowed);
+    return new ToolSubset(this.ports.tools, allowed, owner);
   }
 
   /** 提取可选的最大迭代次数（工具参数优先于构造期默认值）。

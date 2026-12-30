@@ -2,6 +2,7 @@ import type { ToolDefinition } from './toolDefinition.ts';
 import type { ToolCall } from './toolCall.ts';
 import type { ToolContext } from './toolContext.ts';
 import type { ToolResult } from './toolResult.ts';
+import type { VerificationSummary } from '../../runtime/completionGate/verificationSummary.ts';
 
 /** 工具端口：一切工具能力（内置/外部服务/自定义）的统一插口。 */
 export interface ToolPort {
@@ -25,4 +26,13 @@ export interface ToolPort {
    * 不必在回合末尾重复跑验证命令。
    */
   lastFailure?(sessionId: string): string | undefined;
+  /** 回合关闭时释放临时验收视图，持久化预算仍保留。 */
+  releaseVerification?(sessionId: string): void;
+  /**
+   * 在回合开始时创建只读证据视图。false 表示包装器没有真实来源。
+   * 旧端口可省略，此时只保留 lastFailure 的否决语义。
+   */
+  readonly verificationSource?: false | (() => (
+    sessionId: string, workspaceRoot: string,
+  ) => VerificationSummary | undefined) | undefined;
 }

@@ -2,6 +2,7 @@ import type { LspPort } from '../../../contracts/ports/tool/lsp/lspPort.ts';
 import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
 import { FailureReflectionStore } from '../../adapters/memory/failureReflectionStore.ts';
 import { ProcessRewardStore } from '../../adapters/memory/processRewardStore.ts';
+import { WorkspaceRevision } from '../../adapters/workspace/workspaceRevision.ts';
 import { WorkflowMemoryStore } from '../../adapters/memory/workflowMemoryStore.ts';
 import { PatchCandidatesTool } from '../../adapters/tool/fs/patchCandidatesTool.ts';
 import { LspCodeActionTool } from '../../adapters/tool/lsp/lspCodeActionTool.ts';
@@ -45,7 +46,7 @@ export class WriteChecks {
 
   public static verification(
     workspaceRoot: string,
-    options: Pick<SelfVerifyWiring, 'policy' | 'runner' | 'verdictPredictor' | 'verdictMode' | 'verdictTrace'>,
+    options: Pick<SelfVerifyWiring, 'configuredCommand' | 'policy' | 'runner' | 'budget' | 'verdictPredictor' | 'verdictMode' | 'verdictTrace'>,
   ): ToolPackage {
     return {
       id: 'verification',
@@ -65,11 +66,13 @@ export class WriteChecks {
   public static withSelfVerify(
     inner: ToolPort,
     workspaceRoot: string,
-    options: Pick<SelfVerifyWiring, 'policy' | 'runner' | 'verdictPredictor' | 'verdictMode' | 'verdictTrace'>,
+    options: Pick<SelfVerifyWiring, 'configuredCommand' | 'policy' | 'runner' | 'budget' | 'verdictPredictor' | 'verdictMode' | 'verdictTrace'>,
   ): ToolPort {
+    const revision = new WorkspaceRevision(options.policy.timeoutMs);
     return new SelfVerifyingToolPort(inner, {
       ...options,
       workspaceRoot,
+      observeRevision: (root, signal) => revision.observe(root, signal),
       shouldVerify: WriteChecks.shouldCheck,
       reflections: new FailureReflectionStore(workspaceRoot),
       processRewards: new ProcessRewardStore(workspaceRoot),

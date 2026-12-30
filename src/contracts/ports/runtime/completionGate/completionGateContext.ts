@@ -2,7 +2,7 @@ import type { ToolPort } from '../../tool/tool/toolPort.ts';
 import type { CompletionGateSelfVerifyConfig } from './completionGateSelfVerifyConfig.ts';
 
 /**
- * 装配闸门所需的最小运行期事实（只有这三项，端口不绑死 `ResolvedConfig`）。
+ * 装配闸门所需的最小运行期事实（端口不绑死 `ResolvedConfig`）。
  * `selfVerify` 按**结构**声明：只列闸门真正消费的字段，故 `SelfVerifyConfig` 等具体配置类型可原样传入。
  */
 export interface CompletionGateContext {
@@ -12,4 +12,6 @@ export interface CompletionGateContext {
   readonly selfVerify?: CompletionGateSelfVerifyConfig | undefined;
   /** 工作区根：用于探测「本仓库有没有可跑的验证命令」。 */
   readonly workspaceRoot: string;
+  /** 本回合、当前工作区专用。未覆盖全部声明输入时返回 undefined。 */
+  readonly observeRevision?: ((signal?: AbortSignal) => Promise<string | undefined>) | undefined;
 }

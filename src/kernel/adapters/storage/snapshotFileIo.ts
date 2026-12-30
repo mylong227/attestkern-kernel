@@ -1,7 +1,8 @@
-import { mkdir, readFile, stat as statFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { lstatSync } from 'node:fs';
+import { mkdir, lstat } from 'node:fs/promises';
+import { dirname, parse, resolve, sep } from 'node:path';
 import type { FileSnapshot } from '../../../contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
-import { atomicFileWriter } from '../../util/api/fileAccess.ts';
+import { atomicFileWriter, BoundedFileObserver } from '../../util/api/fileAccess.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { Shape } from '../../../foundation/shape/shape.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
@@ -13,14 +14,29 @@ export class SnapshotFileIo {
   public constructor(
     private readonly files: {
       readonly stat: (path: string) => Promise<{ readonly size: number }>;
-      readonly read: (path: string) => Promise<string>;
+      readonly read: (path: string, limit: number) => Promise<string>;
       readonly mkdir: (path: string) => Promise<void>;
       readonly write: typeof atomicFileWriter.write;
     },
   ) {}
 
+  /** 先逐段检查，再创建状态目录。禁止通过链接重定向快照、恢复日志和锁。 */
+  public assertLocation(path: string): void {
+    const absolute = resolve(path);
+    let current = parse(absolute).root;
+    for (const component of absolute.slice(current.length).split(sep)) {
+      current = resolve(current, component);
+      const stat = lstatSync(current, { throwIfNoEntry: false });
+      if (!stat) break;
+      if (current === absolute ? !stat.isFile() || stat.nlink !== 1 : !stat.isDirectory()) {
+        throw new AttestError(ErrorCode.CONFLICT, '检查点路径包含链接或非普通文件');
+      }
+    }
+  }
+
   private readonly snapshotShape = Shape.objectOf({
     root: Shape.isString,
+    workspaceIdentity: Shape.optional(Shape.matching(/^[a-f0-9]{64}$/u)),
     entries: Shape.arrayOf(Shape.objectOf({
       relPath: Shape.isString,
       content: Shape.nullable(Shape.isString),
@@ -52,13 +68,14 @@ export class SnapshotFileIo {
    * @throws AttestError 超上界（LIMIT_EXCEEDED）/ 非法形状或半截 JSON（STORAGE_CORRUPT）。
    */
   public async readSnapshotFile(path: string): Promise<FileSnapshot> {
+    this.assertLocation(path);
     const stat = await this.files.stat(path);
     if (stat.size > this.MAX_SNAPSHOT_BYTES) {
       throw new AttestError(ErrorCode.LIMIT_EXCEEDED,
         `快照文件超过读取上界（${String(stat.size)} 字节）——异常膨胀的快照拒绝整读`,
       );
     }
-    const raw = await this.files.read(path);
+    const raw = await this.files.read(path, this.MAX_SNAPSHOT_BYTES);
     let snapshot: unknown;
     try {
       snapshot = JSON.parse(raw);
@@ -87,14 +104,28 @@ export class SnapshotFileIo {
    * @returns 写入完成（rename 已落地，durable 已 fsync）。
    */
   public async writeSnapshotFile(path: string, snapshot: FileSnapshot): Promise<void> {
+    this.assertLocation(path);
     await this.files.mkdir(dirname(path));
-    await this.files.write(path, JSON.stringify(snapshot), { mode: 0o600, durable: true });
+    const content = JSON.stringify(snapshot);
+    if (Buffer.byteLength(content) > this.MAX_SNAPSHOT_BYTES) {
+      throw new AttestError(ErrorCode.LIMIT_EXCEEDED, '快照文件超过读取上界，拒绝写入');
+    }
+    await this.files.write(path, content, {
+      mode: 0o600, durable: true, beforeRenameAttempt: () => this.assertLocation(path),
+    });
   }
 }
 
+const observer = new BoundedFileObserver();
+
 export const snapshotFileIo = new SnapshotFileIo({
-  stat: statFile,
-  read: (path) => readFile(path, 'utf8'),
+  stat: lstat,
+  read: async (path, limit) => {
+    const info = await lstat(path, { bigint: true });
+    const bytes = await observer.read(path, info, limit);
+    if (!bytes) throw new AttestError(ErrorCode.CONFLICT, '快照文件不是独立普通文件或读取期间发生变化');
+    return bytes.toString('utf8');
+  },
   mkdir: async (path) => { await mkdir(path, { recursive: true }); },
   write: (path, data, options) => atomicFileWriter.write(path, data, options),
 });

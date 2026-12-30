@@ -97,6 +97,9 @@ export class TestCountParser {
     const runner =
       fromCommand !== 'unknown' ? fromCommand : TestCountParser.runnerFromOutput(evidence);
     const zeroEvidence = TestCountParser.ZERO_EVIDENCE.some((pattern) => pattern.test(evidence));
+    if (TestCountParser.ambiguous(runner, evidence)) {
+      return { runner, total: 0, passed: 0, failed: 0, zeroEvidence, ambiguous: true };
+    }
     const counts = TestCountParser.countsOf(runner, evidence);
     return {
       runner,
@@ -105,6 +108,22 @@ export class TestCountParser {
       failed: counts.failed,
       zeroEvidence,
     };
+  }
+
+  /** 逐行只认运行器汇总；跨运行器或重复摘要不可拼出一组虚假的完整计数。 */
+  private static ambiguous(runner: TestRunnerKind, output: string): boolean {
+    const seen = new Set<string>();
+    for (const line of output.split('\n')) {
+      const node = /^#\s*(tests|pass|fail)\s+\d+\s*$/u.exec(line);
+      const kind = node === null
+        ? TestCountParser.VITEST.total.test(line) ? 'vitest' : TestCountParser.runnerFromOutput(line)
+        : 'node-test';
+      if (kind === 'unknown') continue;
+      const field = node?.[1] ?? (kind === 'vitest' && /^\s*Test Files\s+/u.test(line) ? 'files' : 'tests');
+      if (kind !== runner || seen.has(field)) return true;
+      seen.add(field);
+    }
+    return false;
   }
 
   /**
@@ -120,6 +139,7 @@ export class TestCountParser {
   private static evidenceTextOf(output: string): string {
     return output
       .split('\n')
+      .map((line) => line.replace(/^ℹ\s+(tests|pass|fail)\s+(\d+)\s*$/u, '# $1 $2'))
       .filter((line) => !TestCountParser.isCaseNameEcho(line.trim()))
       .join('\n');
   }

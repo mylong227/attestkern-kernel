@@ -6,7 +6,7 @@
  * - `wildcard`：含 `*` / `?` 通配符；
  * - `outside-workspace`：解析后越出工作区；
  * - `unreadable`：捕获期读不到内容（不制造「回滚到半截」的假象）；
- * - `missing-content`：快照条目缺少内容（防御性，正常路径不可达）；
+ * - `conflict`：文件状态或写入归属不明，整批保留；
  * - `restore-failed`：回滚期写回/删除失败。
  */
 export type WorkflowSkippedReason =
@@ -14,5 +14,5 @@ export type WorkflowSkippedReason =
   | 'wildcard'
   | 'outside-workspace'
   | 'unreadable'
-  | 'missing-content'
+  | 'conflict'
   | 'restore-failed';

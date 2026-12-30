@@ -56,6 +56,8 @@ export class AgentResultMapper {
       ...(persistence.error === undefined ? {} : { persistenceError: persistence.error }),
       // G3-V2：验证状态如实透传（`unverified` 不得被上层读成"验证通过"）。
       verificationState: outcome.verificationState,
+      ...(outcome.verification === undefined ? {} : { verification: outcome.verification }),
+      ...(outcome.review === undefined ? {} : { review: outcome.review }),
       // 2026-10-28：子代 token 用量必须回传，否则父级看不到派生成本（audit A4）。
       usageTokens: outcome.usageTokens,
       // R1 一等 interrupt/resume：挂起收尾如实透传，宿主持久化 pendingRequests 并 resume 注入。

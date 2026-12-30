@@ -1,3 +1,4 @@
+import { ApprovalTimeout } from './approvalTimeout.ts';
 import type { LiveEventSourceEntry } from './checkpointManager/liveEventSourceEntry.ts';
 import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
@@ -14,11 +15,30 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
  * 事件源，否则回滚只改磁盘、下一步 write-behind 把回滚覆盖回去）。
  */
 export class LiveSessionRewindRegistry implements LiveSessionRewindPort {
-  public constructor(private readonly diagnostics?: Pick<HostLogger, 'warn'>) {}
+  public constructor(private readonly diagnostics?: Pick<HostLogger, 'warn'>, private readonly now: () => number = Date.now) {}
 
   private readonly sources = new Map<string, LiveEventSourceEntry>();
   public readonly volatileScope = randomUUID();
   private readonly executing = new Set<string>();
+  private readonly rollbackPreviews = new Map<string, { key: string; proof: string; issuedAt: number }>();
+
+  /** 同一存储作用域内每个会话只保留最后一次成功预览的摘要。失效或重启后须重新预览。 */
+  public rememberRollbackPreview(sessionId: string, key: string, proof: string): void {
+    this.rollbackPreviews.delete(sessionId);
+    if (this.rollbackPreviews.size >= 128) {
+      const first = this.rollbackPreviews.keys().next();
+      if (!first.done) this.rollbackPreviews.delete(first.value);
+    }
+    this.rollbackPreviews.set(sessionId, { key, proof, issuedAt: this.now() });
+  }
+
+  public consumeRollbackPreview(sessionId: string, key: string): string | null {
+    const value = this.rollbackPreviews.get(sessionId);
+    this.rollbackPreviews.delete(sessionId);
+    if (!value || value.key !== key) return null;
+    const elapsed = this.now() - value.issuedAt;
+    return elapsed >= 0 && elapsed < ApprovalTimeout.DEFAULT_MS ? value.proof : null;
+  }
 
   /** 会话执行与离线迁移共用存储租约，持久化前可再次确认归属。 */
   public async exclusive<T>(storage: StoragePort, sessionId: string, run: (guard: () => void) => Promise<T>, onLost?: () => void): Promise<T> {

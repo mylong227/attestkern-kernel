@@ -15,6 +15,9 @@
 
 /** 回合级变更追踪端口：累积可精确追踪的文件写入，回合结束产出 unified diff。 */
 export interface TurnDiffTrackerPort {
+  /** 提供当前补丁中各文件写后内容的 SHA-256，无法证明时不返回。 */
+  changes?(sessionId: string): readonly { path: string; before: string | null; after: string | null }[] | undefined;
+  postimageDigests?(sessionId: string): ReadonlyMap<string, string> | undefined;
   /**
    * 该会话本回合是否已登记该路径的写入前基线。
    *
@@ -26,6 +29,9 @@ export interface TurnDiffTrackerPort {
    * @returns 已登记（含「文件不存在」记 null 的情形）时为 true。
    */
   hasBaseline(sessionId: string, path: string): boolean;
+  /** 核对本次未报写入的目标是否仍等于上次已知内容，null 表示文件不存在。 */
+  matchesDigest?(sessionId: string, path: string, digest: string | null): boolean;
+  matchesCurrent?(sessionId: string, path: string, observed: string | null): boolean;
   /**
    * 登记写入前基线（工具执行**前**调用；同回合同路径只记首次）。
    * @param sessionId 会话 id（状态隔离键）。
@@ -38,9 +44,10 @@ export interface TurnDiffTrackerPort {
    * 登记的值。
    * @param sessionId 会话 id（状态隔离键）。
    * @param path 文件路径。
-   * @param after 写入后的完整内容；未登记基线的路径按**新建文件**处理（与「缺失即空串」的历史口径一致）。
+   * @param after 写入后的完整内容，删除为 null。未登记基线的路径按新建文件处理。
    */
-  noteWrite(sessionId: string, path: string, after: string): void;
+  noteBackup?(sessionId: string, path: string, digest: string): void;
+  noteWrite(sessionId: string, path: string, after: string | null): void;
   /** 标记该会话本回合出现不可精确追踪的变更：清空并永久失效，直到该会话 `reset()`。 */
   invalidate(sessionId: string): void;
   /**

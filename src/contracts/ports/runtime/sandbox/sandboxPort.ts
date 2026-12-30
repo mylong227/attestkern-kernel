@@ -1,11 +1,14 @@
 import type { SandboxAction } from './sandboxAction.ts';
 import type { SandboxDecision } from './sandboxDecision.ts';
+import type { IsolationEvidence } from './isolationEvidence.ts';
 
 export type { SandboxAction, SandboxDecision };
 
 /** 沙箱端口：命令/文件访问的统一插口（可换本地/OS级/远程沙箱）。 */
 export interface SandboxPort {
   readonly name: string;
+  /** 只读取后端当前的证据快照。不得在诊断或执行时启动探针。 */
+  isolationEvidence?(): IsolationEvidence | undefined;
   check(action: SandboxAction): Promise<SandboxDecision>;
   /**
    * 把一条 shell 命令包装成在 OS 沙箱内执行的命令文本（可选）。
@@ -21,6 +24,8 @@ export interface SandboxPort {
    * @param cwd 命令工作目录（沙箱可写 bind 的基准，须在沙箱根内）
    * @returns 包装后的命令文本
    */
+  /** 在异步准备结束且实际派发前复核原授权。 */
+  assertDispatch?(cwd: string): void;
   wrapCommand?(command: string, cwd: string): string;
   /**
    * 可选：释放 `wrapCommand` 为该次调用产生的临时工件（命令结束后由执行层调用）。

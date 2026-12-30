@@ -10,6 +10,9 @@ import { WorkflowMemoryStore } from '../adapters/memory/workflowMemoryStore.ts';
 import { ReviewDiffTool } from '../adapters/tool/verify/reviewDiffTool.ts';
 import { ShellTestCommandRunner } from '../adapters/tool/verify/shellTestCommandRunner.ts';
 import { TurnCompletionGateFactory } from '../adapters/tool/verify/turnCompletionGateFactory.ts';
+import { EvolutionVerification } from './evolutionVerification.ts';
+import { SelfVerifyPolicy } from '../adapters/tool/verify/selfVerifyPolicy.ts';
+import { VerificationBudget } from '../adapters/tool/verify/verificationBudget.ts';
 import { ApprovalSuspendPolicy } from '../core/approvalSuspendPolicy.ts';
 import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolResourceGatePort.ts';
 import type { RuntimeStartupPolicy } from '../../contracts/ports/runtime/runtimeStartupPolicy.ts';
@@ -114,7 +117,6 @@ export class Runtime {
       ...(config.authZenEvaluator !== undefined ? { authZenPolicy: config.authZenEvaluator } : {}),
     });
     // U4：启用时构造可验证门禁 + RLVR 控制器（详见 evolutionOf），缺省关。
-    const evolutionController: EvolutionController | undefined = Runtime.evolutionOf(config);
     // R2 出口代理档：`ATTESTKERN_EGRESS_PROXY=1` 时启动本地白名单 CONNECT 代理并回填端口——
     // shell / shell_interactive 子进程环境经 seed（egressProxyPort）注入 HTTPS_PROXY。
     // 缺省不启动（guard 档，行为不变）；启动失败 fail-closed 整体抛错（静默降档 = 假隔离）。
@@ -122,7 +124,20 @@ export class Runtime {
     if (egressProxyPort > 0) {
       if (config.ssrfPolicy?.networkEgress !== undefined) config.ssrfPolicy.networkEgress.proxyPort = egressProxyPort;
     }
-    const verificationRunner = new ShellTestCommandRunner(installed.sandbox, gate);
+    const verificationRunner = new ShellTestCommandRunner(installed.sandbox, gate, { reporter: config.selfVerify?.reporter });
+    const verificationBudget = new VerificationBudget(Date.now, config.storage);
+    const reward = config.evolutionRlvr?.enabled && config.evolutionRlvr.verifyCommand
+      ? new EvolutionVerification(new ShellTestCommandRunner(installed.sandbox, gate), verificationBudget, {
+          root: config.workspaceRoot,
+          policy: SelfVerifyPolicy.from({
+            command: config.evolutionRlvr.verifyCommand,
+            cooldownMs: config.selfVerify?.cooldownMs ?? SelfVerifyPolicy.DEFAULT_COOLDOWN_MS,
+            maxRunsPerSession: config.selfVerify?.maxRunsPerSession ?? SelfVerifyPolicy.DEFAULT_MAX_RUNS_PER_SESSION,
+            timeoutMs: config.selfVerify?.timeoutMs ?? SelfVerifyPolicy.DEFAULT_TIMEOUT_MS,
+            maxOutputBytes: config.selfVerify?.maxOutputBytes ?? SelfVerifyPolicy.DEFAULT_MAX_OUTPUT_BYTES,
+          }),
+        }) : undefined;
+    const evolutionController = Runtime.evolutionOf(config, reward);
     // 共享引擎按工作区引用计数，TTL 随本次启动快照隔离。最后一个使用者释放时才清理索引。
     resources.retain(sharedRepoMapEnginePool.retain(config.repoMapContext, config.workspaceRoot));
     // 阶段2：指令加载器 owner=Runtime，reader 注入、TTL 缓存随 dispose 关闭。
@@ -176,8 +191,11 @@ export class Runtime {
       // config.live 非空则优先（用户自定义则仅用其，绕过内置组合）。
       live: config.live,
       evolution: evolutionController,
+      ...(reward && evolutionController && {
+        evolutionCycle: (sessionId: string, turn?: { turnId: string; signal: AbortSignal }) => reward.cycle(sessionId, evolutionController, turn),
+      }),
       // A1 回合完成闸门：组合根注入实现（core 只认端口 `CompletionGateFactory`），口径见其模块头。
-      completionGateFactory: (ctx) => TurnCompletionGateFactory.of(ctx, verificationRunner),
+      completionGateFactory: (ctx) => TurnCompletionGateFactory.of(ctx, verificationRunner, verificationBudget),
       // VER-06（2026-10-21）：reviewer 默认注入，完成声明且有 diff 时跑一次干净上下文审查。
       // 默认 advisory；`ATTESTKERN_REVIEW_BLOCK=1` 阻断；`ATTESTKERN_REVIEW=off|0` 关闭；
       ...Runtime.reviewerField(config, envSnapshot[ENV.review]),
@@ -205,6 +223,7 @@ export class Runtime {
    */
   private static evolutionOf(
     config: ResolvedConfig & { supervisor?: SupervisorPort },
+    reward?: EvolutionVerification,
   ): EvolutionController | undefined {
     if (config.evolutionRlvr?.enabled !== true || config.skillRegistry === undefined) {
       return config.evolution;
@@ -212,9 +231,10 @@ export class Runtime {
     // （GEE Kernel v1）`evolutionRlvr.kernel === true` 时改走 EvolutionKernel 七环编排（ADR-0008）：
     // 信号 → 档案 → 级联 → 门禁 → 台账 → 晋升 → 观测；实现同一 EvolutionController 端口，关掉即回本路径。
     if (config.evolutionRlvr.kernel === true) {
-      return Runtime.assembleKernelEvolution(config);
+      return Runtime.assembleKernelEvolution(config, reward);
     }
     return RlvrController.createRlvrEvolutionController({
+      executeVerification: reward?.execute.bind(reward),
       skills: config.skillRegistry.list(),
       compose: (a, b, o) => config.skillRegistry.composeByTwist(a, b, o),
       model: config.model,
@@ -257,7 +277,8 @@ export class Runtime {
     value: string | undefined,
   ): Pick<AttestRuntime, 'reviewer'> | Record<string, never> {
     if (value === 'off' || value === '0') return {};
-    return { reviewer: new ReviewDiffTool(config.reviewerModel ?? config.model) };
+    const model = config.reviewerModel ?? config.model;
+    return { reviewer: new ReviewDiffTool(model, model === config.model ? 'shared-port' : 'dedicated-port') };
   }
 
   /**
@@ -412,7 +433,7 @@ export class Runtime {
    * @param config 已解析配置（读 `evolutionRlvr` / `skillRegistry` / `runtimeTelemetry`）
    * @returns Kernel 进化控制器（调用方已保证 skillRegistry 非空）
    */
-  private static assembleKernelEvolution(config: ResolvedConfig): EvolutionController {
+  private static assembleKernelEvolution(config: ResolvedConfig, reward?: EvolutionVerification): EvolutionController {
     const registry = config.skillRegistry;
     const rlvr = config.evolutionRlvr;
     // Kernel 路径用**纯函数**组合器（不自动注册）：候选是待裁决对象，只有走完
@@ -431,6 +452,7 @@ export class Runtime {
       }),
     });
     const bundle = RlvrController.createRlvrEvolutionController({
+      executeVerification: reward?.execute.bind(reward),
       skills: registry.list(),
       compose,
       model: config.model,

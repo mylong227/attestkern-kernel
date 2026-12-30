@@ -40,6 +40,14 @@ export class TestFailureDigest {
   /* v8 ignore next 1 */
   private constructor() {}
 
+  /** 日志、模型和反思存储只能收到固定类别，不能回显不受信的进程文本。 */
+  public static publicSummary(raw: string, maxLines: number): string {
+    const summary = this.from(raw, maxLines);
+    const categories = ['AssertionError', 'SyntaxError', 'TypeError', 'ReferenceError', 'RangeError',
+      'ENOENT', 'EACCES', 'ETIMEDOUT'].filter(name => summary.includes(name));
+    return categories.length ? categories.join('、') : '请在宿主端查看验证详情。';
+  }
+
   /** 失败行判定（逐行匹配）。 */
   private static isFailLine(line: string): boolean {
     return FAIL_LINE_PATTERNS.some((re) => re.test(line));

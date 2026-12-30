@@ -16,6 +16,10 @@ export class VariableChannelCompose {
     return {
       name: `${base.name}+${channel.name}`,
       list: () => definitions,
+      verificationSource: typeof base.verificationSource === 'function'
+        ? base.verificationSource.bind(base) : base.verificationSource,
+      ...(base.releaseVerification && { releaseVerification: base.releaseVerification.bind(base) }),
+      ...(base.lastFailure === undefined ? {} : { lastFailure: base.lastFailure.bind(base) }),
       execute: (call, context) =>
         call.name === channel.name ? channel.execute(call, context) : base.execute(call, context),
     };

@@ -15,6 +15,7 @@ import { TextThreeWayMerge } from './merge/textThreeWayMerge.ts';
 import { TextMergeConflictMessage } from './merge/textMergeConflictMessage.ts';
 import { TextBom } from '../../../../foundation/textBom.ts';
 import { LockError } from '../../../../foundation/concurrency/lockError.ts';
+import type { FileWriteLease } from './fileWriteLeaseHandle/fileWriteLease.ts';
 import { FileContentLedger } from './fileContentLedger.ts';
 import { StringReplaceEditor } from './stringReplaceEditor.ts';
 import type { StringReplaceFailure, StringReplaceSuccess } from './stringReplaceEditor.ts';
@@ -150,11 +151,7 @@ export class EditFileTool {
     oldText: string,
     newText: string,
     intent: string,
-    lease: {
-      read(): Promise<string | undefined>;
-      backup(): Promise<void>;
-      write(content: string): Promise<void>;
-    },
+    lease: FileWriteLease,
     ledger: FileContentLedger,
     owner: string,
   ): Promise<ToolResult> {
@@ -205,7 +202,7 @@ export class EditFileTool {
     await lease.backup();
     await lease.write(next);
     ledger.remember(absolute, next, owner);
-    return { callId: call.id, ok: true, output: this.report(relative, outcome, newText, merged) };
+    return { callId: call.id, ok: true, writeEvidence: [FileContentLedger.change(relative, current, next, lease)], output: this.report(relative, outcome, newText, merged) };
   }
 
   /**
@@ -232,10 +229,7 @@ export class EditFileTool {
     baseText: string,
     baseHash: string,
     current: string,
-    lease: {
-      backup(): Promise<void>;
-      write(content: string): Promise<void>;
-    },
+    lease: FileWriteLease,
     ledger: FileContentLedger,
     owner: string,
   ): Promise<ToolResult | undefined> {
@@ -284,6 +278,7 @@ export class EditFileTool {
     return {
       callId: call.id,
       ok: true,
+      writeEvidence: [FileContentLedger.change(relative, current, merged.content, lease)],
       output: this.report(relative, baseOutcome, newText, current !== baseText),
     };
   }

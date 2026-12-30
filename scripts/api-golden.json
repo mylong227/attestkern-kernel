@@ -214,6 +214,7 @@
         "export declare class Agent implements AgentPort {",
         "    readonly steering: SteeringQueue;",
         "    constructor(runtime: AttestRuntime, skills?: SkillRegistryPort);",
+        "    previewRollback(sessionId: string, label?: string): Promise<import(\"../../contracts/ports/runtime/checkpointManager/checkpointPreview.ts\").CheckpointPreview>;",
         "    cancelCurrentRun(reason?: 'user' | 'timeout' | 'shutdown' | {",
         "        readonly custom: string;",
         "    }, sessionId?: string): void;",
@@ -283,6 +284,8 @@
         "    readonly truncated?: boolean | undefined;",
         "    readonly aborted?: boolean | undefined;",
         "    readonly verificationState?: VerificationState | undefined;",
+        "    readonly verification?: VerificationSummary;",
+        "    readonly review?: ReviewSummary;",
         "    readonly usageTokens?: number | undefined;",
         "    readonly persisted?: boolean | undefined;",
         "    readonly persistenceError?: string | undefined;",
@@ -539,6 +542,9 @@
         "    readonly certificatesDir: string | undefined;",
         "    readonly telemetry: RuntimeTelemetryPort | undefined;",
         "    constructor(parts: AttestKernelParts);",
+        "    readonly deliveryReport: typeof DeliveryReport.of;",
+        "    planVerification(paths: readonly string[]): import(\"../../contracts/ports/runtime/completionGate/verificationPlan.ts\").VerificationPlan;",
+        "    previewRollback(sessionId: string, label?: string): Promise<import(\"../../contracts/ports/runtime/checkpointManager/checkpointPreview.ts\").CheckpointPreview>;",
         "    runTask(prompt: string, images?: readonly ImageContent[], files?: readonly FileAttachment[], sessionId?: string): Promise<AgentResult>;",
         "    resume(sessionId: string, prompt: string, images?: readonly ImageContent[], files?: readonly FileAttachment[]): Promise<AgentResult>;",
         "    resumeSuspended(sessionId: string, commands: readonly ResumeCommand[]): Promise<AgentResult>;",
@@ -596,6 +602,19 @@
         "    readonly planMode: boolean;",
         "    readonly approvals: string;",
         "    readonly sandbox: string;",
+        "    readonly readiness?: {",
+        "        readonly model: 'mock' | 'configured-unprobed';",
+        "        readonly storage: 'memory' | 'configured-unprobed';",
+        "        readonly commands: 'no-wrapper' | 'policy-denied' | 'requires-approval-check';",
+        "        readonly verification: 'disabled' | 'no-independent-counts' | 'reporter-configured';",
+        "        readonly isolation?: {",
+        "            readonly trust: 'trusted' | 'untrusted' | 'unknown';",
+        "            readonly policyVersion: string;",
+        "            readonly required: readonly string[];",
+        "            readonly missing: readonly string[];",
+        "            readonly satisfied: boolean;",
+        "        };",
+        "    };",
         "    readonly egress: 'proxy' | 'blocked' | 'none';",
         "    readonly networkIsolation: import('../../../contracts/ports/runtime/sandbox/networkIsolationCapability.ts').NetworkIsolationCapability;",
         "    readonly workbench: {",
@@ -674,6 +693,7 @@
         "    readonly approvals?: ApprovalPort | undefined;",
         "    readonly riskAcknowledgement?: 'unsafe-adapter-combination' | undefined;",
         "    readonly sandbox?: SandboxPort | undefined;",
+        "    readonly minimumIsolation?: MinimumIsolation | undefined;",
         "    readonly maxSteps?: number | undefined;",
         "    readonly config?: Partial<AttestConfig> | undefined;",
         "    readonly workbench?: boolean | AttestKernelWorkbenchOptions | undefined;",
@@ -846,6 +866,10 @@
         "    readonly live?: ToolInputSink | undefined;",
         "    readonly embedding?: EmbeddingPort | undefined;",
         "    readonly evolution?: EvolutionController | undefined;",
+        "    readonly evolutionCycle?: (sessionId: string, turn?: {",
+        "        turnId: string;",
+        "        signal: AbortSignal;",
+        "    }) => ReturnType<EvolutionController['cycle']>;",
         "    readonly budgetDegrade?: BudgetDegradeSignal | undefined;",
         "    readonly contextCacheReadout?: ContextCacheReadoutStore | undefined;",
         "    readonly toolResultBudgetReadout?: ToolResultBudgetReadoutStore | undefined;",
@@ -1507,6 +1531,22 @@
         "    observeInherited?(): void;",
         "}"
       ],
+      "CheckpointPreview": [
+        "export interface CheckpointPreview {",
+        "    readonly label: string;",
+        "    readonly previewId?: string;",
+        "    readonly targetEventCount: number;",
+        "    readonly currentEventCount: number;",
+        "    readonly history: 'prefix' | 'ahead' | 'diverged';",
+        "    readonly pendingRecovery: boolean;",
+        "    readonly coverage: 'events-only' | 'partial' | 'unavailable';",
+        "    readonly entries: readonly {",
+        "        readonly path: string;",
+        "        readonly action: 'keep' | 'would-write' | 'would-delete' | 'skipped' | 'conflict';",
+        "    }[];",
+        "    readonly automaticRestore: false;",
+        "}"
+      ],
       "CommandGlob": [
         "export declare class CommandGlob {",
         "    toRegExp(pattern: string): RegExp;",
@@ -1516,6 +1556,18 @@
       "CompletionGate": [
         "export interface CompletionGate {",
         "    readonly kind: 'status' | 'turn-end';",
+        "    priorIssue?(sessionId: string, includeChecklist?: boolean): Promise<'previous-failure' | 'pending-verification' | 'budget-unavailable' | undefined>;",
+        "    withBudget?(sessionId: string, command: string, run: (attemptId?: string) => ReturnType<NonNullable<CompletionGate['assess']>>, turnId?: string): ReturnType<NonNullable<CompletionGate['assess']>>;",
+        "    bindVerification?(result: VerificationSummary, paths: readonly string[] | undefined): VerificationSummary;",
+        "    assess?(sessionId: string, signal?: AbortSignal | undefined, turn?: {",
+        "        readonly id: string;",
+        "        readonly bind?: (summary: VerificationSummary) => VerificationSummary;",
+        "    }): Promise<{",
+        "        readonly verification: VerificationSummary;",
+        "        readonly additional?: VerificationSummary;",
+        "        readonly blocker: string | undefined;",
+        "    }>;",
+        "    readonly observeRevision?: ((signal?: AbortSignal) => Promise<string | undefined>) | undefined;",
         "    verify(sessionId: string, signal?: AbortSignal | undefined): Promise<string | undefined>;",
         "}"
       ],
@@ -1524,6 +1576,7 @@
         "    readonly tools: ToolPort;",
         "    readonly selfVerify?: CompletionGateSelfVerifyConfig | undefined;",
         "    readonly workspaceRoot: string;",
+        "    readonly observeRevision?: ((signal?: AbortSignal) => Promise<string | undefined>) | undefined;",
         "}"
       ],
       "CompletionGateFactory": [
@@ -1532,6 +1585,8 @@
       "CompletionGateSelfVerifyConfig": [
         "export interface CompletionGateSelfVerifyConfig {",
         "    readonly enabled?: boolean | undefined;",
+        "    readonly maxRunsPerSession?: number | undefined;",
+        "    readonly cooldownMs?: number | undefined;",
         "    readonly command?: string | undefined;",
         "    readonly timeoutMs?: number | undefined;",
         "    readonly maxOutputBytes?: number | undefined;",
@@ -1786,6 +1841,26 @@
         "    runtimeId(): string;",
         "    verify(payload: string, signature: string): boolean;",
         "    publicKeySsh?(): string;",
+        "}"
+      ],
+      "DeliveryReport": [
+        "export declare class DeliveryReport {",
+        "    private constructor();",
+        "    static of(result: AgentResult, requirements?: {",
+        "        readonly verification?: boolean;",
+        "        readonly review?: boolean;",
+        "    }): {",
+        "        schemaVersion: 1;",
+        "        sessionId: string;",
+        "        exitCode: number;",
+        "        deliverable: boolean;",
+        "        reasons: string[];",
+        "        persisted: boolean | null;",
+        "        verification: string;",
+        "        review: string;",
+        "        coverage: \"unknown\" | \"partial\" | \"complete\";",
+        "        certificate: string;",
+        "    };",
         "}"
       ],
       "DenyApproval": [
@@ -2045,7 +2120,7 @@
         "}"
       ],
       "EventType": [
-        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
+        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'turn_verification' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
       ],
       "EvidenceAnchor": [
         "export interface EvidenceAnchor {",
@@ -2161,6 +2236,7 @@
       "FileSnapshot": [
         "export interface FileSnapshot {",
         "    readonly root: string;",
+        "    readonly workspaceIdentity?: string;",
         "    readonly entries: readonly FileSnapshotEntry[];",
         "}"
       ],
@@ -2411,8 +2487,24 @@
       "InterjectionReason": [
         "export type InterjectionReason = 'attachment-only' | 'interrupt-marker' | 'related-marker' | 'acknowledgement' | 'lexical-overlap' | 'new-topic';"
       ],
+      "ISOLATION_AXES": [
+        "export declare const ISOLATION_AXES: readonly [\"restricted-read\", \"workspace-write-only\", \"blocked-egress\", \"constrained-descendants\"];"
+      ],
       "ISOLATION_LEVEL_ORDER": [
         "export declare const ISOLATION_LEVEL_ORDER: readonly [\"in-process\", \"vm\", \"wasm\", \"os-sandbox\"];"
+      ],
+      "IsolationAxis": [
+        "export type IsolationAxis = typeof ISOLATION_AXES[number];"
+      ],
+      "IsolationEvidence": [
+        "export interface IsolationEvidence {",
+        "    readonly workspaceRoot: string;",
+        "    readonly backend: string;",
+        "    readonly policyVersion: string;",
+        "    readonly expiresAtMs: number;",
+        "    readonly platform: NodeJS.Platform;",
+        "    readonly axes: Readonly<Partial<Record<IsolationAxis, 'proven' | 'absent' | 'unknown'>>>;",
+        "}"
       ],
       "IsolationLevel": [
         "export type IsolationLevel = (typeof ISOLATION_LEVEL_ORDER)[number];"
@@ -3223,6 +3315,13 @@
         "    readonly eventCount: number;",
         "    readonly siblings: readonly string[];",
         "    readonly root: string;",
+        "}"
+      ],
+      "MinimumIsolation": [
+        "export interface MinimumIsolation {",
+        "    readonly trust: 'trusted' | 'untrusted' | 'unknown';",
+        "    readonly policyVersion: string;",
+        "    readonly required: readonly IsolationAxis[];",
         "}"
       ],
       "MockModel": [
@@ -4141,11 +4240,14 @@
       ],
       "ReviewPort": [
         "export interface ReviewPort {",
+        "    observeRevision?(signal?: AbortSignal, postimages?: ReadonlyMap<string, string>): Promise<string | undefined>;",
         "    review(request: ReviewRequest): Promise<ReviewReport>;",
         "}"
       ],
       "ReviewReport": [
         "export interface ReviewReport {",
+        "    readonly reviewer?: 'shared-port' | 'dedicated-port';",
+        "    readonly partial?: true;",
         "    readonly ok: boolean;",
         "    readonly findings: readonly ReviewFinding[];",
         "    readonly raw: string;",
@@ -4162,6 +4264,21 @@
       ],
       "ReviewSeverity": [
         "export type ReviewSeverity = (typeof REVIEW_SEVERITIES)[number];"
+      ],
+      "ReviewSummary": [
+        "export interface ReviewSummary {",
+        "    readonly schemaVersion: 1;",
+        "    readonly state: 'not-needed' | 'skipped' | 'partial' | 'completed' | 'findings' | 'error' | 'stale';",
+        "    readonly coverage: 'complete' | 'partial' | 'unknown';",
+        "    readonly required: boolean;",
+        "    readonly reason: string;",
+        "    readonly revision?: string;",
+        "    readonly patchId?: string;",
+        "    readonly reviewer?: ReviewReport['reviewer'];",
+        "    readonly severities?: Readonly<Record<ReviewSeverity, number>>;",
+        "    readonly findings?: number;",
+        "    readonly blocking?: number;",
+        "}"
       ],
       "RewardVerdict": [
         "export interface RewardVerdict {",
@@ -4350,6 +4467,7 @@
         "export interface SandboxAction {",
         "    readonly kind: SandboxActionKind;",
         "    readonly target: string;",
+        "    readonly toolInvocation?: true;",
         "}"
       ],
       "SandboxActionKind": [
@@ -4371,7 +4489,9 @@
       "SandboxPort": [
         "export interface SandboxPort {",
         "    readonly name: string;",
+        "    isolationEvidence?(): IsolationEvidence | undefined;",
         "    check(action: SandboxAction): Promise<SandboxDecision>;",
+        "    assertDispatch?(cwd: string): void;",
         "    wrapCommand?(command: string, cwd: string): string;",
         "    releaseWrappedCommand?(command: string, cwd: string): void;",
         "    wrapArgv?(argv: readonly string[], cwd: string): {",
@@ -4408,6 +4528,7 @@
       ],
       "SelfVerifyConfig": [
         "export interface SelfVerifyConfig {",
+        "    readonly reporter?: VerificationReporter | undefined;",
         "    readonly enabled: boolean;",
         "    readonly command?: string | undefined;",
         "    readonly cooldownMs?: number | undefined;",
@@ -4740,11 +4861,18 @@
       ],
       "TestCommandRunner": [
         "export interface TestCommandRunner {",
-        "    run(command: string, cwd: string, timeoutMs: number, maxOutputBytes: number, sessionId: string, signal?: AbortSignal | undefined): Promise<TestRunOutcome>;",
+        "    run(command: string, cwd: string, timeoutMs: number, maxOutputBytes: number, sessionId: string, signal?: AbortSignal | undefined, attemptId?: string | undefined): Promise<TestRunOutcome>;",
         "}"
       ],
       "TestRunOutcome": [
         "export interface TestRunOutcome {",
+        "    readonly attemptId?: string;",
+        "    readonly confirmedTests?: {",
+        "        readonly coveredPaths?: readonly string[];",
+        "        readonly total: number;",
+        "        readonly passed: number;",
+        "        readonly failed: number;",
+        "    };",
         "    readonly exitCode: number | null;",
         "    readonly output: string;",
         "    readonly timedOut: boolean;",
@@ -4837,6 +4965,8 @@
         "export interface ToolContext {",
         "    readonly invokeModel?: ModelInvoker | undefined;",
         "    readonly sessionId: string;",
+        "    readonly verificationSessionId?: string;",
+        "    readonly verificationTurnId?: string;",
         "    readonly workspaceRoot: string;",
         "    readonly environment?: Readonly<Record<string, string>> | undefined;",
         "    readonly signal?: AbortSignal | undefined;",
@@ -4946,6 +5076,8 @@
         "    unregister?(name: string): boolean;",
         "    listDirect?(): readonly ToolDefinition[];",
         "    lastFailure?(sessionId: string): string | undefined;",
+        "    releaseVerification?(sessionId: string): void;",
+        "    readonly verificationSource?: false | (() => (sessionId: string, workspaceRoot: string) => VerificationSummary | undefined) | undefined;",
         "}"
       ],
       "ToolRegistryPort": [
@@ -4973,6 +5105,13 @@
         "export interface ToolResult {",
         "    readonly callId: string;",
         "    readonly ok: boolean;",
+        "    readonly writtenPaths?: readonly string[];",
+        "    readonly writeEvidence?: readonly {",
+        "        path: string;",
+        "        before: string | null;",
+        "        after: string | null;",
+        "        backupDigest?: string;",
+        "    }[];",
         "    readonly output?: string | undefined;",
         "    readonly error?: string | undefined;",
         "    readonly files?: readonly FileAttachment[] | undefined;",
@@ -5052,9 +5191,18 @@
       ],
       "TurnDiffTrackerPort": [
         "export interface TurnDiffTrackerPort {",
+        "    changes?(sessionId: string): readonly {",
+        "        path: string;",
+        "        before: string | null;",
+        "        after: string | null;",
+        "    }[] | undefined;",
+        "    postimageDigests?(sessionId: string): ReadonlyMap<string, string> | undefined;",
         "    hasBaseline(sessionId: string, path: string): boolean;",
+        "    matchesDigest?(sessionId: string, path: string, digest: string | null): boolean;",
+        "    matchesCurrent?(sessionId: string, path: string, observed: string | null): boolean;",
         "    recordBaseline(sessionId: string, path: string, before: string | null): void;",
-        "    noteWrite(sessionId: string, path: string, after: string): void;",
+        "    noteBackup?(sessionId: string, path: string, digest: string): void;",
+        "    noteWrite(sessionId: string, path: string, after: string | null): void;",
         "    invalidate(sessionId: string): void;",
         "    changedCount(sessionId: string): number;",
         "    isValid?(sessionId: string): boolean;",
@@ -5080,8 +5228,50 @@
       "VERIFICATION_STATES": [
         "export declare const VERIFICATION_STATES: readonly [\"not-run\", \"failed\", \"unverified\"];"
       ],
+      "VerificationReporter": [
+        "export interface VerificationReporter {",
+        "    begin(request: {",
+        "        readonly attemptId: string;",
+        "        readonly sessionId: string;",
+        "        readonly workspaceRoot: string;",
+        "        readonly commandId: string;",
+        "    }): {",
+        "        read(): TestRunOutcome['confirmedTests'];",
+        "        close(): void;",
+        "    } | undefined;",
+        "}"
+      ],
       "VerificationState": [
         "export type VerificationState = (typeof VERIFICATION_STATES)[number];"
+      ],
+      "VerificationSummary": [
+        "export interface VerificationSummary {",
+        "    readonly schemaVersion: 1;",
+        "    readonly state: 'not-run' | 'inconclusive' | 'failed' | 'passed' | 'stale' | 'cancelled';",
+        "    readonly source: 'after-write' | 'turn-end' | 'legacy' | 'checklist' | 'none';",
+        "    readonly reason: string;",
+        "    readonly commandId?: string;",
+        "    readonly attemptId?: string;",
+        "    readonly planId?: string;",
+        "    readonly isolationPolicyVersion?: string;",
+        "    readonly remainingRuns?: number;",
+        "    readonly requiredChecks?: number;",
+        "    readonly completedChecks?: number;",
+        "    readonly coverageId?: string;",
+        "    readonly scope?: 'workspace-command' | 'narrowed';",
+        "    readonly directory?: '.';",
+        "    readonly before?: string;",
+        "    readonly revision?: string;",
+        "    readonly exitCode?: number | null;",
+        "    readonly truncated?: boolean;",
+        "    readonly counts?: {",
+        "        readonly runner: string;",
+        "        readonly total: number;",
+        "        readonly passed: number;",
+        "        readonly failed: number;",
+        "    };",
+        "    readonly previous?: Omit<VerificationSummary, 'previous'>;",
+        "}"
       ],
       "VIDEO_FRAME_FORMATS": [
         "export declare const VIDEO_FRAME_FORMATS: readonly [\"jpeg\", \"png\"];"
@@ -5198,8 +5388,12 @@
       "WorkspaceSnapshotPort": [
         "export interface WorkspaceSnapshotPort {",
         "    readonly name: string;",
-        "    capture(root: string): Promise<FileSnapshot>;",
-        "    restore(root: string, snapshot: FileSnapshot): Promise<void>;",
+        "    capture(root: string, mode?: 'checkpoint'): Promise<FileSnapshot>;",
+        "    restoreTargets?(root: string, snapshot: FileSnapshot): Promise<FileSnapshot>;",
+        "    preview?(root: string, snapshot: FileSnapshot): Promise<CheckpointPreview['entries']>;",
+        "    restore(root: string, snapshot: FileSnapshot, expected?: FileSnapshot & {",
+        "        readonly identity: string;",
+        "    }): Promise<void>;",
         "}"
       ]
     }
@@ -5408,6 +5602,7 @@
         "export declare class Agent implements AgentPort {",
         "    readonly steering: SteeringQueue;",
         "    constructor(runtime: AttestRuntime, skills?: SkillRegistryPort);",
+        "    previewRollback(sessionId: string, label?: string): Promise<import(\"../../contracts/ports/runtime/checkpointManager/checkpointPreview.ts\").CheckpointPreview>;",
         "    cancelCurrentRun(reason?: 'user' | 'timeout' | 'shutdown' | {",
         "        readonly custom: string;",
         "    }, sessionId?: string): void;",
@@ -5477,6 +5672,8 @@
         "    readonly truncated?: boolean | undefined;",
         "    readonly aborted?: boolean | undefined;",
         "    readonly verificationState?: VerificationState | undefined;",
+        "    readonly verification?: VerificationSummary;",
+        "    readonly review?: ReviewSummary;",
         "    readonly usageTokens?: number | undefined;",
         "    readonly persisted?: boolean | undefined;",
         "    readonly persistenceError?: string | undefined;",
@@ -5681,6 +5878,9 @@
         "    readonly certificatesDir: string | undefined;",
         "    readonly telemetry: RuntimeTelemetryPort | undefined;",
         "    constructor(parts: AttestKernelParts);",
+        "    readonly deliveryReport: typeof DeliveryReport.of;",
+        "    planVerification(paths: readonly string[]): import(\"../../contracts/ports/runtime/completionGate/verificationPlan.ts\").VerificationPlan;",
+        "    previewRollback(sessionId: string, label?: string): Promise<import(\"../../contracts/ports/runtime/checkpointManager/checkpointPreview.ts\").CheckpointPreview>;",
         "    runTask(prompt: string, images?: readonly ImageContent[], files?: readonly FileAttachment[], sessionId?: string): Promise<AgentResult>;",
         "    resume(sessionId: string, prompt: string, images?: readonly ImageContent[], files?: readonly FileAttachment[]): Promise<AgentResult>;",
         "    resumeSuspended(sessionId: string, commands: readonly ResumeCommand[]): Promise<AgentResult>;",
@@ -5738,6 +5938,19 @@
         "    readonly planMode: boolean;",
         "    readonly approvals: string;",
         "    readonly sandbox: string;",
+        "    readonly readiness?: {",
+        "        readonly model: 'mock' | 'configured-unprobed';",
+        "        readonly storage: 'memory' | 'configured-unprobed';",
+        "        readonly commands: 'no-wrapper' | 'policy-denied' | 'requires-approval-check';",
+        "        readonly verification: 'disabled' | 'no-independent-counts' | 'reporter-configured';",
+        "        readonly isolation?: {",
+        "            readonly trust: 'trusted' | 'untrusted' | 'unknown';",
+        "            readonly policyVersion: string;",
+        "            readonly required: readonly string[];",
+        "            readonly missing: readonly string[];",
+        "            readonly satisfied: boolean;",
+        "        };",
+        "    };",
         "    readonly egress: 'proxy' | 'blocked' | 'none';",
         "    readonly networkIsolation: import('../../../contracts/ports/runtime/sandbox/networkIsolationCapability.ts').NetworkIsolationCapability;",
         "    readonly workbench: {",
@@ -5816,6 +6029,7 @@
         "    readonly approvals?: ApprovalPort | undefined;",
         "    readonly riskAcknowledgement?: 'unsafe-adapter-combination' | undefined;",
         "    readonly sandbox?: SandboxPort | undefined;",
+        "    readonly minimumIsolation?: MinimumIsolation | undefined;",
         "    readonly maxSteps?: number | undefined;",
         "    readonly config?: Partial<AttestConfig> | undefined;",
         "    readonly workbench?: boolean | AttestKernelWorkbenchOptions | undefined;",
@@ -5988,6 +6202,10 @@
         "    readonly live?: ToolInputSink | undefined;",
         "    readonly embedding?: EmbeddingPort | undefined;",
         "    readonly evolution?: EvolutionController | undefined;",
+        "    readonly evolutionCycle?: (sessionId: string, turn?: {",
+        "        turnId: string;",
+        "        signal: AbortSignal;",
+        "    }) => ReturnType<EvolutionController['cycle']>;",
         "    readonly budgetDegrade?: BudgetDegradeSignal | undefined;",
         "    readonly contextCacheReadout?: ContextCacheReadoutStore | undefined;",
         "    readonly toolResultBudgetReadout?: ToolResultBudgetReadoutStore | undefined;",
@@ -6589,9 +6807,37 @@
         "    observeInherited?(): void;",
         "}"
       ],
+      "CheckpointPreview": [
+        "export interface CheckpointPreview {",
+        "    readonly label: string;",
+        "    readonly previewId?: string;",
+        "    readonly targetEventCount: number;",
+        "    readonly currentEventCount: number;",
+        "    readonly history: 'prefix' | 'ahead' | 'diverged';",
+        "    readonly pendingRecovery: boolean;",
+        "    readonly coverage: 'events-only' | 'partial' | 'unavailable';",
+        "    readonly entries: readonly {",
+        "        readonly path: string;",
+        "        readonly action: 'keep' | 'would-write' | 'would-delete' | 'skipped' | 'conflict';",
+        "    }[];",
+        "    readonly automaticRestore: false;",
+        "}"
+      ],
       "CompletionGate": [
         "export interface CompletionGate {",
         "    readonly kind: 'status' | 'turn-end';",
+        "    priorIssue?(sessionId: string, includeChecklist?: boolean): Promise<'previous-failure' | 'pending-verification' | 'budget-unavailable' | undefined>;",
+        "    withBudget?(sessionId: string, command: string, run: (attemptId?: string) => ReturnType<NonNullable<CompletionGate['assess']>>, turnId?: string): ReturnType<NonNullable<CompletionGate['assess']>>;",
+        "    bindVerification?(result: VerificationSummary, paths: readonly string[] | undefined): VerificationSummary;",
+        "    assess?(sessionId: string, signal?: AbortSignal | undefined, turn?: {",
+        "        readonly id: string;",
+        "        readonly bind?: (summary: VerificationSummary) => VerificationSummary;",
+        "    }): Promise<{",
+        "        readonly verification: VerificationSummary;",
+        "        readonly additional?: VerificationSummary;",
+        "        readonly blocker: string | undefined;",
+        "    }>;",
+        "    readonly observeRevision?: ((signal?: AbortSignal) => Promise<string | undefined>) | undefined;",
         "    verify(sessionId: string, signal?: AbortSignal | undefined): Promise<string | undefined>;",
         "}"
       ],
@@ -6600,6 +6846,7 @@
         "    readonly tools: ToolPort;",
         "    readonly selfVerify?: CompletionGateSelfVerifyConfig | undefined;",
         "    readonly workspaceRoot: string;",
+        "    readonly observeRevision?: ((signal?: AbortSignal) => Promise<string | undefined>) | undefined;",
         "}"
       ],
       "CompletionGateFactory": [
@@ -6608,6 +6855,8 @@
       "CompletionGateSelfVerifyConfig": [
         "export interface CompletionGateSelfVerifyConfig {",
         "    readonly enabled?: boolean | undefined;",
+        "    readonly maxRunsPerSession?: number | undefined;",
+        "    readonly cooldownMs?: number | undefined;",
         "    readonly command?: string | undefined;",
         "    readonly timeoutMs?: number | undefined;",
         "    readonly maxOutputBytes?: number | undefined;",
@@ -6859,6 +7108,26 @@
         "    publicKeySsh?(): string;",
         "}"
       ],
+      "DeliveryReport": [
+        "export declare class DeliveryReport {",
+        "    private constructor();",
+        "    static of(result: AgentResult, requirements?: {",
+        "        readonly verification?: boolean;",
+        "        readonly review?: boolean;",
+        "    }): {",
+        "        schemaVersion: 1;",
+        "        sessionId: string;",
+        "        exitCode: number;",
+        "        deliverable: boolean;",
+        "        reasons: string[];",
+        "        persisted: boolean | null;",
+        "        verification: string;",
+        "        review: string;",
+        "        coverage: \"unknown\" | \"partial\" | \"complete\";",
+        "        certificate: string;",
+        "    };",
+        "}"
+      ],
       "DisclosedEvent": [
         "export interface DisclosedEvent {",
         "    readonly event: SessionEvent;",
@@ -7073,7 +7342,7 @@
         "}"
       ],
       "EventType": [
-        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
+        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'turn_verification' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
       ],
       "EvidenceAnchor": [
         "export interface EvidenceAnchor {",
@@ -7195,6 +7464,7 @@
       "FileSnapshot": [
         "export interface FileSnapshot {",
         "    readonly root: string;",
+        "    readonly workspaceIdentity?: string;",
         "    readonly entries: readonly FileSnapshotEntry[];",
         "}"
       ],
@@ -7460,8 +7730,24 @@
       "InterjectionReason": [
         "export type InterjectionReason = 'attachment-only' | 'interrupt-marker' | 'related-marker' | 'acknowledgement' | 'lexical-overlap' | 'new-topic';"
       ],
+      "ISOLATION_AXES": [
+        "export declare const ISOLATION_AXES: readonly [\"restricted-read\", \"workspace-write-only\", \"blocked-egress\", \"constrained-descendants\"];"
+      ],
       "ISOLATION_LEVEL_ORDER": [
         "export declare const ISOLATION_LEVEL_ORDER: readonly [\"in-process\", \"vm\", \"wasm\", \"os-sandbox\"];"
+      ],
+      "IsolationAxis": [
+        "export type IsolationAxis = typeof ISOLATION_AXES[number];"
+      ],
+      "IsolationEvidence": [
+        "export interface IsolationEvidence {",
+        "    readonly workspaceRoot: string;",
+        "    readonly backend: string;",
+        "    readonly policyVersion: string;",
+        "    readonly expiresAtMs: number;",
+        "    readonly platform: NodeJS.Platform;",
+        "    readonly axes: Readonly<Partial<Record<IsolationAxis, 'proven' | 'absent' | 'unknown'>>>;",
+        "}"
       ],
       "IsolationLevel": [
         "export type IsolationLevel = (typeof ISOLATION_LEVEL_ORDER)[number];"
@@ -8213,6 +8499,13 @@
         "    readonly eventCount: number;",
         "    readonly siblings: readonly string[];",
         "    readonly root: string;",
+        "}"
+      ],
+      "MinimumIsolation": [
+        "export interface MinimumIsolation {",
+        "    readonly trust: 'trusted' | 'untrusted' | 'unknown';",
+        "    readonly policyVersion: string;",
+        "    readonly required: readonly IsolationAxis[];",
         "}"
       ],
       "MODEL_ADAPTER_IDS": [
@@ -9039,11 +9332,14 @@
       ],
       "ReviewPort": [
         "export interface ReviewPort {",
+        "    observeRevision?(signal?: AbortSignal, postimages?: ReadonlyMap<string, string>): Promise<string | undefined>;",
         "    review(request: ReviewRequest): Promise<ReviewReport>;",
         "}"
       ],
       "ReviewReport": [
         "export interface ReviewReport {",
+        "    readonly reviewer?: 'shared-port' | 'dedicated-port';",
+        "    readonly partial?: true;",
         "    readonly ok: boolean;",
         "    readonly findings: readonly ReviewFinding[];",
         "    readonly raw: string;",
@@ -9060,6 +9356,21 @@
       ],
       "ReviewSeverity": [
         "export type ReviewSeverity = (typeof REVIEW_SEVERITIES)[number];"
+      ],
+      "ReviewSummary": [
+        "export interface ReviewSummary {",
+        "    readonly schemaVersion: 1;",
+        "    readonly state: 'not-needed' | 'skipped' | 'partial' | 'completed' | 'findings' | 'error' | 'stale';",
+        "    readonly coverage: 'complete' | 'partial' | 'unknown';",
+        "    readonly required: boolean;",
+        "    readonly reason: string;",
+        "    readonly revision?: string;",
+        "    readonly patchId?: string;",
+        "    readonly reviewer?: ReviewReport['reviewer'];",
+        "    readonly severities?: Readonly<Record<ReviewSeverity, number>>;",
+        "    readonly findings?: number;",
+        "    readonly blocking?: number;",
+        "}"
       ],
       "RewardVerdict": [
         "export interface RewardVerdict {",
@@ -9242,6 +9553,7 @@
         "export interface SandboxAction {",
         "    readonly kind: SandboxActionKind;",
         "    readonly target: string;",
+        "    readonly toolInvocation?: true;",
         "}"
       ],
       "SandboxActionKind": [
@@ -9263,7 +9575,9 @@
       "SandboxPort": [
         "export interface SandboxPort {",
         "    readonly name: string;",
+        "    isolationEvidence?(): IsolationEvidence | undefined;",
         "    check(action: SandboxAction): Promise<SandboxDecision>;",
+        "    assertDispatch?(cwd: string): void;",
         "    wrapCommand?(command: string, cwd: string): string;",
         "    releaseWrappedCommand?(command: string, cwd: string): void;",
         "    wrapArgv?(argv: readonly string[], cwd: string): {",
@@ -9300,6 +9614,7 @@
       ],
       "SelfVerifyConfig": [
         "export interface SelfVerifyConfig {",
+        "    readonly reporter?: VerificationReporter | undefined;",
         "    readonly enabled: boolean;",
         "    readonly command?: string | undefined;",
         "    readonly cooldownMs?: number | undefined;",
@@ -9531,7 +9846,7 @@
         "export interface SubagentExecutionPorts extends SubagentPortsShape {",
         "    readonly childRuntime: {",
         "        createAgent(runtime: AttestRuntime): AgentPort;",
-        "        build(ports: SubagentPortsShape, tools: ToolPort, events: EventPort, maxSteps: number, signal?: AbortSignal, inheritedTask?: string): AttestRuntime;",
+        "        build(ports: SubagentPortsShape, tools: ToolPort, events: EventPort, maxSteps: number, signal?: AbortSignal, inheritedTask?: string, trackWrites?: boolean): AttestRuntime;",
         "    };",
         "}"
       ],
@@ -9678,11 +9993,18 @@
       ],
       "TestCommandRunner": [
         "export interface TestCommandRunner {",
-        "    run(command: string, cwd: string, timeoutMs: number, maxOutputBytes: number, sessionId: string, signal?: AbortSignal | undefined): Promise<TestRunOutcome>;",
+        "    run(command: string, cwd: string, timeoutMs: number, maxOutputBytes: number, sessionId: string, signal?: AbortSignal | undefined, attemptId?: string | undefined): Promise<TestRunOutcome>;",
         "}"
       ],
       "TestRunOutcome": [
         "export interface TestRunOutcome {",
+        "    readonly attemptId?: string;",
+        "    readonly confirmedTests?: {",
+        "        readonly coveredPaths?: readonly string[];",
+        "        readonly total: number;",
+        "        readonly passed: number;",
+        "        readonly failed: number;",
+        "    };",
         "    readonly exitCode: number | null;",
         "    readonly output: string;",
         "    readonly timedOut: boolean;",
@@ -9775,6 +10097,8 @@
         "export interface ToolContext {",
         "    readonly invokeModel?: ModelInvoker | undefined;",
         "    readonly sessionId: string;",
+        "    readonly verificationSessionId?: string;",
+        "    readonly verificationTurnId?: string;",
         "    readonly workspaceRoot: string;",
         "    readonly environment?: Readonly<Record<string, string>> | undefined;",
         "    readonly signal?: AbortSignal | undefined;",
@@ -9884,6 +10208,8 @@
         "    unregister?(name: string): boolean;",
         "    listDirect?(): readonly ToolDefinition[];",
         "    lastFailure?(sessionId: string): string | undefined;",
+        "    releaseVerification?(sessionId: string): void;",
+        "    readonly verificationSource?: false | (() => (sessionId: string, workspaceRoot: string) => VerificationSummary | undefined) | undefined;",
         "}"
       ],
       "ToolRegistryPort": [
@@ -9911,6 +10237,13 @@
         "export interface ToolResult {",
         "    readonly callId: string;",
         "    readonly ok: boolean;",
+        "    readonly writtenPaths?: readonly string[];",
+        "    readonly writeEvidence?: readonly {",
+        "        path: string;",
+        "        before: string | null;",
+        "        after: string | null;",
+        "        backupDigest?: string;",
+        "    }[];",
         "    readonly output?: string | undefined;",
         "    readonly error?: string | undefined;",
         "    readonly files?: readonly FileAttachment[] | undefined;",
@@ -9987,9 +10320,18 @@
       ],
       "TurnDiffTrackerPort": [
         "export interface TurnDiffTrackerPort {",
+        "    changes?(sessionId: string): readonly {",
+        "        path: string;",
+        "        before: string | null;",
+        "        after: string | null;",
+        "    }[] | undefined;",
+        "    postimageDigests?(sessionId: string): ReadonlyMap<string, string> | undefined;",
         "    hasBaseline(sessionId: string, path: string): boolean;",
+        "    matchesDigest?(sessionId: string, path: string, digest: string | null): boolean;",
+        "    matchesCurrent?(sessionId: string, path: string, observed: string | null): boolean;",
         "    recordBaseline(sessionId: string, path: string, before: string | null): void;",
-        "    noteWrite(sessionId: string, path: string, after: string): void;",
+        "    noteBackup?(sessionId: string, path: string, digest: string): void;",
+        "    noteWrite(sessionId: string, path: string, after: string | null): void;",
         "    invalidate(sessionId: string): void;",
         "    changedCount(sessionId: string): number;",
         "    isValid?(sessionId: string): boolean;",
@@ -10015,8 +10357,50 @@
       "VERIFICATION_STATES": [
         "export declare const VERIFICATION_STATES: readonly [\"not-run\", \"failed\", \"unverified\"];"
       ],
+      "VerificationReporter": [
+        "export interface VerificationReporter {",
+        "    begin(request: {",
+        "        readonly attemptId: string;",
+        "        readonly sessionId: string;",
+        "        readonly workspaceRoot: string;",
+        "        readonly commandId: string;",
+        "    }): {",
+        "        read(): TestRunOutcome['confirmedTests'];",
+        "        close(): void;",
+        "    } | undefined;",
+        "}"
+      ],
       "VerificationState": [
         "export type VerificationState = (typeof VERIFICATION_STATES)[number];"
+      ],
+      "VerificationSummary": [
+        "export interface VerificationSummary {",
+        "    readonly schemaVersion: 1;",
+        "    readonly state: 'not-run' | 'inconclusive' | 'failed' | 'passed' | 'stale' | 'cancelled';",
+        "    readonly source: 'after-write' | 'turn-end' | 'legacy' | 'checklist' | 'none';",
+        "    readonly reason: string;",
+        "    readonly commandId?: string;",
+        "    readonly attemptId?: string;",
+        "    readonly planId?: string;",
+        "    readonly isolationPolicyVersion?: string;",
+        "    readonly remainingRuns?: number;",
+        "    readonly requiredChecks?: number;",
+        "    readonly completedChecks?: number;",
+        "    readonly coverageId?: string;",
+        "    readonly scope?: 'workspace-command' | 'narrowed';",
+        "    readonly directory?: '.';",
+        "    readonly before?: string;",
+        "    readonly revision?: string;",
+        "    readonly exitCode?: number | null;",
+        "    readonly truncated?: boolean;",
+        "    readonly counts?: {",
+        "        readonly runner: string;",
+        "        readonly total: number;",
+        "        readonly passed: number;",
+        "        readonly failed: number;",
+        "    };",
+        "    readonly previous?: Omit<VerificationSummary, 'previous'>;",
+        "}"
       ],
       "VIDEO_FRAME_FORMATS": [
         "export declare const VIDEO_FRAME_FORMATS: readonly [\"jpeg\", \"png\"];"
@@ -10126,6 +10510,40 @@
         "    readonly maxConcurrency?: number;",
         "}"
       ],
+      "WorkflowHistory": [
+        "export interface WorkflowHistory {",
+        "    readonly schemaVersion: 1;",
+        "    readonly verification: VerificationSummary['state'] | 'unknown';",
+        "    readonly review: ReviewSummary['state'] | 'unknown';",
+        "    readonly coverage: ReviewSummary['coverage'];",
+        "    readonly verifiedRevision: string | null;",
+        "    readonly reviewedRevision: string | null;",
+        "    readonly patchId: string | null;",
+        "    readonly commandId: string | null;",
+        "    readonly blocked?: boolean | undefined;",
+        "    readonly verificationReason?: string | undefined;",
+        "    readonly reviewReason?: string | undefined;",
+        "    readonly attemptId?: string | undefined;",
+        "    readonly planId?: string | undefined;",
+        "}"
+      ],
+      "WorkflowIntegration": [
+        "export interface WorkflowIntegration {",
+        "    readonly ok: boolean;",
+        "    readonly baseline?: string;",
+        "    readonly revision?: string;",
+        "    readonly state: 'unchanged' | 'identical' | 'verified' | 'requires-verification' | 'apply-failed' | 'verification-failed';",
+        "    readonly patchPath?: string;",
+        "}"
+      ],
+      "WorkflowIsolatedRunOptions": [
+        "export interface WorkflowIsolatedRunOptions {",
+        "    readonly isolate: boolean;",
+        "    readonly repoRoot: string;",
+        "    readonly guard?: ((paths: readonly string[]) => Promise<void>) | undefined;",
+        "    readonly verifyIntegration?: ((repoRoot: string, paths: readonly string[]) => Promise<boolean>) | undefined;",
+        "}"
+      ],
       "WorkflowMemoryEntry": [
         "export interface WorkflowMemoryEntry {",
         "    readonly id: string;",
@@ -10140,9 +10558,16 @@
         "    recall(task: string, limit?: number): Promise<readonly WorkflowMemoryEntry[]>;",
         "}"
       ],
+      "WorkflowRestoreReport": [
+        "export interface WorkflowRestoreReport {",
+        "    readonly restored: number;",
+        "    readonly skipped: readonly WorkflowSkippedWrite[];",
+        "}"
+      ],
       "WorkflowResult": [
         "export interface WorkflowResult {",
         "    readonly ok: boolean;",
+        "    readonly integration?: import('../workflowIsolation/workflowIntegration.ts').WorkflowIntegration;",
         "    readonly steps: readonly WorkflowStepResult[];",
         "    readonly blackboard: Readonly<Record<string, string>>;",
         "    readonly runId: string;",
@@ -10165,6 +10590,8 @@
       ],
       "WorkflowRunnerOptions": [
         "export interface WorkflowRunnerOptions {",
+        "    readonly verifyIntegration?: import('../workflowIsolatedRun/workflowIsolatedRunOptions.ts').WorkflowIsolatedRunOptions['verifyIntegration'];",
+        "    readonly verificationSessionId?: string;",
         "    readonly bindStep?: ((step: WorkflowStep, runId: string) => WorkflowStepBinding) | undefined;",
         "    readonly maxConcurrency?: number | undefined;",
         "    readonly onNodeUpdate?: ((update: GraphNodeUpdate) => void) | undefined;",
@@ -10173,6 +10600,15 @@
         "    readonly runId?: string | undefined;",
         "    readonly priority?: 'critical-path' | 'spec' | undefined;",
         "    readonly scheduling?: 'ready' | 'levels' | undefined;",
+        "}"
+      ],
+      "WorkflowSkippedReason": [
+        "export type WorkflowSkippedReason = 'directory' | 'wildcard' | 'outside-workspace' | 'unreadable' | 'conflict' | 'restore-failed';"
+      ],
+      "WorkflowSkippedWrite": [
+        "export interface WorkflowSkippedWrite {",
+        "    readonly path: string;",
+        "    readonly reason: WorkflowSkippedReason;",
         "}"
       ],
       "WorkflowStep": [
@@ -10193,7 +10629,11 @@
         "    readonly workspaceRoot: string;",
         "    recover?(sessionId: string, signal: AbortSignal): Promise<AgentResult>;",
         "    reconcile?(prompt: string, signal: AbortSignal, idempotencyKey?: string): Promise<AgentResult | 'retry'>;",
-        "    execute(prompt: string, signal: AbortSignal, idempotencyKey?: string): Promise<AgentResult>;",
+        "    execute(prompt: string, signal: AbortSignal, idempotencyKey?: string, recordWrite?: (change: {",
+        "        readonly path: string;",
+        "        readonly before: string | null;",
+        "        readonly after: string | null;",
+        "    }) => void): Promise<AgentResult>;",
         "}"
       ],
       "WorkflowStepGuard": [
@@ -10206,10 +10646,12 @@
       "WorkflowStepResult": [
         "export interface WorkflowStepResult {",
         "    readonly id: string;",
+        "    readonly rollback?: import('../workflowWriteSnapshot/workflowRestoreReport.ts').WorkflowRestoreReport;",
         "    readonly recovery?: Pick<AgentResult, 'sessionId' | 'interrupted' | 'persisted'> & {",
         "        readonly inputHash?: string;",
         "    };",
         "    readonly ok: boolean;",
+        "    readonly persisted?: boolean;",
         "    readonly status: WorkflowStepStatus;",
         "    readonly output?: string | undefined;",
         "    readonly error?: string | undefined;",
@@ -10218,6 +10660,9 @@
         "    readonly truncated?: boolean | undefined;",
         "    readonly aborted?: boolean | undefined;",
         "    readonly verificationState?: VerificationState | undefined;",
+        "    readonly verification?: AgentResult['verification'];",
+        "    readonly review?: AgentResult['review'];",
+        "    readonly historicalEvidence?: import('../../../contracts/ports/autonomy/workflowHistory.ts').WorkflowHistory;",
         "    readonly usageTokens?: number | undefined;",
         "}"
       ],
@@ -10227,8 +10672,12 @@
       "WorkspaceSnapshotPort": [
         "export interface WorkspaceSnapshotPort {",
         "    readonly name: string;",
-        "    capture(root: string): Promise<FileSnapshot>;",
-        "    restore(root: string, snapshot: FileSnapshot): Promise<void>;",
+        "    capture(root: string, mode?: 'checkpoint'): Promise<FileSnapshot>;",
+        "    restoreTargets?(root: string, snapshot: FileSnapshot): Promise<FileSnapshot>;",
+        "    preview?(root: string, snapshot: FileSnapshot): Promise<CheckpointPreview['entries']>;",
+        "    restore(root: string, snapshot: FileSnapshot, expected?: FileSnapshot & {",
+        "        readonly identity: string;",
+        "    }): Promise<void>;",
         "}"
       ]
     }
@@ -10400,7 +10849,7 @@
         "}"
       ],
       "EventType": [
-        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
+        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'turn_verification' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
       ],
       "FairRunOptions": [
         "export interface FairRunOptions {",
@@ -10457,8 +10906,26 @@
         "    size(): number;",
         "    ownerCountOf(absolutePath: string): number;",
         "    static conflictMessage(relative: string, detail?: string): string;",
+        "    static change(path: string, before: string | undefined, after: string, lease?: Pick<FileWriteLease, 'backupDigest' | 'preservedBom'>): {",
+        "        backupDigest?: string;",
+        "        path: string;",
+        "        before: string | null;",
+        "        after: string;",
+        "    };",
         "    static hashOf(content: string): string;",
         "    static shortHash(hash: string | undefined): string;",
+        "}"
+      ],
+      "FileWriteLease": [
+        "export interface FileWriteLease {",
+        "    readonly absolutePath: string;",
+        "    read(): Promise<string | undefined>;",
+        "    write(content: string): Promise<void>;",
+        "    backup(): Promise<void>;",
+        "    readonly preservedBom?: boolean;",
+        "    readonly backupDigest?: string | undefined;",
+        "    remove(): Promise<void>;",
+        "    guard(): void;",
         "}"
       ],
       "GlobTool": [
@@ -10502,6 +10969,22 @@
         "    readonly data: string;",
         "    readonly mediaType?: string;",
         "};"
+      ],
+      "ISOLATION_AXES": [
+        "export declare const ISOLATION_AXES: readonly [\"restricted-read\", \"workspace-write-only\", \"blocked-egress\", \"constrained-descendants\"];"
+      ],
+      "IsolationAxis": [
+        "export type IsolationAxis = typeof ISOLATION_AXES[number];"
+      ],
+      "IsolationEvidence": [
+        "export interface IsolationEvidence {",
+        "    readonly workspaceRoot: string;",
+        "    readonly backend: string;",
+        "    readonly policyVersion: string;",
+        "    readonly expiresAtMs: number;",
+        "    readonly platform: NodeJS.Platform;",
+        "    readonly axes: Readonly<Partial<Record<IsolationAxis, 'proven' | 'absent' | 'unknown'>>>;",
+        "}"
       ],
       "JsonObjectResponseFormat": [
         "export interface JsonObjectResponseFormat {",
@@ -10653,6 +11136,7 @@
         "export interface SandboxAction {",
         "    readonly kind: SandboxActionKind;",
         "    readonly target: string;",
+        "    readonly toolInvocation?: true;",
         "}"
       ],
       "SandboxActionKind": [
@@ -10674,7 +11158,9 @@
       "SandboxPort": [
         "export interface SandboxPort {",
         "    readonly name: string;",
+        "    isolationEvidence?(): IsolationEvidence | undefined;",
         "    check(action: SandboxAction): Promise<SandboxDecision>;",
+        "    assertDispatch?(cwd: string): void;",
         "    wrapCommand?(command: string, cwd: string): string;",
         "    releaseWrappedCommand?(command: string, cwd: string): void;",
         "    wrapArgv?(argv: readonly string[], cwd: string): {",
@@ -10733,6 +11219,7 @@
         "    readonly maxBufferBytes: number;",
         "    readonly pty?: boolean;",
         "    readonly signal?: AbortSignal | undefined;",
+        "    readonly assertDispatch?: () => void;",
         "}"
       ],
       "ShellRunOutcome": [
@@ -10831,6 +11318,8 @@
         "export interface ToolContext {",
         "    readonly invokeModel?: ModelInvoker | undefined;",
         "    readonly sessionId: string;",
+        "    readonly verificationSessionId?: string;",
+        "    readonly verificationTurnId?: string;",
         "    readonly workspaceRoot: string;",
         "    readonly environment?: Readonly<Record<string, string>> | undefined;",
         "    readonly signal?: AbortSignal | undefined;",
@@ -10881,6 +11370,13 @@
         "export interface ToolResult {",
         "    readonly callId: string;",
         "    readonly ok: boolean;",
+        "    readonly writtenPaths?: readonly string[];",
+        "    readonly writeEvidence?: readonly {",
+        "        path: string;",
+        "        before: string | null;",
+        "        after: string | null;",
+        "        backupDigest?: string;",
+        "    }[];",
         "    readonly output?: string | undefined;",
         "    readonly error?: string | undefined;",
         "    readonly files?: readonly FileAttachment[] | undefined;",
@@ -12081,7 +12577,7 @@
         "}"
       ],
       "EventType": [
-        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
+        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'turn_verification' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
       ],
       "EvidenceAnchor": [
         "export interface EvidenceAnchor {",
@@ -13265,14 +13761,30 @@
         "    }>;",
         "}"
       ],
+      "ISOLATION_AXES": [
+        "export declare const ISOLATION_AXES: readonly [\"restricted-read\", \"workspace-write-only\", \"blocked-egress\", \"constrained-descendants\"];"
+      ],
       "ISOLATION_LEVEL_ORDER": [
         "export declare const ISOLATION_LEVEL_ORDER: readonly [\"in-process\", \"vm\", \"wasm\", \"os-sandbox\"];"
+      ],
+      "IsolationAxis": [
+        "export type IsolationAxis = typeof ISOLATION_AXES[number];"
       ],
       "IsolationDenial": [
         "export interface IsolationDenial {",
         "    readonly code: 'level-unavailable' | 'payload-unsupported' | 'downgrade-not-allowed' | 'timeout' | 'trap' | 'escape';",
         "    readonly reason: string;",
         "    readonly level: IsolationLevel;",
+        "}"
+      ],
+      "IsolationEvidence": [
+        "export interface IsolationEvidence {",
+        "    readonly workspaceRoot: string;",
+        "    readonly backend: string;",
+        "    readonly policyVersion: string;",
+        "    readonly expiresAtMs: number;",
+        "    readonly platform: NodeJS.Platform;",
+        "    readonly axes: Readonly<Partial<Record<IsolationAxis, 'proven' | 'absent' | 'unknown'>>>;",
         "}"
       ],
       "IsolationLadder": [
@@ -13526,6 +14038,7 @@
         "export interface SandboxAction {",
         "    readonly kind: SandboxActionKind;",
         "    readonly target: string;",
+        "    readonly toolInvocation?: true;",
         "}"
       ],
       "SandboxActionKind": [
@@ -13595,7 +14108,9 @@
       "SandboxPort": [
         "export interface SandboxPort {",
         "    readonly name: string;",
+        "    isolationEvidence?(): IsolationEvidence | undefined;",
         "    check(action: SandboxAction): Promise<SandboxDecision>;",
+        "    assertDispatch?(cwd: string): void;",
         "    wrapCommand?(command: string, cwd: string): string;",
         "    releaseWrappedCommand?(command: string, cwd: string): void;",
         "    wrapArgv?(argv: readonly string[], cwd: string): {",
@@ -14708,6 +15223,10 @@
         "    readonly live?: ToolInputSink | undefined;",
         "    readonly embedding?: EmbeddingPort | undefined;",
         "    readonly evolution?: EvolutionController | undefined;",
+        "    readonly evolutionCycle?: (sessionId: string, turn?: {",
+        "        turnId: string;",
+        "        signal: AbortSignal;",
+        "    }) => ReturnType<EvolutionController['cycle']>;",
         "    readonly budgetDegrade?: BudgetDegradeSignal | undefined;",
         "    readonly contextCacheReadout?: ContextCacheReadoutStore | undefined;",
         "    readonly toolResultBudgetReadout?: ToolResultBudgetReadoutStore | undefined;",
@@ -15268,9 +15787,37 @@
         "    observeInherited?(): void;",
         "}"
       ],
+      "CheckpointPreview": [
+        "export interface CheckpointPreview {",
+        "    readonly label: string;",
+        "    readonly previewId?: string;",
+        "    readonly targetEventCount: number;",
+        "    readonly currentEventCount: number;",
+        "    readonly history: 'prefix' | 'ahead' | 'diverged';",
+        "    readonly pendingRecovery: boolean;",
+        "    readonly coverage: 'events-only' | 'partial' | 'unavailable';",
+        "    readonly entries: readonly {",
+        "        readonly path: string;",
+        "        readonly action: 'keep' | 'would-write' | 'would-delete' | 'skipped' | 'conflict';",
+        "    }[];",
+        "    readonly automaticRestore: false;",
+        "}"
+      ],
       "CompletionGate": [
         "export interface CompletionGate {",
         "    readonly kind: 'status' | 'turn-end';",
+        "    priorIssue?(sessionId: string, includeChecklist?: boolean): Promise<'previous-failure' | 'pending-verification' | 'budget-unavailable' | undefined>;",
+        "    withBudget?(sessionId: string, command: string, run: (attemptId?: string) => ReturnType<NonNullable<CompletionGate['assess']>>, turnId?: string): ReturnType<NonNullable<CompletionGate['assess']>>;",
+        "    bindVerification?(result: VerificationSummary, paths: readonly string[] | undefined): VerificationSummary;",
+        "    assess?(sessionId: string, signal?: AbortSignal | undefined, turn?: {",
+        "        readonly id: string;",
+        "        readonly bind?: (summary: VerificationSummary) => VerificationSummary;",
+        "    }): Promise<{",
+        "        readonly verification: VerificationSummary;",
+        "        readonly additional?: VerificationSummary;",
+        "        readonly blocker: string | undefined;",
+        "    }>;",
+        "    readonly observeRevision?: ((signal?: AbortSignal) => Promise<string | undefined>) | undefined;",
         "    verify(sessionId: string, signal?: AbortSignal | undefined): Promise<string | undefined>;",
         "}"
       ],
@@ -15279,6 +15826,7 @@
         "    readonly tools: ToolPort;",
         "    readonly selfVerify?: CompletionGateSelfVerifyConfig | undefined;",
         "    readonly workspaceRoot: string;",
+        "    readonly observeRevision?: ((signal?: AbortSignal) => Promise<string | undefined>) | undefined;",
         "}"
       ],
       "CompletionGateFactory": [
@@ -15287,6 +15835,8 @@
       "CompletionGateSelfVerifyConfig": [
         "export interface CompletionGateSelfVerifyConfig {",
         "    readonly enabled?: boolean | undefined;",
+        "    readonly maxRunsPerSession?: number | undefined;",
+        "    readonly cooldownMs?: number | undefined;",
         "    readonly command?: string | undefined;",
         "    readonly timeoutMs?: number | undefined;",
         "    readonly maxOutputBytes?: number | undefined;",
@@ -15723,7 +16273,7 @@
         "}"
       ],
       "EventType": [
-        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
+        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'turn_verification' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
       ],
       "EvolutionController": [
         "export interface EvolutionController {",
@@ -15772,6 +16322,7 @@
       "FileSnapshot": [
         "export interface FileSnapshot {",
         "    readonly root: string;",
+        "    readonly workspaceIdentity?: string;",
         "    readonly entries: readonly FileSnapshotEntry[];",
         "}"
       ],
@@ -16012,8 +16563,24 @@
         "    readonly overlapRatio?: number | undefined;",
         "}"
       ],
+      "ISOLATION_AXES": [
+        "export declare const ISOLATION_AXES: readonly [\"restricted-read\", \"workspace-write-only\", \"blocked-egress\", \"constrained-descendants\"];"
+      ],
       "ISOLATION_LEVEL_ORDER": [
         "export declare const ISOLATION_LEVEL_ORDER: readonly [\"in-process\", \"vm\", \"wasm\", \"os-sandbox\"];"
+      ],
+      "IsolationAxis": [
+        "export type IsolationAxis = typeof ISOLATION_AXES[number];"
+      ],
+      "IsolationEvidence": [
+        "export interface IsolationEvidence {",
+        "    readonly workspaceRoot: string;",
+        "    readonly backend: string;",
+        "    readonly policyVersion: string;",
+        "    readonly expiresAtMs: number;",
+        "    readonly platform: NodeJS.Platform;",
+        "    readonly axes: Readonly<Partial<Record<IsolationAxis, 'proven' | 'absent' | 'unknown'>>>;",
+        "}"
       ],
       "IsolationLevel": [
         "export type IsolationLevel = (typeof ISOLATION_LEVEL_ORDER)[number];"
@@ -17661,11 +18228,14 @@
       ],
       "ReviewPort": [
         "export interface ReviewPort {",
+        "    observeRevision?(signal?: AbortSignal, postimages?: ReadonlyMap<string, string>): Promise<string | undefined>;",
         "    review(request: ReviewRequest): Promise<ReviewReport>;",
         "}"
       ],
       "ReviewReport": [
         "export interface ReviewReport {",
+        "    readonly reviewer?: 'shared-port' | 'dedicated-port';",
+        "    readonly partial?: true;",
         "    readonly ok: boolean;",
         "    readonly findings: readonly ReviewFinding[];",
         "    readonly raw: string;",
@@ -17825,6 +18395,7 @@
         "export interface SandboxAction {",
         "    readonly kind: SandboxActionKind;",
         "    readonly target: string;",
+        "    readonly toolInvocation?: true;",
         "}"
       ],
       "SandboxActionKind": [
@@ -17846,7 +18417,9 @@
       "SandboxPort": [
         "export interface SandboxPort {",
         "    readonly name: string;",
+        "    isolationEvidence?(): IsolationEvidence | undefined;",
         "    check(action: SandboxAction): Promise<SandboxDecision>;",
+        "    assertDispatch?(cwd: string): void;",
         "    wrapCommand?(command: string, cwd: string): string;",
         "    releaseWrappedCommand?(command: string, cwd: string): void;",
         "    wrapArgv?(argv: readonly string[], cwd: string): {",
@@ -17907,6 +18480,7 @@
       ],
       "SelfVerifyConfig": [
         "export interface SelfVerifyConfig {",
+        "    readonly reporter?: VerificationReporter | undefined;",
         "    readonly enabled: boolean;",
         "    readonly command?: string | undefined;",
         "    readonly cooldownMs?: number | undefined;",
@@ -18181,11 +18755,18 @@
       ],
       "TestCommandRunner": [
         "export interface TestCommandRunner {",
-        "    run(command: string, cwd: string, timeoutMs: number, maxOutputBytes: number, sessionId: string, signal?: AbortSignal | undefined): Promise<TestRunOutcome>;",
+        "    run(command: string, cwd: string, timeoutMs: number, maxOutputBytes: number, sessionId: string, signal?: AbortSignal | undefined, attemptId?: string | undefined): Promise<TestRunOutcome>;",
         "}"
       ],
       "TestRunOutcome": [
         "export interface TestRunOutcome {",
+        "    readonly attemptId?: string;",
+        "    readonly confirmedTests?: {",
+        "        readonly coveredPaths?: readonly string[];",
+        "        readonly total: number;",
+        "        readonly passed: number;",
+        "        readonly failed: number;",
+        "    };",
         "    readonly exitCode: number | null;",
         "    readonly output: string;",
         "    readonly timedOut: boolean;",
@@ -18265,6 +18846,8 @@
         "export interface ToolContext {",
         "    readonly invokeModel?: ModelInvoker | undefined;",
         "    readonly sessionId: string;",
+        "    readonly verificationSessionId?: string;",
+        "    readonly verificationTurnId?: string;",
         "    readonly workspaceRoot: string;",
         "    readonly environment?: Readonly<Record<string, string>> | undefined;",
         "    readonly signal?: AbortSignal | undefined;",
@@ -18379,6 +18962,8 @@
         "    unregister?(name: string): boolean;",
         "    listDirect?(): readonly ToolDefinition[];",
         "    lastFailure?(sessionId: string): string | undefined;",
+        "    releaseVerification?(sessionId: string): void;",
+        "    readonly verificationSource?: false | (() => (sessionId: string, workspaceRoot: string) => VerificationSummary | undefined) | undefined;",
         "}"
       ],
       "ToolRegistryPort": [
@@ -18406,6 +18991,13 @@
         "export interface ToolResult {",
         "    readonly callId: string;",
         "    readonly ok: boolean;",
+        "    readonly writtenPaths?: readonly string[];",
+        "    readonly writeEvidence?: readonly {",
+        "        path: string;",
+        "        before: string | null;",
+        "        after: string | null;",
+        "        backupDigest?: string;",
+        "    }[];",
         "    readonly output?: string | undefined;",
         "    readonly error?: string | undefined;",
         "    readonly files?: readonly FileAttachment[] | undefined;",
@@ -18477,9 +19069,18 @@
       ],
       "TurnDiffTrackerPort": [
         "export interface TurnDiffTrackerPort {",
+        "    changes?(sessionId: string): readonly {",
+        "        path: string;",
+        "        before: string | null;",
+        "        after: string | null;",
+        "    }[] | undefined;",
+        "    postimageDigests?(sessionId: string): ReadonlyMap<string, string> | undefined;",
         "    hasBaseline(sessionId: string, path: string): boolean;",
+        "    matchesDigest?(sessionId: string, path: string, digest: string | null): boolean;",
+        "    matchesCurrent?(sessionId: string, path: string, observed: string | null): boolean;",
         "    recordBaseline(sessionId: string, path: string, before: string | null): void;",
-        "    noteWrite(sessionId: string, path: string, after: string): void;",
+        "    noteBackup?(sessionId: string, path: string, digest: string): void;",
+        "    noteWrite(sessionId: string, path: string, after: string | null): void;",
         "    invalidate(sessionId: string): void;",
         "    changedCount(sessionId: string): number;",
         "    isValid?(sessionId: string): boolean;",
@@ -18500,6 +19101,48 @@
         "    complete?(answers: readonly AskAnswer[], context: AskContext, resumeToken: string): Promise<void>;",
         "    ask(questions: readonly AskQuestion[], context?: AskContext): Promise<readonly AskAnswer[]>;",
         "    cancelPending?(sessionId: string): boolean;",
+        "}"
+      ],
+      "VerificationReporter": [
+        "export interface VerificationReporter {",
+        "    begin(request: {",
+        "        readonly attemptId: string;",
+        "        readonly sessionId: string;",
+        "        readonly workspaceRoot: string;",
+        "        readonly commandId: string;",
+        "    }): {",
+        "        read(): TestRunOutcome['confirmedTests'];",
+        "        close(): void;",
+        "    } | undefined;",
+        "}"
+      ],
+      "VerificationSummary": [
+        "export interface VerificationSummary {",
+        "    readonly schemaVersion: 1;",
+        "    readonly state: 'not-run' | 'inconclusive' | 'failed' | 'passed' | 'stale' | 'cancelled';",
+        "    readonly source: 'after-write' | 'turn-end' | 'legacy' | 'checklist' | 'none';",
+        "    readonly reason: string;",
+        "    readonly commandId?: string;",
+        "    readonly attemptId?: string;",
+        "    readonly planId?: string;",
+        "    readonly isolationPolicyVersion?: string;",
+        "    readonly remainingRuns?: number;",
+        "    readonly requiredChecks?: number;",
+        "    readonly completedChecks?: number;",
+        "    readonly coverageId?: string;",
+        "    readonly scope?: 'workspace-command' | 'narrowed';",
+        "    readonly directory?: '.';",
+        "    readonly before?: string;",
+        "    readonly revision?: string;",
+        "    readonly exitCode?: number | null;",
+        "    readonly truncated?: boolean;",
+        "    readonly counts?: {",
+        "        readonly runner: string;",
+        "        readonly total: number;",
+        "        readonly passed: number;",
+        "        readonly failed: number;",
+        "    };",
+        "    readonly previous?: Omit<VerificationSummary, 'previous'>;",
         "}"
       ],
       "VIDEO_FRAME_FORMATS": [
@@ -18552,8 +19195,12 @@
       "WorkspaceSnapshotPort": [
         "export interface WorkspaceSnapshotPort {",
         "    readonly name: string;",
-        "    capture(root: string): Promise<FileSnapshot>;",
-        "    restore(root: string, snapshot: FileSnapshot): Promise<void>;",
+        "    capture(root: string, mode?: 'checkpoint'): Promise<FileSnapshot>;",
+        "    restoreTargets?(root: string, snapshot: FileSnapshot): Promise<FileSnapshot>;",
+        "    preview?(root: string, snapshot: FileSnapshot): Promise<CheckpointPreview['entries']>;",
+        "    restore(root: string, snapshot: FileSnapshot, expected?: FileSnapshot & {",
+        "        readonly identity: string;",
+        "    }): Promise<void>;",
         "}"
       ]
     }
@@ -19018,7 +19665,7 @@
         "export type EnvName = (typeof ENV)[keyof typeof ENV];"
       ],
       "EventType": [
-        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
+        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'turn_verification' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
       ],
       "HostAuth": [
         "export interface HostAuth {",
@@ -19375,7 +20022,7 @@
         "}"
       ],
       "EventType": [
-        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
+        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'turn_verification' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
       ],
       "PendingAsk": [
         "export interface PendingAsk {",
@@ -19586,7 +20233,7 @@
         "}"
       ],
       "EventType": [
-        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
+        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'turn_verification' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
       ],
       "PendingAsk": [
         "export interface PendingAsk {",
@@ -19687,7 +20334,8 @@
         "    unregisterLiveEvents(sessionId: string): void;",
         "    list(sessionId: string): Promise<CheckpointMeta[]>;",
         "    migrateLegacy(sessionId: string, label: string, approved?: CheckpointMeta): Promise<CheckpointMeta>;",
-        "    rollback(sessionId: string, label?: string): Promise<CheckpointMeta>;",
+        "    preview(sessionId: string, label?: string): Promise<CheckpointPreview>;",
+        "    rollback(sessionId: string, label?: string, previewId?: string): Promise<CheckpointMeta>;",
         "    recover(sessionId: string): Promise<void>;",
         "    static assertSafeCheckpointId(value: string, field: string): void;",
         "}"
@@ -19696,7 +20344,7 @@
         "export interface CheckpointManagerPort {",
         "    recover?(sessionId: string): Promise<void>;",
         "    snapshot(sessionId: string, label: string): Promise<CheckpointMeta>;",
-        "    rollback(sessionId: string, label?: string): Promise<CheckpointMeta>;",
+        "    rollback(sessionId: string, label?: string, previewId?: string): Promise<CheckpointMeta>;",
         "    registerLiveEvents?(sessionId: string, source: () => readonly SessionEvent[]): void;",
         "    unregisterLiveEvents?(sessionId: string): void;",
         "}"
@@ -19722,12 +20370,29 @@
         "    readonly registryFactory?: LiveSessionRewindRegistryFactory | undefined;",
         "}"
       ],
+      "CheckpointPreview": [
+        "export interface CheckpointPreview {",
+        "    readonly label: string;",
+        "    readonly previewId?: string;",
+        "    readonly targetEventCount: number;",
+        "    readonly currentEventCount: number;",
+        "    readonly history: 'prefix' | 'ahead' | 'diverged';",
+        "    readonly pendingRecovery: boolean;",
+        "    readonly coverage: 'events-only' | 'partial' | 'unavailable';",
+        "    readonly entries: readonly {",
+        "        readonly path: string;",
+        "        readonly action: 'keep' | 'would-write' | 'would-delete' | 'skipped' | 'conflict';",
+        "    }[];",
+        "    readonly automaticRestore: false;",
+        "}"
+      ],
       "EventType": [
-        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
+        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'turn_verification' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
       ],
       "FileSnapshot": [
         "export interface FileSnapshot {",
         "    readonly root: string;",
+        "    readonly workspaceIdentity?: string;",
         "    readonly entries: readonly FileSnapshotEntry[];",
         "}"
       ],
@@ -19746,8 +20411,13 @@
         "    static readonly DEFAULT_MAX_FILE_BYTES: number;",
         "    static readonly DEFAULT_MAX_TOTAL_BYTES: number;",
         "    constructor(options?: GitWorkspaceSnapshotOptions);",
-        "    capture(root: string): Promise<FileSnapshot>;",
-        "    restore(root: string, snapshot: FileSnapshot): Promise<void>;",
+        "    capture(root: string, mode?: 'checkpoint'): Promise<FileSnapshot>;",
+        "    restoreTargets(root: string, snapshot: FileSnapshot): Promise<FileSnapshot>;",
+        "    preview(root: string, snapshot: FileSnapshot): Promise<CheckpointPreview['entries']>;",
+        "    restore(root: string, snapshot: FileSnapshot, expected?: FileSnapshot & {",
+        "        readonly identity: string;",
+        "    }): Promise<void>;",
+        "    manifest(root: string, signal?: AbortSignal): Promise<string>;",
         "}"
       ],
       "GitWorkspaceSnapshotOptions": [
@@ -19780,8 +20450,10 @@
       ],
       "LiveSessionRewindRegistry": [
         "export declare class LiveSessionRewindRegistry implements LiveSessionRewindPort {",
-        "    constructor(diagnostics?: Pick<HostLogger, \"warn\"> | undefined);",
+        "    constructor(diagnostics?: Pick<HostLogger, \"warn\"> | undefined, now?: () => number);",
         "    readonly volatileScope: `${string}-${string}-${string}-${string}-${string}`;",
+        "    rememberRollbackPreview(sessionId: string, key: string, proof: string): void;",
+        "    consumeRollbackPreview(sessionId: string, key: string): string | null;",
         "    exclusive<T>(storage: StoragePort, sessionId: string, run: (guard: () => void) => Promise<T>, onLost?: () => void): Promise<T>;",
         "    sourceOf(id: string): LiveEventSourceEntry['source'] | undefined;",
         "    attach(id: string, entry: LiveEventSourceEntry): void;",
@@ -19991,8 +20663,12 @@
       "WorkspaceSnapshotPort": [
         "export interface WorkspaceSnapshotPort {",
         "    readonly name: string;",
-        "    capture(root: string): Promise<FileSnapshot>;",
-        "    restore(root: string, snapshot: FileSnapshot): Promise<void>;",
+        "    capture(root: string, mode?: 'checkpoint'): Promise<FileSnapshot>;",
+        "    restoreTargets?(root: string, snapshot: FileSnapshot): Promise<FileSnapshot>;",
+        "    preview?(root: string, snapshot: FileSnapshot): Promise<CheckpointPreview['entries']>;",
+        "    restore(root: string, snapshot: FileSnapshot, expected?: FileSnapshot & {",
+        "        readonly identity: string;",
+        "    }): Promise<void>;",
         "}"
       ]
     }
@@ -20403,7 +21079,7 @@
         "}"
       ],
       "EventType": [
-        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
+        "export type EventType = 'user' | 'assistant' | 'reasoning' | 'tool_call' | 'tool_result' | 'system' | 'todo' | 'plan' | 'question' | 'turn_diff' | 'turn_verification' | 'model' | 'rollback' | 'session_meta' | 'audit' | 'calibration_units' | 'turn_interrupted' | 'turn_resumed' | 'effect';"
       ],
       "ExpectedCall": [
         "export interface ExpectedCall {",

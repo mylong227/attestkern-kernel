@@ -1,12 +1,10 @@
 import type { CompletionGate } from '../../../contracts/ports/runtime/completionGate/completionGate.ts';
+import type { VerificationSummary } from '../../../contracts/ports/runtime/completionGate/verificationSummary.ts';
 import type { TodoPort } from '../../../contracts/ports/runtime/todo/todoPort.ts';
 import type { TurnDiffTrackerPort } from '../../../contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
-import type { ReviewPort } from '../../../contracts/ports/tool/review.ts';
-import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { HarnessTexts } from '../harnessTexts/harnessTexts.ts';
+import { TurnReview } from './turnReview.ts';
 import { StepCancellation } from '../../../foundation/stepCancellation.ts';
-import { CancelledError } from '../../../foundation/cancelledError.ts';
-import { TokenBudgetExceededError } from '../turn/tokenBudgetExceededError.ts';
 import { EvidenceLedger } from '../evidenceLedger.ts';
 import type { SessionRecorder } from '../sessionRecorder.ts';
 import { TurnFailureLedger } from '../turnFailureLedger.ts';
@@ -28,7 +26,7 @@ const USER_DECISION_GATE =
  * 决定继续、纠偏还是收尾。
  *
  * 从 `TurnRunner` 按职责缝抽出：主循环只负责步进与终止，本类负责「这一次声明算不算完成」。
- * 有界性不变：闸门与 reviewer 每回合至多各跑一次；二次宣告只能放行并如实记 `unverified`。
+ * 首次失败最多回灌一次。只有确认版本已改变的结构化闸门才可复核一次。
  */
 export class TurnCompletionJudge {
   /** 会话记录器。 */
@@ -38,7 +36,7 @@ export class TurnCompletionJudge {
   /** 变更追踪器（可选）。 */
   private readonly turnDiff: TurnDiffTrackerPort | undefined;
   /** 独立审查端口（可选）。 */
-  private readonly reviewer: ReviewPort | undefined;
+  public readonly review: TurnReview;
   /** reviewer 是否阻断。 */
   private readonly reviewBlock: boolean;
   /** 待办端口（可选）。 */
@@ -53,7 +51,7 @@ export class TurnCompletionJudge {
     this.recorder = options.recorder;
     this.completionGate = options.completionGate;
     this.turnDiff = options.turnDiff;
-    this.reviewer = options.reviewer;
+    this.review = new TurnReview(options);
     this.reviewBlock = options.reviewBlock === true;
     this.todo = options.todo;
     this.failureLedger = options.failureLedger ?? new TurnFailureLedger();
@@ -80,7 +78,7 @@ export class TurnCompletionJudge {
     }
     // `close` + 已 gated（VRR-Stop / 二次宣告）表示「不再修复、直接收尾」：
     // 旧实现吞掉 close 继续走待办纠偏，pending todo 会把「已判定失败/已放行」的回合又拉回 nudge。
-    if (claim.gated) {
+    if (claim.gated || claim.priorReviewState !== undefined) {
       return 'done';
     }
     if (todoReminded) {
@@ -115,9 +113,17 @@ export class TurnCompletionJudge {
     steps: number,
     signal: AbortSignal | undefined,
   ): Promise<'retry' | 'close'> {
+    const retryReview = claim.priorReviewState !== undefined;
+    if (retryReview) {
+      StepCancellation.throwIfCancelled(signal);
+      if (!this.review.changedAfterBlock(claim, sessionId)) return 'close';
+      claim.reviewRetryUsed = true;
+      claim.verificationState = claim.priorReviewState ?? 'unverified';
+    }
     // VER-02：证据账本下限——有工具调用但全部失败时，不允许“通过”完成。
+    const repaired = retryReview || (claim.gated && await this.recheck(claim, sessionId, signal));
     if (
-      !claim.gated &&
+      (!claim.gated || repaired) &&
       !EvidenceLedger.hasCompletionEvidence(this.recorder.eventsSinceTurnStart())
     ) {
       claim.verificationState = 'unverified';
@@ -126,7 +132,7 @@ export class TurnCompletionJudge {
     // R10/A2：结论引用检查——写类工具成功、收尾文本却零引用 ⇒ 假完成，记 unverified。
     // 只改验证状态、不阻断收尾（CompletionGate 语义与重试次数不变）：引用缺失是质量信号，
     // 不是安全边界；空文本 / 纯问答在 CitationChecker 内部已放行，不与 VER-02 重复惩罚。
-    if (!claim.gated && claim.verificationState === 'not-run') {
+    if ((!claim.gated || repaired) && claim.verificationState === 'not-run') {
       const verdict = EvidenceLedger.citationVerdictOf(
         this.recorder.eventsSinceTurnStart(),
         this.recorder.lastAssistantText(),
@@ -141,8 +147,12 @@ export class TurnCompletionJudge {
         });
       }
     }
-    const digest = claim.gated ? undefined : await this.completionDigest(sessionId, signal);
+    const digest = claim.gated && !retryReview ? undefined : await this.completionDigest(claim, sessionId, signal);
     if (digest !== undefined && digest !== '') {
+      if (retryReview) {
+        claim.verificationState = 'failed';
+        return 'close';
+      }
       // U2-2 VRR-Stop：与上一轮完全相同的失败签名说明 verify-repair 在原地打转，
       // 停止注入「再修」并如实记 failed；不同签名才允许下一轮。
       const signature = this.failureLedger.signatureOf(digest) ?? '';
@@ -154,6 +164,7 @@ export class TurnCompletionJudge {
         return 'close';
       }
       this.failureLedger.record(sessionId, signature);
+      claim.priorGateState = claim.verificationState;
       claim.gated = true;
       claim.verificationState = 'failed';
       this.recorder.diagnostics?.warn('turn.completion_gate.blocked', { steps, sessionId });
@@ -169,17 +180,21 @@ export class TurnCompletionJudge {
     // 本回合已问过闸门（回灌失败摘要或 VRR-Stop），此刻的「无摘要」只是没再核验，
     // 不能当成「验证通过」——旧实现无条件 clear，把刚记下的同签名擦掉，
     // 跨回合的同签名 VRR-Stop 止损几乎不生效。
-    if (!claim.gated) {
+    if (!claim.gated || repaired) {
       this.failureLedger.clear(sessionId);
     }
-    // VER-06：reviewer 存在即跑一次；reviewBlock 只决定阻断还是 advisory。
-    if (!claim.gated && !claim.reviewed && this.reviewer !== undefined) {
+    // 初审与复审都受原回合的取消、时间和模型预算限制，复审不能再发修复指令。
+    if ((!claim.gated || repaired) && (!claim.reviewed || retryReview)) {
       claim.reviewed = true;
-      const review = await this.reviewDigest(sessionId, signal);
+      const priorReviewState = claim.verificationState;
+      const review = await this.review.assess(claim, sessionId, signal);
+      if (retryReview && claim.review?.coverage !== 'complete') claim.verificationState = 'failed';
       if (review !== undefined && review !== '') {
         if (this.reviewBlock) {
+          claim.priorReviewState = priorReviewState;
           claim.verificationState = 'failed';
           this.recorder.diagnostics?.warn('turn.review.blocked', { steps, sessionId });
+          if (retryReview) return 'close';
           this.recorder.user(HarnessTexts.completion('reviewBlocked', { review }), undefined, undefined, true);
           return 'retry';
         }
@@ -188,7 +203,8 @@ export class TurnCompletionJudge {
         this.recorder.system(HarnessTexts.completion('reviewAdvisory', { review }));
       }
     }
-    if (claim.gated) {
+    if (claim.gated && !repaired && claim.verification?.previous?.state !== 'failed'
+      && !(claim.finalAttemptUsed && claim.verification?.state === 'failed')) {
       claim.verificationState = 'unverified';
       this.recorder.diagnostics?.warn('turn.completion_gate.unverified', { steps, sessionId });
       this.recorder.system(HarnessTexts.completion('unverified', {}));
@@ -204,7 +220,7 @@ export class TurnCompletionJudge {
    * @returns 失败摘要；不应问、或验证通过/无法验证时为 undefined。
    */
   private async completionDigest(
-    sessionId: string, signal: AbortSignal | undefined,
+    claim: CompletionClaim, sessionId: string, signal: AbortSignal | undefined,
   ): Promise<string | undefined> {
     const gate = this.completionGate;
     if (gate === undefined) {
@@ -214,46 +230,75 @@ export class TurnCompletionJudge {
     const mayHaveChanged =
       (tracked?.changedCount(sessionId) ?? 0) > 0 || (tracked !== undefined && tracked.isValid?.(sessionId) === false);
     if (gate.kind === 'turn-end' && !mayHaveChanged) {
+      const issue = await gate.priorIssue?.(sessionId);
+      StepCancellation.throwIfCancelled(signal);
+      if (issue) {
+        claim.verification = { schemaVersion: 1, source: 'turn-end', state: 'not-run', reason: issue };
+        if (claim.verificationState !== 'failed') {
+          claim.verificationState = issue === 'previous-failure' ? 'failed' : 'unverified';
+        }
+      }
       return undefined;
     }
-    return await gate.verify(sessionId, signal);
+    if (gate.assess !== undefined) {
+      const prior = claim.verification;
+      if (gate.kind === 'turn-end' && prior?.state === 'passed' && prior.commandId
+        && prior.revision && prior.before === prior.revision && gate.observeRevision) {
+        const revision = await gate.observeRevision(signal);
+        StepCancellation.throwIfCancelled(signal);
+        if (revision === prior.revision) return undefined;
+      }
+      const result = await gate.assess(sessionId, signal);
+      StepCancellation.throwIfCancelled(signal);
+      claim.verification = result.verification;
+      return result.blocker;
+    }
+    const blocker = await gate.verify(sessionId, signal);
+    claim.verification = {
+      schemaVersion: 1, source: 'legacy',
+      state: blocker ? 'failed' : 'not-run', reason: blocker ? 'legacy-blocker' : 'no-current-evidence',
+    };
+    return blocker;
   }
 
-  /**
-   * 对当前回合 diff 跑一次独立审查（VER-06）。
-   * @param sessionId 会话 id（变更追踪按会话分区）。
-   * @returns 阻断级问题摘要；无 diff / 无阻断 / 审查失败时为 undefined。
-   */
-  private async reviewDigest(sessionId: string, signal: AbortSignal | undefined): Promise<string | undefined> {
-    if (this.reviewer === undefined) return undefined;
-    const diff = this.turnDiff?.getUnifiedDiff(sessionId);
-    if (diff === undefined || diff.trim() === '') return undefined;
-    try {
+  /** 只在真实失败且有新版本时预占一次。status 只读写后结果，不能借补测绕过频率与次数限制。 */
+  private async recheck(claim: CompletionClaim, sessionId: string, signal?: AbortSignal): Promise<boolean> {
+    const gate = this.completionGate;
+    const previous = claim.verification;
+    if (claim.finalAttemptUsed || previous?.state !== 'failed' || !previous.revision
+      || previous.before !== previous.revision || !gate?.assess || !gate.observeRevision) return false;
+    StepCancellation.throwIfCancelled(signal);
+    const revision = await gate.observeRevision(signal);
+    StepCancellation.throwIfCancelled(signal);
+    if (!revision || revision === previous.revision) return false;
+    claim.finalAttemptUsed = true;
+    const result = await gate.assess(sessionId, signal);
+    StepCancellation.throwIfCancelled(signal);
+    const next = result.verification;
+    claim.verification = { ...next, previous };
+    const retried = next.commandId === previous.commandId ? next : result.additional;
+    if (result.blocker || next.state !== 'passed' || next.before !== revision || next.revision !== revision
+      || !next.commandId || !previous.commandId || retried?.commandId !== previous.commandId
+      || retried.state !== 'passed' || retried.before !== revision || retried.revision !== revision) return false;
+    claim.verificationState = claim.priorGateState ?? 'unverified';
+    return true;
+  }
+
+  /** 在审查、落盘前置工作之后重读版本。挂起和预算截断不得派发新命令。 */
+  public async finalEvidence(claim: CompletionClaim, signal?: AbortSignal): Promise<VerificationSummary | undefined> {
+    const result = claim.verification;
+    if (!result) return this.completionGate === undefined ? undefined : {
+      schemaVersion: 1, state: 'not-run', source: 'none', reason: 'no-current-evidence',
+    };
+    if (result.state !== 'passed' && result.state !== 'failed') return result;
+    if (result.state === 'failed' && !result.revision) return result;
+    if (result.revision) {
+      const current = await this.completionGate?.observeRevision?.(signal);
       StepCancellation.throwIfCancelled(signal);
-      const report = await this.reviewer.review({
-        signal,
-        diff,
-        goal: this.recorder.lastUserText() ?? HarnessTexts.review('fallbackGoal'),
-      });
-      StepCancellation.throwIfCancelled(signal);
-      const blocking = report.findings.filter(
-        (finding) => finding.severity === 'blocker' || finding.severity === 'major',
-      );
-      if (!report.ok) return this.reviewBlock ? HarnessTexts.review('unparsable') : undefined;
-      if (blocking.length === 0) return undefined;
-      return blocking
-        .map(
-          (finding) =>
-            `- [${String(finding.severity)}] ${String(finding.file)}${String(finding.line === undefined ? '' : `:${String(finding.line)}`)} — ${String(finding.issue)}\n  证据：${String(finding.evidence)}`,
-        )
-        .join('\n');
-    } catch (error) {
-      StepCancellation.throwIfCancelled(signal);
-      if (CancelledError.is(error)) throw error;
-      if (error instanceof TokenBudgetExceededError) this.recorder.diagnostics?.warn('turn.review.budget_skipped', { sessionId });
-      this.recorder.diagnostics?.warn('turn.review.failed', { error: ErrorMessage.of(error) });
-      return this.reviewBlock ? ErrorMessage.of(error) : undefined;
+      if (current && current === result.revision && result.before === current) return result;
     }
+    if (claim.verificationState !== 'failed' || result.state === 'failed') claim.verificationState = 'unverified';
+    return { ...result, state: 'stale', reason: 'final-revision-unconfirmed' };
   }
 
   /**

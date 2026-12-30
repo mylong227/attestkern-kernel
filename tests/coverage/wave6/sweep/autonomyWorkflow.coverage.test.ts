@@ -17,7 +17,9 @@ import { join, resolve } from 'node:path';
 import { afterAll, test } from 'vitest';
 
 import { WorkflowLayerPolicy } from '../../../../src/kernel/autonomy/workflowLayerPolicy.ts';
-import { WorkflowWriteSnapshot } from '../../../../src/kernel/autonomy/workflowWriteSnapshot.ts';
+import { WorkflowWriteSnapshotCapturer } from '../../../../src/kernel/autonomy/workflowWriteSnapshot/workflowWriteSnapshotCapturer.ts';
+import { conditionalFileSet, BoundedFileObserver } from '../../../../src/kernel/util/api/fileAccess.ts';
+import { WorkflowWrites } from '../../../fixtures/workflowWrites.ts';
 import { WorkflowRunLock } from '../../../../src/kernel/autonomy/workflowRunLock.ts';
 import { WorkflowIsolatedRun } from '../../../../src/kernel/autonomy/workflowIsolatedRun.ts';
 import { MUTATING_TOOLS } from '../../../../src/kernel/composition/toolGate.ts';
@@ -28,6 +30,7 @@ import type { SubagentExecutionPorts } from '../../../../src/contracts/ports/sub
 import type { WorkflowResult } from '../../../../src/kernel/autonomy/workflowTypes/workflowResult.ts';
 
 const roots: string[] = [];
+const snapshots = new WorkflowWriteSnapshotCapturer(conditionalFileSet, new BoundedFileObserver());
 
 /** 新建独立临时根。 */
 const rootOf = (): string => {
@@ -128,13 +131,13 @@ test('WorkflowLayerPolicy.shouldSerialize：相等/目录前缀/反斜杠/空路
   assert.equal(serialize(['a.ts'], ['  ']), true);
 });
 
-test('WorkflowWriteSnapshot：捕获不存在/已存在/目录/越界路径，恢复时删除新建、还原旧文件', () => {
+test('WorkflowWriteSnapshot：捕获不存在/已存在/目录/越界路径，恢复时删除已确认的新建、还原旧文件', async () => {
   const root = rootOf();
   mkdirSync(join(root, 'dir'), { recursive: true });
   writeFileSync(join(root, 'keep.txt'), '原始');
   writeFileSync(join(root, 'binary.bin'), Buffer.from([0, 255, 1]));
 
-  const snapshot = WorkflowWriteSnapshot.capture(root, [
+  const snapshot = await snapshots.capture(root, [
     'keep.txt',
     'new.txt',
     'binary.bin',
@@ -143,14 +146,21 @@ test('WorkflowWriteSnapshot：捕获不存在/已存在/目录/越界路径，�
     resolve(root, 'keep.txt'),
   ]);
   assert.equal(snapshot.size, 3, '目录与越界路径不纳入；同一路径的相对/绝对写法归一后去重');
+  const complete = await snapshots.capture(root, ['keep.txt', 'new.txt', 'binary.bin']);
 
   writeFileSync(join(root, 'keep.txt'), '被步骤改掉');
   writeFileSync(join(root, 'new.txt'), '新建');
   writeFileSync(join(root, 'binary.bin'), '文本');
-  const report = snapshot.restore();
+  const blocked = await snapshot.restore();
+  assert.equal(blocked.restored, 0);
+  assert.equal(blocked.skipped.length, 5);
+  complete.recordWrite(WorkflowWrites.effect('keep.txt', '原始', '被步骤改掉'));
+  complete.recordWrite(WorkflowWrites.effect('new.txt', null, '新建'));
+  complete.recordWrite(WorkflowWrites.effect('binary.bin', Buffer.from([0, 255, 1]), '文本'));
+  const report = await complete.restore();
   assert.equal(report.restored, 3, 'restored 只计真正写回/删除的文件');
   assert.deepEqual(
-    report.skipped.map((item) => item.reason),
+    snapshot.skipped.map((item) => item.reason),
     ['directory', 'outside-workspace'],
     '目录与越界写集如实入 skipped（R4/p09-4），不静默跳过',
   );
@@ -159,18 +169,20 @@ test('WorkflowWriteSnapshot：捕获不存在/已存在/目录/越界路径，�
   assert.equal(existsSync(join(root, 'new.txt')), false, '原本不存在的文件回滚时删除');
 });
 
-test('WorkflowWriteSnapshot：空写集快照 restore 为 0；读取失败路径不制造假快照', () => {
+test('WorkflowWriteSnapshot：空写集快照 restore 为 0；读取失败路径不制造假快照', async () => {
   const root = rootOf();
-  const empty = WorkflowWriteSnapshot.capture(root, []);
+  const empty = await snapshots.capture(root, []);
   assert.equal(empty.size, 0);
-  assert.equal(empty.restore().restored, 0);
+  assert.equal((await empty.restore()).restored, 0);
 
-  const withMissing = WorkflowWriteSnapshot.capture(root, ['not-there.txt']);
+  const withMissing = await snapshots.capture(root, ['not-there.txt']);
   assert.equal(withMissing.size, 1);
   // 原本不存在且步骤也没创建 ⇒ 什么都没做：不计 restored（旧实现虚高 +1）。
-  assert.equal(withMissing.restore().restored, 0);
+  assert.equal((await withMissing.restore()).restored, 0);
   writeFileSync(join(root, 'not-there.txt'), 'x');
-  assert.equal(withMissing.restore().restored, 1);
+  assert.equal((await withMissing.restore()).restored, 0);
+  withMissing.recordWrite(WorkflowWrites.effect('not-there.txt', null, 'x'));
+  assert.equal((await withMissing.restore()).restored, 1);
   assert.equal(existsSync(join(root, 'not-there.txt')), false);
 });
 

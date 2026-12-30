@@ -4,6 +4,7 @@ import { SemanticRecallConfigValidator } from '../config/semanticRecallConfigVal
 import { EnforcementModeResolver } from '../core/turn/enforcementModeResolver.ts';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { SandboxCapabilityTable } from '../adapters/sandbox/sandboxCapabilityTable.ts';
+import { IsolationGuard } from '../security/install/sandboxes.ts';
 
 /** 调用时读取运行状态，避免对工具、回执数量和安全设置保留过期快照。 */
 export class KernelCapabilityReader {
@@ -15,6 +16,8 @@ export class KernelCapabilityReader {
     const workbench = this.kernel.workbench;
     const mcp = this.kernel.mcp;
     const receipts = this.kernel.receipts;
+    const sandbox = this.kernel.runtime.sandbox;
+    const isolation = sandbox instanceof IsolationGuard ? sandbox.inspect() : undefined;
     return {
       workspaceRoot: this.kernel.workspaceRoot,
       model: this.kernel.model.name,
@@ -25,6 +28,16 @@ export class KernelCapabilityReader {
       planMode: this.kernel.config.planMode,
       approvals: this.kernel.runtime.approvals.name,
       sandbox: this.kernel.runtime.sandbox.name,
+      readiness: {
+        model: this.kernel.model.name === 'mock' ? 'mock' : 'configured-unprobed',
+        storage: this.kernel.storage.name === 'memory' ? 'memory' : 'configured-unprobed',
+        commands: !sandbox.wrapCommand ? 'no-wrapper'
+          : isolation?.satisfied === false || this.kernel.runtime.approvals.name === 'deny'
+            ? 'policy-denied' : 'requires-approval-check',
+        verification: !this.kernel.config.selfVerify?.enabled ? 'disabled'
+          : this.kernel.config.selfVerify.reporter ? 'reporter-configured' : 'no-independent-counts',
+        ...(isolation ? { isolation } : {}),
+      },
       egress: SandboxCapabilityTable.egress(this.kernel.config.ssrfPolicy?.networkEgress),
       networkIsolation: SandboxCapabilityTable.networkIsolation(this.kernel.config.ssrfPolicy?.networkEgress),
       workbench:

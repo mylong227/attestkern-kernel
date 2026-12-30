@@ -137,9 +137,9 @@ test('验证通过 ⇒ 放行', async () => {
   });
 });
 
-test('验证失败 ⇒ 回灌 exit code 与输出摘要；超长输出只留尾部 2000 字符', async () => {
+test('验证失败仅回灌命令名和退出码，不保留进程输出', async () => {
   await withRoot(async (root) => {
-    const longOutput = `${'头'.repeat(1000)}${'尾'.repeat(2500)}`;
+    const longOutput = `${'HEAD_'.repeat(1000)}${'TAIL_'.repeat(2500)}`;
     const checklist = new PreCompletionChecklist({
       protocol: protocolOf({
         root,
@@ -150,9 +150,8 @@ test('验证失败 ⇒ 回灌 exit code 与输出摘要；超长输出只留尾�
     const text = await checklist.verify('sess-1');
     assert.match(text ?? '', /npm test/u);
     assert.match(text ?? '', /2/u);
-    assert.ok((text ?? '').includes('…'));
-    assert.ok(!(text ?? '').includes('头'));
-    assert.ok((text ?? '').includes('尾'));
+    assert.doesNotMatch(text ?? '', /HEAD_|TAIL_/u);
+    assert.match(text ?? '', /请在宿主端查看验证详情/u);
     assert.equal(await checklist.verify('sess-1'), undefined);
   });
 });
@@ -168,7 +167,7 @@ test('验证超时 ⇒ 回灌超时文案（不含 exit code）', async () => {
     });
     const text = await checklist.verify('sess-1');
     assert.match(text ?? '', /npm test/u);
-    // 空输出 ⇒ digest 用「无输出」占位，而不是空串。
+    // 不透传进程输出，仍保留可诊断的超时原因。
     assert.ok((text ?? '').length > 0);
   });
 });

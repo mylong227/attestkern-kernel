@@ -6,6 +6,7 @@ import type { ModelPort } from "../../../contracts/ports/model/model.ts";
 import type { ApprovalPort } from '../../../contracts/ports/runtime/approval/approvalPort.ts';
 import type { RuntimeTelemetryPort } from '../../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
 import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
+import type { MinimumIsolation } from '../../../contracts/ports/config/minimumIsolation.ts';
 import type { AttestKernelWorkbenchOptions } from './attestKernelWorkbenchOptions.ts';
 import type { AttestKernelMcpOptions } from "./attestKernelMcpOptions.ts";
 import type { AttestKernelMcpServeOptions } from "./attestKernelMcpServeOptions.ts";
@@ -44,6 +45,8 @@ export interface AttestKernelInput {
   readonly riskAcknowledgement?: 'unsafe-adapter-combination' | undefined;
   /** 沙箱端口（缺省探测 OS 级隔离，探测不到落 PolicySandbox + warn）。 */
   readonly sandbox?: SandboxPort | undefined;
+  /** 仅由可信宿主指定的命令执行底线，对普通和提权端口同时生效。 */
+  readonly minimumIsolation?: MinimumIsolation | undefined;
   /** 单任务步数上限（缺省 0 = 不限）。 */
   readonly maxSteps?: number | undefined;
   /** 任意内核配置透传（内存 / 技能 / 预算 / 计划态 / RBAC / selfVerify / 遥测 / modelRouter…）。 */

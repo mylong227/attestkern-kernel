@@ -155,9 +155,9 @@ export class AgUiEventMapper {
       case 'plan':
         return this.stateMapper.update('plan', payload);
       case 'question':
-        return [this.custom('question', payload)];
+      case 'turn_verification':
       case 'turn_diff':
-        return [this.custom('turn_diff', payload)];
+        return [this.custom(event.type, payload)];
       case 'turn_interrupted':
         // R1：挂起映射为 AG-UI CUSTOM（宿主前端可渲染「等待裁决」并收集 resume 命令）+ 状态面。
         // D8：`stateMapper.update('interrupted', …)` 让前端状态树持有挂起事实——渲染层不必

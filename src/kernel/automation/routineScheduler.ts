@@ -15,6 +15,7 @@ import { log } from '../util/api/logging.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import { CronExpression } from './cronExpression.ts';
 import { RoutineStore } from './routineStore.ts';
+import { RoutineClaim } from './routineScheduler/routineClaim.ts';
 import type { RoutineRunResult } from './routineScheduler/routineRunResult.ts';
 import type { RoutineStoreData } from './routineStore/routineStoreData.ts';
 
@@ -119,7 +120,8 @@ export class RoutineScheduler {
           lastFailure: previous.lastFailure,
           terminalFailure: previous.terminalFailure,
           leaseUntil: previous.leaseUntil,
-          leaseId: previous.leaseId,
+          // 保留 attemptId 避免再次认领；原持有者根据是否已经派发决定释放或对账。
+          leaseId: RoutineClaim.sameDefinition(previous, candidate) ? previous.leaseId : undefined,
           occurrenceId: previous.occurrenceId,
           idempotencyKey: previous.idempotencyKey,
           attemptId: previous.attemptId,
@@ -154,21 +156,7 @@ export class RoutineScheduler {
       store.routines = store.routines.map((item) => {
         if (item.name !== name || (item.scope ?? 'daemon') !== scope || item.lastRun === at) return item;
         updated = true;
-        return {
-          ...item,
-          lastRun: at,
-          lastAttempt: at,
-          nextAttemptAt: undefined,
-          attemptCount: 0,
-          lastFailure: undefined,
-          terminalFailure: undefined,
-          leaseUntil: undefined,
-          leaseId: undefined,
-          occurrenceId: undefined,
-          idempotencyKey: undefined,
-          attemptId: undefined,
-          reconcileRequired: undefined,
-        };
+        return successfulRun({ ...item, lastAttempt: at }, at);
       });
       return updated;
     });
@@ -206,36 +194,8 @@ export class RoutineScheduler {
         throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'reconcile.at 不得早于最后一次认领时间');
       }
       const index = store.routines.indexOf(routine);
-      if (outcome.ok) {
-        store.routines[index] = {
-          ...routine,
-          lastRun: at,
-          lastAttempt: at,
-          nextAttemptAt: undefined,
-          attemptCount: 0,
-          lastFailure: undefined,
-          terminalFailure: undefined,
-          leaseUntil: undefined,
-          leaseId: undefined,
-          occurrenceId: undefined,
-          idempotencyKey: undefined,
-          attemptId: undefined,
-          reconcileRequired: undefined,
-        };
-        return true;
-      }
-      const terminal = (routine.attemptCount ?? 1) >= this.retry.maxAttempts;
-      store.routines[index] = {
-        ...routine,
-        lastFailure: failure,
-        nextAttemptAt: terminal ? undefined : at + this.retryDelay(routine.attemptCount ?? 1),
-        terminalFailure: terminal ? failure : undefined,
-        leaseUntil: undefined,
-        leaseId: undefined,
-        attemptId: undefined,
-        reconcileRequired: undefined,
-        ...(terminal ? { occurrenceId: undefined, idempotencyKey: undefined } : {}),
-      };
+      store.routines[index] = outcome.ok
+        ? successfulRun({ ...routine, lastAttempt: at }, at) : this.failedRun(routine, at, failure);
       return true;
     });
   }
@@ -309,7 +269,7 @@ export class RoutineScheduler {
         return;
       }
       if (due.length === 0) return;
-      let claimed: Routine[];
+      let claimed: RoutineClaim[];
       try {
         claimed = await this.claimRuns(due, now, scope);
       } catch (error) {
@@ -317,40 +277,32 @@ export class RoutineScheduler {
         return;
       }
       if (claimed.length === 0) return;
-      const controllers = new Map<string, AbortController>();
-      for (const routine of claimed) {
-        controllers.set(
-          RoutineStore.identityOf(routine.name, scope),
-          new AbortController(),
-        );
-      }
+      const controllers = new Map(claimed.map(claim => [claim, new AbortController()]));
       heartbeat = setInterval(() => {
         void this.renewLeases(claimed, scope).then((renewed) => {
-          if (renewed) return;
-          const error = new AttestError(ErrorCode.CONFLICT, 'routine 租约已丢失');
-          for (const controller of controllers.values()) controller.abort(error);
-          log.warn('routine.tick.renew_failed', { error: error.message });
+          for (const [claim, controller] of controllers) {
+            if (!renewed.has(claim)) controller.abort(new AttestError(ErrorCode.CONFLICT, 'routine 租约已丢失'));
+          }
         }).catch((error: unknown) => {
           for (const controller of controllers.values()) controller.abort(error);
           log.warn('routine.tick.renew_failed', { error: ErrorMessage.of(error) });
         });
       }, Math.max(100, Math.floor(this.leaseMs / 3)));
       heartbeat.unref?.();
-      const results = await new ParallelMap(this.concurrency).map(claimed, async (routine) => {
-        const controller = controllers.get(RoutineStore.identityOf(routine.name, scope))!;
+      const results = await new ParallelMap(this.concurrency).map(claimed, async (claim): Promise<RoutineRunResult> => {
+        const controller = controllers.get(claim)!;
+        let dispatched = false;
         try {
-          await run(routine, controller.signal);
-          return { name: routine.name, leaseId: routine.leaseId!, ok: true, at: Date.now() };
+          const active = (await this.store.loadAsync()).routines.find(item => claim.matches(item));
+          if (!active?.leaseUntil || active.leaseUntil <= Date.now()) return { claim, status: 'skipped', at: Date.now() };
+          controller.signal.throwIfAborted();
+          dispatched = true;
+          await run(active, controller.signal);
+          return { claim, status: 'succeeded', at: Date.now() };
         } catch (error) {
           const failure = ErrorMessage.of(error);
-          log.warn('routine.tick.run_failed', { name: routine.name, error: failure });
-          return {
-            name: routine.name,
-            leaseId: routine.leaseId!,
-            ok: false,
-            at: Date.now(),
-            failure,
-          };
+          log.warn('routine.tick.run_failed', { name: claim.leased.name, error: failure });
+          return { claim, status: dispatched ? 'failed' : 'skipped', at: Date.now(), failure };
         }
       });
       await this.completeRuns(results, scope);
@@ -366,11 +318,11 @@ export class RoutineScheduler {
     return (await this.store.loadAsync()).routines.filter((routine) => this.isClaimable(routine, now, scope));
   }
 
-  private async claimRuns(due: readonly Routine[], now: number, scope: string): Promise<Routine[]> {
+  private async claimRuns(due: readonly Routine[], now: number, scope: string): Promise<RoutineClaim[]> {
     const wanted = new Set(due.map((routine) => RoutineStore.identityOf(routine.name, scope)));
     return AsyncFileLock.run(this.storePath, async (guard) => {
       const store = await this.store.loadAsync();
-      const claimed: Routine[] = [];
+      const claimed: RoutineClaim[] = [];
       store.routines = store.routines.map((routine) => {
         const key = RoutineStore.identityOf(routine.name, routine.scope ?? 'daemon');
         if (!wanted.has(key) || !this.isClaimable(routine, now, scope)) return routine;
@@ -386,7 +338,7 @@ export class RoutineScheduler {
           leaseUntil: now + this.leaseMs,
           leaseId: attemptId,
         };
-        claimed.push(leased);
+        claimed.push(new RoutineClaim(routine, leased));
         return leased;
       });
       if (claimed.length > 0) await this.store.saveAsync(store, guard);
@@ -394,65 +346,41 @@ export class RoutineScheduler {
     });
   }
 
-  private async renewLeases(claimed: readonly Routine[], scope: string): Promise<boolean> {
-    const leases = new Map(claimed.filter((routine) => routine.leaseId !== undefined)
-      .map((routine) => [RoutineStore.identityOf(routine.name, scope), routine.leaseId!]));
-    if (leases.size === 0) return true;
+  private async renewLeases(claimed: readonly RoutineClaim[], scope: string): Promise<Set<RoutineClaim>> {
+    const leases = new Map(claimed.map(claim => [RoutineStore.identityOf(claim.leased.name, scope), claim]));
     return await AsyncFileLock.run(this.storePath, async (guard) => {
       const store = await this.store.loadAsync();
       let changed = false;
-      const renewed = new Set<string>();
+      const renewed = new Set<RoutineClaim>();
       const until = Date.now() + this.leaseMs;
       store.routines = store.routines.map((routine) => {
-        const key = RoutineStore.identityOf(routine.name, routine.scope ?? 'daemon');
-        if (routine.leaseId === undefined || leases.get(key) !== routine.leaseId) return routine;
+        const claim = leases.get(RoutineStore.identityOf(routine.name, routine.scope ?? 'daemon'));
+        if (!claim?.matches(routine)) return routine;
         changed = true;
-        renewed.add(key);
+        if (!routine.leaseUntil || routine.leaseUntil <= Date.now()) return expiredLease(routine);
+        renewed.add(claim);
         return { ...routine, leaseUntil: until };
       });
       if (changed) await this.store.saveAsync(store, guard);
-      return renewed.size === leases.size;
+      return renewed;
     });
   }
 
   private async completeRuns(results: readonly RoutineRunResult[], scope: string): Promise<void> {
-    const byKey = new Map(results.map((result) => [RoutineStore.identityOf(result.name, scope), result]));
+    const byKey = new Map(results.map(result => [RoutineStore.identityOf(result.claim.leased.name, scope), result]));
     await AsyncFileLock.run(this.storePath, async (guard) => {
       const store = await this.store.loadAsync();
       let changed = false;
       store.routines = store.routines.map((routine) => {
         const result = byKey.get(RoutineStore.identityOf(routine.name, routine.scope ?? 'daemon'));
-        if (result === undefined || result.leaseId !== routine.leaseId) return routine;
+        if (!result || result.claim.leased.attemptId !== routine.attemptId || routine.reconcileRequired
+          || (routine.leaseId !== undefined && routine.leaseId !== result.claim.leased.leaseId)) return routine;
         changed = true;
-        if (result.ok) {
-          return {
-            ...routine,
-            lastRun: result.at,
-            lastFailure: undefined,
-            nextAttemptAt: undefined,
-            attemptCount: 0,
-            terminalFailure: undefined,
-            leaseUntil: undefined,
-            leaseId: undefined,
-            occurrenceId: undefined,
-            idempotencyKey: undefined,
-            attemptId: undefined,
-            reconcileRequired: undefined,
-          };
-        }
-        const failure = result.failure ?? 'unknown routine failure';
-        const terminal = (routine.attemptCount ?? 1) >= this.retry.maxAttempts;
-        return {
-          ...routine,
-          lastFailure: failure,
-          nextAttemptAt: terminal ? undefined : result.at + this.retryDelay((routine.attemptCount ?? 1)),
-          terminalFailure: terminal ? failure : undefined,
-          leaseUntil: undefined,
-          leaseId: undefined,
-          attemptId: undefined,
-          reconcileRequired: undefined,
-          ...(terminal ? { occurrenceId: undefined, idempotencyKey: undefined } : {}),
-        };
+        if (!routine.leaseUntil || routine.leaseUntil <= Date.now()) return expiredLease(routine);
+        if (result.status === 'skipped') return result.claim.release(routine);
+        if (!result.claim.matches(routine)) return expiredLease(routine);
+        return result.status === 'succeeded'
+          ? successfulRun(routine, result.at) : this.failedRun(routine, result.at, result.failure ?? 'unknown routine failure');
       });
       if (changed) await this.store.saveAsync(store, guard);
     });
@@ -471,12 +399,7 @@ export class RoutineScheduler {
         }
         if (routine.leaseUntil !== undefined && routine.leaseUntil > now) return routine;
         changed = true;
-        return {
-          ...routine,
-          leaseUntil: undefined,
-          leaseId: undefined,
-          reconcileRequired: `attempt outcome unknown: ${routine.attemptId ?? routine.leaseId}`,
-        };
+        return expiredLease(routine);
       });
       if (changed) await this.store.saveAsync(store, guard);
     });
@@ -543,9 +466,17 @@ export class RoutineScheduler {
   }
 
   /** 计算第 n 次失败后的指数退避毫秒数。 */
-  private retryDelay(attempt: number): number {
+  private failedRun(routine: Routine, at: number, failure: string): Routine {
+    const attempt = routine.attemptCount ?? 1;
+    const terminal = attempt >= this.retry.maxAttempts;
     const exponent = Math.max(0, Math.min(30, attempt - 1));
-    return Math.min(this.retry.maxDelayMs, this.retry.baseDelayMs * 2 ** exponent);
+    const delay = Math.min(this.retry.maxDelayMs, this.retry.baseDelayMs * 2 ** exponent);
+    return {
+      ...routine, lastFailure: failure, nextAttemptAt: terminal ? undefined : at + delay,
+      terminalFailure: terminal ? failure : undefined,
+      leaseUntil: undefined, leaseId: undefined, attemptId: undefined, reconcileRequired: undefined,
+      ...(terminal ? { occurrenceId: undefined, idempotencyKey: undefined } : {}),
+    };
   }
 
   /** 展开 cron 单字段；非法字段返回空集合。 */
@@ -558,3 +489,14 @@ export class RoutineScheduler {
     return CronExpression.parse(expr)?.matches(date, timezone) ?? false;
   }
 }
+
+const successfulRun = (routine: Routine, at: number): Routine => ({
+  ...routine, lastRun: at, nextAttemptAt: undefined, attemptCount: 0, lastFailure: undefined, terminalFailure: undefined,
+  leaseUntil: undefined, leaseId: undefined, attemptId: undefined, reconcileRequired: undefined,
+  occurrenceId: undefined, idempotencyKey: undefined,
+});
+
+const expiredLease = (routine: Routine): Routine => ({
+  ...routine, leaseUntil: undefined, leaseId: undefined,
+  reconcileRequired: `attempt outcome unknown: ${routine.attemptId ?? routine.leaseId}`,
+});

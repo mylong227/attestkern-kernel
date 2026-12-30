@@ -18,6 +18,7 @@
  */
 
 import type { CompletionGate } from '../../contracts/ports/runtime/completionGate/completionGate.ts';
+import type { VerificationSummary } from '../../contracts/ports/runtime/completionGate/verificationSummary.ts';
 import { HarnessTexts } from '../core/api/messages.ts';
 import type { PreCompletionChecklistDeps } from "./preCompletionChecklist/preCompletionChecklistDeps.ts";
 export type { PreCompletionChecklistDeps } from "./preCompletionChecklist/preCompletionChecklistDeps.ts";
@@ -35,61 +36,129 @@ export class PreCompletionChecklist implements CompletionGate {
   private used = false;
   /** 构造依赖。 */
   private readonly deps: PreCompletionChecklistDeps;
+  public readonly observeRevision: CompletionGate['observeRevision'];
 
   /**
    * @param deps 任务状态、可选内层闸门与写时自验证失败读取器。
    */
   public constructor(deps: PreCompletionChecklistDeps) {
     this.deps = deps;
+    this.observeRevision = deps.inner?.observeRevision ?? deps.observeRevision;
     this.kind = deps.inner?.kind ?? 'status';
   }
 
-  /**
-   * 模型准备结束时核验一次。
-   * @param sessionId 会话 id（透传给内层闸门与写时自验证读取器）。
-   * @returns 需要回灌的提示文本；通过 / 无法验证 / 已用过时为 undefined。
-   */
-  public async verify(sessionId: string, signal?: AbortSignal | undefined): Promise<string | undefined> {
-    if (this.used) {
-      return undefined;
+  private latest: VerificationSummary | undefined;
+  private attempt?: { key: string; result: ReturnType<NonNullable<CompletionGate['assess']>> };
+
+  public async priorIssue(sessionId: string): ReturnType<NonNullable<CompletionGate['priorIssue']>> {
+    const issue = await this.deps.inner?.priorIssue?.(sessionId, !!this.deps.protocol.read().verifyCommand);
+    if (issue) this.latest = { schemaVersion: 1, source: 'checklist', state: 'not-run', reason: issue };
+    return issue;
+  }
+
+  /** 收尾只读。复核工作区版本不会触发验证命令。 */
+  public async progress(signal?: AbortSignal): Promise<VerificationSummary | undefined> {
+    const result = this.latest;
+    if (result?.state === 'passed' && (!result.revision || result.revision !== await this.observeRevision?.(signal))) {
+      return { ...result, state: 'stale', reason: 'final-revision-unconfirmed' };
     }
-    const lastFailure = this.deps.lastFailure?.(sessionId);
-    if (lastFailure !== undefined && lastFailure.trim() !== '') {
-      this.used = true;
-      return HarnessTexts.checklist('lastFailure', {
-        digest: PreCompletionChecklist.digest(lastFailure),
-      });
-    }
-    const inner = await this.deps.inner?.verify(sessionId, signal);
-    if (inner !== undefined && inner.trim() !== '') {
-      this.used = true;
-      return inner;
-    }
-    const state = this.deps.protocol.read();
-    if (state.verifyCommand === undefined) {
-      return undefined;
-    }
+    return result;
+  }
+
+  public async assess(
+    sessionId: string, signal?: AbortSignal, turn?: Parameters<NonNullable<CompletionGate['assess']>>[2],
+  ): ReturnType<NonNullable<CompletionGate['assess']>> {
     signal?.throwIfAborted();
-    const result = await this.deps.protocol.verify({ signal });
+    const command = this.deps.protocol.read().verifyCommand;
+    const inner = this.deps.inner;
+    let primary: VerificationSummary | undefined;
+    if (inner?.assess && (inner.kind === 'status' || !this.deps.lastFailure?.(sessionId)?.trim())) {
+      const result = await inner.assess(sessionId, signal, turn);
+      signal?.throwIfAborted();
+      primary = result.verification;
+      if (!command || result.blocker || !this.deps.evidence
+        || primary.state === 'stale' || primary.state === 'failed' || primary.state === 'cancelled') {
+        this.latest = primary;
+        return result;
+      }
+      const sameCommand = primary.commandId === this.deps.evidence.commandId(command);
+      if (sameCommand || primary.reason === 'cooldown' || primary.reason.startsWith('budget-')) {
+        this.latest = primary;
+        return primary.state === 'passed' ? result
+          : { verification: primary, blocker: '必要的宿主验证未通过或未获执行额度。' };
+      }
+    } else {
+      const last = this.deps.lastFailure?.(sessionId);
+      const blocker = last?.trim()
+        ? HarnessTexts.checklist('lastFailure', { digest: PreCompletionChecklist.digest(last) })
+        : await inner?.verify(sessionId, signal);
+      if (blocker?.trim() || !command) {
+        this.latest = { schemaVersion: 1, source: 'checklist', state: blocker ? 'failed' : 'not-run',
+          reason: blocker ? 'checklist-blocked' : 'no-current-evidence' };
+        return { blocker, verification: this.latest };
+      }
+    }
+    // 同一回合、同一计划和版本才共享派发结果，改动后重新核对额度。
+    const budget = this.deps.withBudget ?? inner?.withBudget;
+    const revision = primary?.revision ?? await this.observeRevision?.(signal);
+    signal?.throwIfAborted();
+    const key = JSON.stringify([sessionId, turn?.id, primary?.planId, command, revision]);
+    if (this.attempt?.key !== key || (!revision && this.observeRevision)) {
+      const result = command && budget
+        ? budget(sessionId, command, attemptId => this.run(signal, attemptId), turn?.id)
+        : this.run(signal);
+      this.attempt = { key, result };
+    }
+    const result = await this.attempt.result;
+    signal?.throwIfAborted();
+    const extra = result.verification;
+    if (primary && primary.state !== 'not-run' && extra.state === 'passed' && !result.blocker) {
+      const same = primary.revision && primary.revision === extra.revision && extra.before === extra.revision;
+      const remaining = primary.remainingRuns === undefined ? extra.remainingRuns
+        : Math.min(primary.remainingRuns, extra.remainingRuns ?? primary.remainingRuns);
+      this.latest = {
+        ...primary, ...(remaining !== undefined && { remainingRuns: remaining }),
+        ...(primary.state === 'passed' && !same && { state: 'stale' as const, reason: 'checklist-revision-changed' }),
+      };
+      return { verification: this.latest, additional: extra, blocker: undefined };
+    }
+    this.latest = extra;
+    return this.deps.evidence && !result.blocker && extra.state !== 'passed'
+      ? { verification: extra, blocker: '必要的额外检查未获确认。' } : result;
+  }
+
+  public async verify(sessionId: string, signal?: AbortSignal): Promise<string | undefined> {
+    if (this.used) return undefined;
+    const { blocker } = await this.assess(sessionId, signal);
+    if (blocker) this.used = true;
+    return blocker;
+  }
+
+  private async run(signal?: AbortSignal, attemptId?: string): ReturnType<NonNullable<CompletionGate['assess']>> {
+    const before = await this.observeRevision?.(signal);
+    signal?.throwIfAborted();
+    const result = await this.deps.protocol.verify({ signal, attemptId });
     signal?.throwIfAborted();
     if (!result.ran) {
-      // fail-open：命令根本跑不起来（工具链缺失）不是「改动坏了」，不该把回合卡死。
-      return undefined;
+      return { blocker: undefined, verification: {
+        schemaVersion: 1, source: 'checklist', state: 'inconclusive', reason: result.denied ? 'denied' : 'unavailable',
+      } };
     }
-    if (result.ok) {
-      return undefined;
-    }
-    this.used = true;
-    const reason = result.timedOut
-      ? HarnessTexts.checklist('verifyTimeout', {})
-      : HarnessTexts.checklist('verifyFailed', {
-          exit: String(result.exitCode ?? 'null'),
-        });
-    return HarnessTexts.checklist('notPassed', {
-      reason,
-      command: state.verifyCommand,
-      output: PreCompletionChecklist.digest(result.output),
-    });
+    const after = await this.observeRevision?.(signal);
+    signal?.throwIfAborted();
+    const assessed = this.deps.evidence?.assess(result, before, after);
+    const verification: VerificationSummary = assessed?.verification ?? {
+      schemaVersion: 1, source: 'checklist', state: 'inconclusive', reason: 'no-confirmed-checklist-report',
+    };
+    if (result.ok && verification.state !== 'failed') return {
+      verification, blocker: assessed?.blocker ? '宿主验证结果未获确认。' : undefined,
+    };
+    const reason = result.timedOut ? HarnessTexts.checklist('verifyTimeout', {}) :
+      HarnessTexts.checklist('verifyFailed', { exit: String(result.exitCode ?? 'null') });
+    return { verification, blocker: HarnessTexts.checklist('notPassed', {
+      reason, command: result.command === 'npm test' ? 'npm test' : '宿主验证',
+      output: '请在宿主端查看验证详情。',
+    }) };
   }
 
   /**

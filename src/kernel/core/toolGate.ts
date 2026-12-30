@@ -470,7 +470,10 @@ export class ToolGate implements ToolGatePort {
       // 落盘 PNG，与 write_file 同属写类；plan 模式应被拦（不进只读白名单）。
       return { kind: 'file_write', target: this.targetOf(call) };
     }
-    return { kind: 'command', target: this.targetOf(call) };
+    const executesCommand = call.name === TOOL_NAMES.shell || call.name === TOOL_NAMES.shellJob
+      || call.name === TOOL_NAMES.shellInteractive || call.name === TOOL_NAMES.runCode;
+    return executesCommand ? { kind: 'command', target: this.targetOf(call) }
+      : { kind: 'command', target: this.targetOf(call), toolInvocation: true };
   }
 
   /**

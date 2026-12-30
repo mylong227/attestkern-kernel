@@ -86,6 +86,7 @@ test('① 新建：写入成功，没有东西可备份所以不生成 .bak，�
     assert.deepEqual(await new WriteFileTool(dir).handle(callOf('c', 'new.txt', 'hello\n'), ctxOf(dir)), {
       callId: 'c',
       ok: true,
+      writeEvidence: [FileContentLedger.change('new.txt', undefined, 'hello\n')],
       output: '已写入 new.txt',
     });
     assert.equal(await readFile(file, 'utf8'), 'hello\n');
@@ -100,6 +101,7 @@ test('② 覆盖未读过的文件（无基线、无并发改动）：照常写�
     assert.deepEqual(await new WriteFileTool(dir).handle(callOf('c', 'a.txt', 'rewritten\n'), ctxOf(dir)), {
       callId: 'c',
       ok: true,
+      writeEvidence: [FileContentLedger.change('a.txt', 'L1\nL2\n', 'rewritten\n', { backupDigest: FileContentLedger.hashOf('L1\nL2\n') })],
       output: '已写入 a.txt',
     });
     assert.equal(await readFile(file, 'utf8'), 'rewritten\n');
@@ -114,12 +116,13 @@ test('③ 内容与磁盘现状逐字节相同：如实回报无变化，不写�
     assert.deepEqual(first, {
       callId: 'c1',
       ok: true,
+      writeEvidence: [],
       output: '无变化: a.txt 内容与本会话读取到的现状逐字节相同，未写盘、未生成 .bak。',
     });
     assert.equal(await exists(`${file}.bak`), false);
     // 内容为空串的新文件是「新建空文件」，不是无变化。
     const empty = await tool.handle(callOf('c2', 'empty.txt', ''), ctxOf(dir));
-    assert.deepEqual(empty, { callId: 'c2', ok: true, output: '已写入 empty.txt' });
+    assert.deepEqual(empty, { callId: 'c2', ok: true, writeEvidence: [FileContentLedger.change('empty.txt', undefined, '')], output: '已写入 empty.txt' });
     assert.equal(await readFile(join(dir, 'empty.txt'), 'utf8'), '');
   });
 });
@@ -142,6 +145,7 @@ test('⑤ 会话基线仍然新鲜（读过、没人动过）：直接覆盖', a
     assert.deepEqual(await new WriteFileTool(dir).handle(callOf('c', 'a.txt', 'L1\nL2-new\n'), ctxOf(dir)), {
       callId: 'c',
       ok: true,
+      writeEvidence: [FileContentLedger.change('a.txt', 'L1\nL2\n', 'L1\nL2-new\n', { backupDigest: FileContentLedger.hashOf('L1\nL2\n') })],
       output: '已写入 a.txt',
     });
     assert.equal(await readFile(file, 'utf8'), 'L1\nL2-new\n');
@@ -157,6 +161,7 @@ test('⑥ 三方合并：别的会话改了别处 ⇒ 自动合并保留对方�
     assert.deepEqual(await new WriteFileTool(dir).handle(callOf('c', 'a.txt', 'L1-new\nL2\n'), ctxOf(dir)), {
       callId: 'c',
       ok: true,
+      writeEvidence: [FileContentLedger.change('a.txt', 'L1\nL2-external\n', 'L1-new\nL2-external\n', { backupDigest: FileContentLedger.hashOf('L1\nL2-external\n') })],
       output: '已写入 a.txt（自动三方合并：保留了其他会话的非重叠改动）；合并后的内容与本次提交不同，请复核。',
     });
     assert.equal(await readFile(file, 'utf8'), 'L1-new\nL2-external\n');
@@ -184,6 +189,7 @@ test('⑧ 磁盘现状已包含本次改动（外加别处的改动）：无变�
     assert.deepEqual(await new WriteFileTool(dir).handle(callOf('c', 'a.txt', 'LX\nL2\n'), ctxOf(dir)), {
       callId: 'c',
       ok: true,
+      writeEvidence: [],
       output: '无变化: a.txt 磁盘现状已包含本次改动（其他会话无重叠修改），未写盘。',
     });
     assert.equal(await readFile(file, 'utf8'), 'LX\nL2\nL3-external\n');
@@ -199,6 +205,7 @@ test('⑨ 本次提交在别处也有改动、并原样包含对方的改动：�
     assert.deepEqual(await new WriteFileTool(dir).handle(callOf('c', 'a.txt', 'L1-new\nL2\nL3-external\n'), ctxOf(dir)), {
       callId: 'c',
       ok: true,
+      writeEvidence: [FileContentLedger.change('a.txt', 'L1\nL2\nL3-external\n', 'L1-new\nL2\nL3-external\n', { backupDigest: FileContentLedger.hashOf('L1\nL2\nL3-external\n') })],
       output: '已写入 a.txt（自动三方合并：保留了其他会话的非重叠改动）',
     });
     assert.equal(await readFile(file, 'utf8'), 'L1-new\nL2\nL3-external\n');
@@ -232,7 +239,10 @@ test('⑪ 没有基线时等锁期间被改：拒绝并说明；没被改则照�
     assert.equal(await readFile(file, 'utf8'), 'L1\nL2\nL3\n');
 
     const untouched = await withIntervention(dir, async () => undefined, () => tool.handle(callOf('c2', 'a.txt', 'mine\n'), ctxOf(dir)));
-    assert.deepEqual(untouched, { callId: 'c2', ok: true, output: '已写入 a.txt' });
+    assert.deepEqual(untouched, {
+      callId: 'c2', ok: true, output: '已写入 a.txt',
+      writeEvidence: [FileContentLedger.change('a.txt', 'L1\nL2\nL3\n', 'mine\n', { backupDigest: FileContentLedger.hashOf('L1\nL2\nL3\n') })],
+    });
     assert.equal(await readFile(file, 'utf8'), 'mine\n');
   });
 });
@@ -252,6 +262,7 @@ test('⑬ 父目录不存在：自动逐级创建', async () => {
     assert.deepEqual(await new WriteFileTool(dir).handle(callOf('c', 'deep/nested/x.txt', 'x'), ctxOf(dir)), {
       callId: 'c',
       ok: true,
+      writeEvidence: [FileContentLedger.change('deep/nested/x.txt', undefined, 'x')],
       output: '已写入 deep/nested/x.txt',
     });
     assert.equal(await readFile(join(dir, 'deep', 'nested', 'x.txt'), 'utf8'), 'x');

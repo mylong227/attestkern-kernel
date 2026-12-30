@@ -18,6 +18,8 @@ import { OutputDecoder } from '../shell/outputDecoder.ts';
 import type { SandboxPort } from '../../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
 import type { TestRunOutcome } from '../../../../contracts/ports/runtime/testRunOutcome.ts';
+import type { VerificationReporter } from '../../../../contracts/ports/runtime/verificationReporter.ts';
+import { TestEvidenceVerdict } from './testEvidenceVerdict.ts';
 import type { ToolGatePort } from '../../../../contracts/ports/runtime/toolGatePort.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { Id } from '../../../util/api/identifiers.ts';
@@ -27,12 +29,17 @@ import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError
 export class ShellTestCommandRunner implements TestCommandRunner {
   /** 子进程输出解码器（与 shell 工具同一份 GBK/UTF-8 容错口径）。 */
   private readonly decoder = new OutputDecoder();
+  private readonly runner: Pick<ShellProcessRunner, 'run'>;
+  private readonly reporter: VerificationReporter | undefined;
 
   public constructor(
     private readonly sandbox: SandboxPort,
     private readonly gate: Pick<ToolGatePort, 'gate'>,
-    private readonly runner: Pick<ShellProcessRunner, 'run'> = new ShellProcessRunner(),
-  ) {}
+    source?: Pick<ShellProcessRunner, 'run'> | { readonly reporter: VerificationReporter | undefined },
+  ) {
+    this.reporter = source && 'reporter' in source ? source.reporter : undefined;
+    this.runner = source && !('reporter' in source) ? source : new ShellProcessRunner();
+  }
 
   /**
    * 在受控预算内执行一条命令（stdout + stderr 合并为单一文本）。
@@ -52,14 +59,25 @@ export class ShellTestCommandRunner implements TestCommandRunner {
     maxOutputBytes: number,
     sessionId: string,
     signal?: AbortSignal | undefined,
+    attemptId = Id.id('test'),
   ): Promise<TestRunOutcome> {
     // 按调用期根重建沙箱：自验证的 cwd 可能是子代理隔离树，不能沿用父根边界。
     const sandbox = this.sandbox.rescope?.(cwd) ?? this.sandbox;
     const executable = await this.prepare(sandbox, command, cwd, sessionId, signal);
-    signal?.throwIfAborted();
+    let evidence: ReturnType<VerificationReporter['begin']>;
     try {
+      signal?.throwIfAborted();
+      evidence = this.reporter?.begin({
+        attemptId, sessionId, workspaceRoot: cwd, commandId: TestEvidenceVerdict.commandId(command),
+      });
+      signal?.throwIfAborted();
+      sandbox.assertDispatch?.(cwd);
       const outcome = await this.runner.run(executable, {
         cwd,
+        assertDispatch: () => {
+          signal?.throwIfAborted();
+          sandbox.assertDispatch?.(cwd);
+        },
         env: ShellChildEnv.clean(),
         timeoutMs,
         maxBufferBytes: maxOutputBytes,
@@ -70,7 +88,16 @@ export class ShellTestCommandRunner implements TestCommandRunner {
         this.decoder.decode(outcome.stdout),
         this.decoder.decode(outcome.stderr),
       );
+      const confirmed = !outcome.timedOut && !outcome.overflowed && outcome.exitCode === 0
+        ? evidence?.read() : undefined;
       return {
+        attemptId,
+        ...(confirmed === undefined ? {} : {
+          confirmedTests: {
+            total: confirmed.total, passed: confirmed.passed, failed: confirmed.failed,
+            ...(confirmed.coveredPaths ? { coveredPaths: [...confirmed.coveredPaths] } : {}),
+          },
+        }),
         exitCode: outcome.overflowed ? null : outcome.exitCode,
         output,
         timedOut: outcome.timedOut,
@@ -78,7 +105,11 @@ export class ShellTestCommandRunner implements TestCommandRunner {
       };
     } finally {
       // 命令结束即释放包装产生的临时工件（未实现该通道的后端 no-op）。
-      sandbox.releaseWrappedCommand?.(command, cwd);
+      try {
+        evidence?.close();
+      } finally {
+        sandbox.releaseWrappedCommand?.(command, cwd);
+      }
     }
   }
 

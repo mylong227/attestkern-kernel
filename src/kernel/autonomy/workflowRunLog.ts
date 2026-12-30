@@ -17,6 +17,7 @@ import { Canonical } from '../../foundation/canonical.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import type { WorkflowRunHeader } from "./workflowRunLog/workflowRunHeader.ts";
 import { WorkflowSpecError } from './workflowSpecError.ts';
+import { WorkflowEvidence } from './workflowRunLog/workflowEvidence.ts';
 
 /** 运行日志目录（位于工作区 `.attestkern` 下，与图定义目录同级）。 */
 const RUN_DIR = '.attestkern/graph-runs';
@@ -306,9 +307,11 @@ export class WorkflowRunLog {
     const truncated = new Set<string>();
     const aborted = new Set<string>();
     const verification = new Map<string, VerificationState>();
+    const evidence = new Map<string, WorkflowEvidence>();
     const interrupted = new Set<string>();
     const started = new Set<string>();
     const inputHashes = new Map<string, string>();
+    const artifacts = new Map<string, string | null>();
     const attempts = new Map<string, number>();
     let ended = false;
     for (const line of lines) {
@@ -326,9 +329,14 @@ export class WorkflowRunLog {
         truncated.delete(line.id);
         aborted.delete(line.id);
         verification.delete(line.id);
+        evidence.delete(line.id);
         continue;
       }
       if (line.t === 'step.end') {
+        if (line.status === 'done' && !line.truncated && !line.aborted &&
+          line.verificationState !== 'failed' && line.verificationState !== 'unverified' && !line.evidence?.blocked) {
+          artifacts.set(line.id, line.artifact ?? null);
+        }
         attempts.set(line.id, Math.max(attempts.get(line.id) ?? 0, line.attempt));
         if (line.recovery) recovery.set(line.id, line.recovery);
         else if (line.status === 'done') recovery.delete(line.id);
@@ -345,13 +353,16 @@ export class WorkflowRunLog {
         if (line.aborted === true) aborted.add(line.id); else aborted.delete(line.id);
         if (line.verificationState === undefined) verification.delete(line.id);
         else verification.set(line.id, line.verificationState);
+        if (line.evidence === undefined) evidence.delete(line.id);
+        else evidence.set(line.id, WorkflowEvidence.decode(line.evidence));
         continue;
       }
       if (line.t === 'run.end') {
         ended = true;
       }
     }
-    return { header, statuses, outputs, truncated, aborted, verification, interrupted, started, inputHashes, attempts, ended, recovery };
+    return { header, statuses, outputs, truncated, aborted, verification, interrupted, started, inputHashes, attempts, ended, recovery, artifacts,
+      ...(evidence.size ? { evidence } : {}) };
   }
 
   /**

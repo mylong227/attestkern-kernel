@@ -5,6 +5,7 @@ import type { ModelAccessConfig } from '../config/slices/modelAccessConfig.ts';
 import { CostBudgetProjection } from '../config/slices/costBudgetProjection.ts';
 import { ModelAccessProjection } from '../config/slices/modelAccessProjection.ts';
 import { ConfigComposer } from './configComposer.ts';
+import type { MinimumIsolation } from '../../contracts/ports/config/minimumIsolation.ts';
 import { ModuleComposer } from './moduleComposer.ts';
 import { MANIFEST_SLICES, MODULE_MANIFEST } from './moduleManifest.ts';
 import { modulePortKeys } from '../../contracts/ports/composition/serviceKeys.ts';
@@ -78,7 +79,7 @@ const inheritedKeys = [
 const valueKeys = [
   'limits', 'fragments', 'deferredTools', 'contextPolicy', 'retrievalContext', 'semanticRecall',
   'rbac', 'modelRouter', 'routePricing', 'providerPresets', 'capflow', 'ssrfPolicy', 'interjection',
-  'decisionEngine', 'evolutionRlvr', 'promptInjectionGuardThresholds', 'selfVerify', 'media',
+  'decisionEngine', 'evolutionRlvr', 'promptInjectionGuardThresholds', 'media',
   'plugin', 'capability', 'mcpServers', 'toolCache', 'lspServer',
 ] as const satisfies readonly (keyof AttestConfig)[];
 
@@ -88,6 +89,8 @@ export class ConfigSnapshotComposer {
 
   public static copy<T extends Partial<AttestConfig>>(input: T): Readonly<T> {
     const copy = { ...input };
+    // 自验策略只含标量和宿主端口。复制策略，但不深拷贝或冻结端口的运行状态。
+    if (input.selfVerify) Object.assign(copy, { selfVerify: Object.freeze({ ...input.selfVerify }) });
     for (const key of valueKeys) {
       if (Object.hasOwn(copy, key)) Object.assign(copy, { [key]: copyValue(copy[key]) });
     }
@@ -103,10 +106,11 @@ export class ConfigSnapshotComposer {
     return ConfigSnapshotComposer.compose(partial, {}).legacy;
   }
 
-  public static compose(partial: AttestConfig, environment: Readonly<NodeJS.ProcessEnv>) {
+  public static compose(partial: AttestConfig, environment: Readonly<NodeJS.ProcessEnv>, minimumIsolation?: MinimumIsolation) {
     new ModuleComposer(MODULE_MANIFEST, modulePortKeys, MANIFEST_SLICES).validate();
     const env = Object.isFrozen(environment) ? environment : Object.freeze({ ...environment });
     runtimePolicyResolver.validateStartup(env);
+    const { minimumIsolation: _hostIsolation, ...sdkSafety } = toolSafetySlice.schema.shape;
     const parsed = new ConfigComposer(MANIFEST_SLICES).compose({
       modelAccess: ModelAccessProjection.rawOf(partial),
       modelRouting: explicitValues(partial, modelRoutingSlice.schema.shape),
@@ -115,7 +119,7 @@ export class ConfigSnapshotComposer {
       contextSettings: explicitValues(partial, contextSettingsSlice.schema.shape),
       approvalPolicy: explicitValues(partial, approvalPolicySlice.schema.shape),
       accessPolicy: explicitValues(partial, accessPolicySlice.schema.shape),
-      toolSafety: explicitValues(partial, toolSafetySlice.schema.shape),
+      toolSafety: { ...explicitValues(partial, sdkSafety), ...(minimumIsolation === undefined ? {} : { minimumIsolation }) },
       turnLimits: explicitValues(partial, turnLimitsSlice.schema.shape),
       toolSettings: explicitValues(partial, toolSettingsSlice.schema.shape),
       extensionSettings: explicitValues(partial, extensionSettingsSlice.schema.shape),
@@ -146,7 +150,7 @@ export class ConfigSnapshotComposer {
     const contextSettings = parsed.contextSettings as ReturnType<typeof contextSettingsSlice.parse>;
     const approvalPolicy = parsed.approvalPolicy as ReturnType<typeof approvalPolicySlice.parse>;
     const accessPolicy = parsed.accessPolicy as ReturnType<typeof accessPolicySlice.parse>;
-    const toolSafety = parsed.toolSafety as ReturnType<typeof toolSafetySlice.parse>;
+    const { minimumIsolation: isolation, ...toolSafety } = parsed.toolSafety as ReturnType<typeof toolSafetySlice.parse>;
     const turnLimits = parsed.turnLimits as ReturnType<typeof turnLimitsSlice.parse>;
     const toolSettings = parsed.toolSettings as ReturnType<typeof toolSettingsSlice.parse>;
     const extensionSettings = parsed.extensionSettings as ReturnType<typeof extensionSettingsSlice.parse>;
@@ -187,6 +191,7 @@ export class ConfigSnapshotComposer {
     Object.defineProperty(startup, 'slices', { enumerable: false });
     return Object.freeze({
       legacy, modelAccess, costBudget, limits, execution, turnLimits, agentLimits, memoryConsolidation, spillStorage,
+      minimumIsolation: isolation,
       startup: Object.freeze(startup),
     });
   }

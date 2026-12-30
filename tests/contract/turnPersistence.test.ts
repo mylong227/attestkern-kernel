@@ -73,3 +73,25 @@ test('CR P0-1：写文件的回合在 atomicAppend 存储上必须 persisted:tru
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('模型异常时保留回合标识及终止事实，重新读取存储仍可见', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'failed-turn-'));
+  const storage = new JsonlStorage(join(root, 'sessions'));
+  const kernel = await AttestKernel.create({
+    workspaceRoot: root, storage, workbench: false, receipts: false,
+    model: { name: 'unavailable', generate: async () => { throw new Error('offline-fixture'); } },
+  });
+  try {
+    await assert.rejects(kernel.runTask('启动', undefined, undefined, 'failed-turn'), /offline-fixture/u);
+    const events = await new JsonlStorage(join(root, 'sessions')).load('failed-turn');
+    const summaries = events.filter(event => event.type === 'turn_verification');
+    assert.equal(summaries.length, 1);
+    const facts = summaries[0]!.payload;
+    assert.ok(facts && typeof facts === 'object' && 'turnId' in facts && 'phase' in facts);
+    assert.equal(facts.phase, 'exception');
+    assert.ok(typeof facts.turnId === 'string' && facts.turnId.length > 0);
+  } finally {
+    await kernel.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

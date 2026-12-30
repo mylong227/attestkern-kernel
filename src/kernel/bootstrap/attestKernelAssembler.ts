@@ -98,7 +98,7 @@ export class AttestKernelAssembler {
       ctaMode: configPart.ctaMode ?? 'shadow',
       // 效果日志：一次接入缺省开（崩溃恢复对账）；显式 false 关。
       effectJournal: configPart.effectJournal ?? true,
-    }, KernelEnv.current());
+    }, KernelEnv.current(), input.minimumIsolation);
     // 只读取已校验的路由，避免缺少 entries 时告警先于配置错误抛出。
     if (rawModel !== undefined && snapshot.legacy.modelRouter !== undefined) {
       this.warnRouterOverridesModel(snapshot.legacy.modelRouter);

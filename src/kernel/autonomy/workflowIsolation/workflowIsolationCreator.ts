@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { AttestHome } from '../../util/api/home.ts';
 import { WorkflowIsolation } from '../workflowIsolation.ts';
+import { BoundedFileObserver } from '../../util/api/fileAccess.ts';
 
 /**
  * 工作流 git worktree 的隔离创建服务。
@@ -13,7 +14,7 @@ import { WorkflowIsolation } from '../workflowIsolation.ts';
 export class WorkflowIsolationCreator {
   /**
    * 创建隔离 worktree。
-   * @param repoRoot 主工作区（必须是 git 仓库根或其子目录）。
+   * @param repoRoot 主工作区（必须是 git 仓库根，避免路径门禁与补丁根目录不一致）。
    * @returns 隔离句柄。
    * @throws AttestError 非 git 仓库 / worktree 创建失败。
    */
@@ -23,7 +24,7 @@ export class WorkflowIsolationCreator {
     const temp = mkdtempSync(join(tempRoot, 'attestkern-wf-'));
     // git worktree add 要求目标不存在或为空；mkdtemp 已建空目录，先删掉让 git 自己建。
     rmSync(temp, { recursive: true, force: true });
-    const isolation = new WorkflowIsolation(temp, repoRoot);
+    const isolation = new WorkflowIsolation(temp, repoRoot, new BoundedFileObserver());
     try {
       isolation.initializeGit();
     } catch (error) {

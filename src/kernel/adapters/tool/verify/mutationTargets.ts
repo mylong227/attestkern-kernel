@@ -37,10 +37,7 @@ export class MutationTargets {
     if (toolName !== TOOL_NAMES.applyPatch) {
       return MutationTargets.explicitPath(args);
     }
-    return MutationTargets.unique([
-      ...MutationTargets.explicitPath(args),
-      ...MutationTargets.patchTargets(args),
-    ]);
+    return MutationTargets.patchTargets(args);
   }
 
   /**
@@ -85,14 +82,12 @@ export class MutationTargets {
    */
   private static patchTargets(args: Readonly<Record<string, unknown>>): readonly string[] {
     const patch = MutationTargets.textOf(args['patch']);
-    if (patch === undefined) {
-      return [];
-    }
+    if (patch === undefined) return MutationTargets.explicitPath(args);
     const parsed = new PatchApplier().parseFiles(patch);
     if (!parsed.ok) {
       return [];
     }
-    return parsed.files.map((file) => file.targetFile).filter((target) => target !== '');
+    return MutationTargets.unique(PatchApplier.targets(parsed.files, args['path']));
   }
 
   /**

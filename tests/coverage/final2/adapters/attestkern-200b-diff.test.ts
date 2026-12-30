@@ -1,5 +1,5 @@
 /**
- * cov-200b / diff 残余缺口：write_file 的 content 缺省（写入空内容）与删除命令的引号 token 化。
+ * cov-200b / diff 残余缺口：write_file 的 content 缺省与删除命令的引号 token 化。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -14,6 +14,7 @@ import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
 import { TurnDiffHooks } from '../../../../src/kernel/adapters/diff/turnDiffHooks.ts';
 
 class RecordingTracker implements TurnDiffTrackerPort {
+  public invalidated = false;
   public readonly writes: { sessionId: string; path: string; after: string }[] = [];
 
   public hasBaseline(): boolean {
@@ -26,7 +27,9 @@ class RecordingTracker implements TurnDiffTrackerPort {
     this.writes.push({ sessionId, path, after });
   }
 
-  public invalidate(): void {}
+  public invalidate(): void {
+    this.invalidated = true;
+  }
 
   public changedCount(): number {
     return this.writes.length;
@@ -48,13 +51,14 @@ const contextOf = (toolName: string, args?: Record<string, unknown>): ToolHookCo
 
 const resultOf = (ok: boolean): ToolResult => ({ callId: 'call-1', ok });
 
-test('TurnDiffHooks：write_file 缺 content 时按空内容记账（args 必有值由 pathOf 保证）', async () => {
+test('TurnDiffHooks：write_file 缺 content 时拒绝将未知写入当作空文件', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'attestkern-200b-diff-'));
   try {
     const tracker = new RecordingTracker();
     const hooks = new TurnDiffHooks(tracker, directory).hooks();
     await hooks.post?.(contextOf(TOOL_NAMES.writeFile, { path: 'a.ts' }), resultOf(true));
-    assert.deepEqual(tracker.writes, [{ sessionId: 's', path: 'a.ts', after: '' }]);
+    assert.deepEqual(tracker.writes, []);
+    assert.equal(tracker.invalidated, true);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { SessionFileCodec } from './sessionFileCodec.ts';
 import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { AsyncOperationQueue } from './asyncOperationQueue.ts';
@@ -41,7 +42,7 @@ export class MemoryStorage implements StoragePort {
    */
   public async listSessions(): Promise<readonly string[]> {
     return [...this.buckets.keys()]
-      .filter((id) => id !== '' && !id.startsWith('checkpoint:') && !id.startsWith('checkpoint_index:'))
+      .filter((id) => SessionFileCodec.visible(id) && id !== '' && !id.startsWith('checkpoint:') && !id.startsWith('checkpoint_index:'))
       .sort();
   }
 

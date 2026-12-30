@@ -329,6 +329,8 @@ test('CheckpointRollbackJournal：恢复和应用都在指定会话锁内读写�
   };
   const beforeEvents = [eventOf('before', 1)];
   const afterEvents = [eventOf('after', 1)];
+  // 中断时存档必须是已记录的前像或后像，第三种历史由冲突用例覆盖。
+  await stored.save('session', afterEvents);
   writeFileSync(file, JSON.stringify({ version: 1, phase: 'prepared', sessionId: 'session', beforeEvents, afterEvents }));
   const journal = new CheckpointRollbackJournal(file, storage, undefined, undefined);
   await journal.recover('session');
@@ -358,13 +360,14 @@ test('CheckpointRollbackJournal：快照含不存在/已跳过/越界条目时�
   const root = rootOf();
   const storage = new MemoryStorage();
   const journal = new CheckpointRollbackJournal(join(root, 'journal.json'), storage, snapshotterOf(), root);
-  await journal.apply('session', [], {
+  await journal.apply('session', [], { root, entries: [{ relPath: 'missing.txt', content: null }] });
+  await assert.rejects(journal.apply('session', [], {
     root,
     entries: [
       { relPath: 'missing.txt', content: null },
       { relPath: 'skipped.txt', content: null, skipped: true },
     ],
-  });
+  }), { code: 'CONFLICT' });
   await assert.rejects(
     () =>
       journal.apply('session', [], {

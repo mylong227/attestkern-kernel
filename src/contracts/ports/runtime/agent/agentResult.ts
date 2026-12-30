@@ -1,5 +1,7 @@
 import type { SessionEvent } from '../event/sessionEvent.ts';
 import type { VerificationState } from '../completionGate/verificationState.ts';
+import type { VerificationSummary } from '../completionGate/verificationSummary.ts';
+import type { ReviewSummary } from '../completionGate/reviewSummary.ts';
 import type { PendingRequest } from './pendingRequest.ts';
 
 /** Agent 单次任务的运行结果。 */
@@ -31,6 +33,10 @@ export interface AgentResult {
    * "未核验通过"收尾（语义见 `ports/runtime/completionGate/verificationState.ts`）。
    */
   readonly verificationState?: VerificationState | undefined;
+  /** 最新受控检查的局部证据，不能替代保存、审查、取消与最终交付判定。 */
+  readonly verification?: VerificationSummary;
+  /** 审查范围与结果。旧归档可能缺失。 */
+  readonly review?: ReviewSummary;
   /** 本回合累计模型 token 用量（模型未上报 usage 时为 0/缺省）。 */
   readonly usageTokens?: number | undefined;
   /**

@@ -795,7 +795,7 @@ describe('AgentAcpSession', () => {
   class FakeAgent implements AgentPort {
     public readonly calls: string[] = [];
     public readonly cancelled: { readonly reason: AgentCancelReason | undefined; readonly sessionId: string | undefined }[] = [];
-    public result: AgentResult = { sessionId: 'sess-1', steps: 2, events: [] };
+    public result: AgentResult = { sessionId: 'sess-1', steps: 2, events: [], persisted: true };
 
     public async runTask(prompt: string, _images?: unknown, _files?: unknown, sessionId?: string): Promise<AgentResult> {
       this.calls.push(`runTask:${prompt}:${String(sessionId)}`);

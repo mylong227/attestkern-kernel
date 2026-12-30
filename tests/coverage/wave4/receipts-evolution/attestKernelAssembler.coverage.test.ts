@@ -544,7 +544,13 @@ test('MCP 客户端成功装配：注入 connector 与服务器清单，逐台�
   try {
     assert.ok(parts.mcp !== undefined, 'MCP 客户端桥必须装配成功（失败收敛到逐台结果）');
     assert.deepEqual(parts.mcp.tools, [], '连接失败的服务器不得注册任何工具');
-    assert.equal(parts.config.sandbox, sandbox, '显式 sandbox 必须透传');
+    const guarded = parts.config.sandbox;
+    assert.ok(guarded);
+    const check = vi.spyOn(sandbox, 'check');
+    const read = { kind: 'file_read', target: root } as const;
+    assert.deepEqual(await guarded.check(read), { allowed: true });
+    assert.equal((await guarded.check({ kind: 'command', target: 'node --version' })).allowed, false);
+    assert.deepEqual(check.mock.calls, [[read]], '仅文件读取委派给注入实例，缺少隔离证据的命令必须先拦截');
   } finally {
     await closeParts(parts);
   }

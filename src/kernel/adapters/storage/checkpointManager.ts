@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { CheckpointFileOwnership } from './checkpointFileOwnership.ts';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { rm, stat } from 'node:fs/promises';
 import { Jcs } from '../../../foundation/jcs.ts';
@@ -7,6 +8,7 @@ import { join, resolve, sep } from 'node:path';
 import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
 import type { CheckpointManagerPort } from '../../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
 import type { CheckpointMeta } from '../../../contracts/ports/runtime/checkpointManager/checkpointMeta.ts';
+import type { CheckpointPreview } from '../../../contracts/ports/runtime/checkpointManager/checkpointPreview.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { LiveSessionRewindPort } from '../../../contracts/ports/runtime/liveSessionRewindPort.ts';
 import type { WorkspaceSnapshotPort } from '../../../contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
@@ -14,8 +16,10 @@ import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { log } from '../../util/api/logging.ts';
 import type { CheckpointOptions } from "./checkpointManager/checkpointOptions.ts";
 import { CheckpointRollbackJournal } from './checkpointRollbackJournal.ts';
+import { SessionEventValidator } from './sessionEventValidator.ts';
 import { sharedRewindRegistryFactory } from '../../core/api/rewind.ts';
 import type { LiveSessionRewindRegistry } from '../../core/api/rewind.ts';
+import { conditionalFileSet } from '../../util/api/fileAccess.ts';
 import { snapshotFileIo } from './snapshotFileIo.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 export type { CheckpointOptions } from "./checkpointManager/checkpointOptions.ts";
@@ -274,7 +278,7 @@ export class CheckpointManager implements CheckpointManagerPort {
   private async snapshotFiles(sessionId: string, label: string): Promise<string | undefined> {
     if (this.snapshotter === undefined || this.workspaceRoot === undefined) return undefined;
     try {
-      const snapshot = await this.snapshotter.capture(this.workspaceRoot);
+      const snapshot = await this.snapshotter.capture(this.workspaceRoot, 'checkpoint');
       await snapshotFileIo.writeSnapshotFile(this.fileSnapshotPath(sessionId, label), snapshot);
       return CheckpointManager.digest(CheckpointManager.checkpointKey(sessionId, label), snapshot);
     } catch (error) {
@@ -304,7 +308,7 @@ export class CheckpointManager implements CheckpointManagerPort {
 
   /** 迁移和回滚共用同一份会话、标签、数量及内容校验。 */
   private async readCheckpoint(sessionId: string, label?: string, strict = false): Promise<{
-    index: CheckpointMeta[]; target: CheckpointMeta; key: string; events: readonly SessionEvent[];
+    index: CheckpointMeta[]; target: CheckpointMeta; key: string; events: readonly SessionEvent[]; binding: string;
   }> {
     CheckpointManager.assertSafeCheckpointId(sessionId, 'sessionId');
     if (label !== undefined) CheckpointManager.assertSafeCheckpointId(label, 'label');
@@ -327,7 +331,8 @@ export class CheckpointManager implements CheckpointManagerPort {
         (target.eventDigest !== undefined && target.eventDigest !== CheckpointManager.digest(key, events))) {
       throw new AttestError(ErrorCode.STORAGE_CORRUPT, '检查点事件与会话或标签不匹配');
     }
-    return { index, target, key, events };
+    const binding = JSON.stringify([this.stateDir, key, target.ts, target.eventDigest, target.fileDigest]);
+    return { index, target, key, events, binding };
   }
 
   /** 省略 approved 只预览。宿主独立确认旧档归属后传回预览，迁移不覆盖主历史或删除原文件。 */
@@ -369,9 +374,45 @@ export class CheckpointManager implements CheckpointManagerPort {
     });
   }
 
-  /** 回滚指定或最近的检查点。事件和文件核对无误后再更新主会话。 */
-  public async rollback(sessionId: string, label?: string): Promise<CheckpointMeta> {
-    const { target, key, events } = await this.readCheckpoint(sessionId, label);
+  /** 不自动恢复日志或写入任何文件，返回预览时刻的范围和差异。 */
+  public async preview(sessionId: string, label?: string): Promise<CheckpointPreview> {
+    const { target, key, events, binding } = await this.readCheckpoint(sessionId, label, true);
+    const files = await this.checkedFiles(sessionId, target, key);
+    this.registry.consumeRollbackPreview(sessionId, binding);
+    const observed = files && this.snapshotter?.preview && this.workspaceRoot
+      ? await conditionalFileSet.capture(this.workspaceRoot, files).catch(() => undefined)
+      : undefined;
+    const actions = files && this.snapshotter?.preview && this.workspaceRoot
+      ? await this.snapshotter.preview(this.workspaceRoot, files) : undefined;
+
+    const persisted = await this.storage.load(sessionId);
+    const live = this.registry.sourceOf(sessionId)?.();
+    const history = SessionEventValidator.prefixRelation(persisted, events, live);
+    const head = live ?? persisted;
+    const ownership = files && CheckpointFileOwnership.inspect(files, head.slice(events.length));
+    const entries = actions && files && ownership ? CheckpointFileOwnership.assess(
+      actions, { target: files, observed: observed?.files }, ownership,
+    ) : undefined;
+    let previewId: string | undefined;
+    const pendingRecovery = [this.legacyDir, this.stateDir].some(dir =>
+      existsSync(this.fileSnapshotPath(sessionId, CheckpointManager.RECOVERY_JOURNAL_LABEL, dir)));
+    if (observed && files && entries && !ownership?.unknown && history === 'prefix' && !pendingRecovery &&
+        entries.length === files.entries.length && entries.every((entry, index) =>
+          entry.path === files.entries[index]?.relPath && entry.action !== 'conflict' &&
+          entry.action !== 'skipped' && !files.entries[index]?.skipped)) {
+      previewId = randomUUID();
+      const scope = CheckpointManager.digest(binding, [previewId, head]);
+      this.registry.rememberRollbackPreview(sessionId, scope, observed.proof);
+    }
+    return {
+      label: target.label, targetEventCount: target.eventCount, currentEventCount: (live ?? persisted).length,
+      history, pendingRecovery, ...(previewId && { previewId }),
+      coverage: !target.hasFileSnapshot ? 'events-only' : entries && !ownership?.unknown ? 'partial' : 'unavailable',
+      entries: entries ?? [], automaticRestore: false,
+    };
+  }
+
+  private async checkedFiles(sessionId: string, target: CheckpointMeta, key: string) {
     if (target.hasFileSnapshot && this.snapshotter && !target.fileDigest) {
       throw new AttestError(ErrorCode.CONFLICT, '旧文件快照归属未确认，请核对后重新打点');
     }
@@ -381,26 +422,48 @@ export class CheckpointManager implements CheckpointManagerPort {
     if (files && CheckpointManager.digest(key, files) !== target.fileDigest) {
       throw new AttestError(ErrorCode.STORAGE_CORRUPT, '检查点文件与会话或标签不匹配');
     }
+    if (files && (!this.workspaceRoot || resolve(files.root) !== resolve(this.workspaceRoot))) {
+      throw new AttestError(ErrorCode.CONFLICT, '检查点所属工作区不匹配');
+    }
+    return files && this.snapshotter?.restoreTargets && this.workspaceRoot
+      ? this.snapshotter.restoreTargets(this.workspaceRoot, files) : files;
+  }
+
+  public async rollback(sessionId: string, label?: string, previewId?: string): Promise<CheckpointMeta> {
+    const { target, key, events, binding } = await this.readCheckpoint(sessionId, label);
+    if (target.hasFileSnapshot && !this.snapshotter) {
+      throw new AttestError(ErrorCode.NOT_CONFIGURED, '当前适配器无法还原检查点文件');
+    }
+    const files = await this.checkedFiles(sessionId, target, key);
     // 2026-12-12 CR5：回卷只能**向后截断**。目标检查点晚于当前历史时（先 checkpoint{a}（早）、
     // 再 checkpoint{b}（晚），回滚到 a 之后又去回滚 b），旧实现会先把工作区文件与存档「前进」到
     // b，再由 `rewind` 抛「事件日志回卷长度非法」⇒ 磁盘/工作区已是 b、内存停在 a 之后，
     // 而回滚日志已被删除，无补偿手段。判定放在提交之前：一个字节都不写。
-    const liveSource = this.registry.sourceOf(sessionId);
-    if (liveSource !== undefined) {
-      const currentCount = liveSource().length;
-      if (events.length > currentCount) {
+    const head = this.registry.sourceOf(sessionId)?.() ?? await this.storage.load(sessionId);
+    const scope = CheckpointManager.digest(binding, [previewId ?? '', head]);
+    await this.rollbackJournal(sessionId).apply(sessionId, persisted => {
+      const live = this.registry.sourceOf(sessionId)?.();
+      const history = SessionEventValidator.prefixRelation(persisted, events, live);
+      if (history === 'ahead') {
         throw new AttestError(
           ErrorCode.INVALID_ARGUMENT,
-          `检查点 ${String(target.label)} 晚于当前历史（${String(events.length)} > ${String(currentCount)} 条事件）：` +
+          `检查点 ${String(target.label)} 晚于当前历史（${String(events.length)} > ${String((live ?? persisted).length)} 条事件）：` +
             `回滚只能回到更早的点，未做任何改动`,
         );
       }
-    }
-    await this.rollbackJournal(sessionId).apply(sessionId, events, files);
-    // 内存侧对齐（2026-10-03 修 P1）：**必须**在磁盘写回之后紧接执行，否则运行中会话的
-    // write-behind 会把刚写好的回滚覆盖回全量（旧行为：用户看到「已回滚」而历史没变）。
-    // 未命中在跑会话（false）是合法形态——离线/服务端回滚本就没有内存态要同步，不视为失败。
-    await this.rewind.rewind(sessionId, events.length);
+      if (history === 'diverged') throw new AttestError(ErrorCode.CONFLICT, '检查点与当前历史分支不一致');
+      const ownership = files && CheckpointFileOwnership.inspect(files, (live ?? persisted).slice(events.length));
+      if (ownership?.unknown) throw new AttestError(ErrorCode.CONFLICT, '无法确认回合写入范围，未回退会话');
+      if (ownership?.gaps.length) {
+        throw new AttestError(ErrorCode.CONFLICT, '本次写入包含快照范围外的文件，未回退会话');
+      }
+      if (files && this.snapshotter?.preview &&
+          scope !== CheckpointManager.digest(binding, [previewId ?? '', live ?? persisted])) {
+        throw new AttestError(ErrorCode.CONFLICT, '会话在确认预览后变化');
+      }
+      return events;
+    }, files, this.registry.consumeRollbackPreview(sessionId, scope));
+    // 提交日志只在活动会话回卷成功后清理，异常由 recover 接续。
     return target;
   }
 
@@ -419,6 +482,7 @@ export class CheckpointManager implements CheckpointManagerPort {
   private rollbackJournal(sessionId: string): CheckpointRollbackJournal {
     return new CheckpointRollbackJournal(
       this.fileSnapshotPath(sessionId, CheckpointManager.RECOVERY_JOURNAL_LABEL), this.storage, this.snapshotter, this.workspaceRoot,
+      undefined, this.rewind,
     );
   }
 

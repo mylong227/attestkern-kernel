@@ -22,7 +22,7 @@ const DEFAULTS: A2aServerDefaults = {
 
 const context = { tenant: 'a' };
 const message = { messageId: 'u', role: 'ROLE_USER', parts: [{ text: 'test' }] };
-const completed: AgentResult = { sessionId: 's', steps: 1, events: [], finalText: 'done' };
+const completed: AgentResult = { persisted: true, sessionId: 's', steps: 1, events: [], finalText: 'done' };
 
 class TaskAgent implements AgentPort {
   public readonly cancelled: string[] = [];

@@ -29,6 +29,7 @@ export interface RlvrEvolutionOptions {
    * 如 `npx tsc --noEmit %CODE_FILE%`。缺省则 RLVR 奖励恒 0（无样本进回放，fail-closed 安全）。
    */
   readonly verifyCommand?: string | undefined;
+  readonly executeVerification?: ((command: string) => Promise<boolean | undefined>) | undefined;
   /**
    * 验证临时文件的扩展名（默认 `.ts`，透传 `verifiableVerdictForCode`）。
    * 必须与验证命令的语言匹配：`node --check %CODE_FILE%` 验证 JS 代码须传 `.js`

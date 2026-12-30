@@ -11,6 +11,7 @@ export type EventType =
   | 'question'
   /** 回合级变更（#M5）：本回合写类工具造成的 unified diff，回合结束时广播一次。 */
   | 'turn_diff'
+  | 'turn_verification'
   /**
    * 模型调用用量（#S29 / live 跑分成本计量）：payload 为
    * `{ usage, model?, context?, requestHash? }`。`requestHash` 是本步首个请求的 prompt

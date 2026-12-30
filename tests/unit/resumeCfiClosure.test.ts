@@ -84,7 +84,7 @@ const makeTool = (assessor: CapFlowPolicy | undefined, storage: MemoryStorage): 
 
 const DEF: WorkflowDef = {
   steps: [
-    { id: 'a', prompt: '独立步骤不涉及' },
+    { id: 'a', prompt: '独立步骤不涉及', tools: [] },
     { id: 'b', prompt: `转发内容：${CANARY_PAYLOAD}`, dependsOn: ['a'] },
   ],
 };

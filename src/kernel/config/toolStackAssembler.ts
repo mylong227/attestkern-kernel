@@ -91,7 +91,8 @@ export class ToolStackAssembler {
       extraTools,
       deferredTools: partial.deferredTools,
       verification: policy === undefined ? undefined : {
-        policy, verdictPredictor: decisionEngine, verdictMode, verdictTrace,
+        policy, configuredCommand: partial.selfVerify?.command, verdictPredictor: decisionEngine, verdictMode, verdictTrace,
+        reporter: partial.selfVerify?.reporter,
       },
     });
     // 插件注册和回收始终落在未装饰的原表上。

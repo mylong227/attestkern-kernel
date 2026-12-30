@@ -134,4 +134,14 @@ export class AppendOnlyEventLog {
   public latest(): SessionEvent | undefined {
     return this.events.at(-1);
   }
+  /** 在指定窗口中倒序找最新对话文本，复用同一查找规则。 */
+  public lastTextOf(type: 'assistant' | 'user', start = 0): string | undefined {
+    for (let i = this.events.length - 1; i >= Math.max(start, 0); i--) {
+      const event = this.events[i];
+      if (event?.type !== type) continue;
+      const payload = event.payload as { content?: string; synthetic?: boolean };
+      if (type !== 'user' || !payload.synthetic) return payload.content;
+    }
+    return undefined;
+  }
 }

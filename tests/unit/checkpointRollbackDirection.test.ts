@@ -13,6 +13,7 @@ import { test } from 'vitest';
 
 import { CheckpointManager } from '../../src/kernel/adapters/storage/checkpointManager.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
+import { AttachmentContentAddress } from '../../src/kernel/util/api/identifiers.ts';
 import type { LiveSessionRewindPort } from '../../src/contracts/ports/runtime/liveSessionRewindPort.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
@@ -37,6 +38,75 @@ class SpyRewind implements LiveSessionRewindPort {
     return true;
   }
 }
+
+test('离线回卷只接受同一分支的历史前缀，不能越过较早的回卷或覆盖新分支', async () => {
+  const storage = new MemoryStorage();
+  const rewind = new SpyRewind();
+  const manager = new CheckpointManager(storage, { workspaceRoot: WS_ROOT, rewind });
+  const events = [eventOf(1), eventOf(2)];
+  await storage.save(SESSION, events);
+  await manager.snapshot(SESSION, 'offline');
+  await storage.save(SESSION, events.slice(0, 1));
+  assert.equal((await manager.preview(SESSION, 'offline')).history, 'ahead');
+  await assert.rejects(manager.rollback(SESSION, 'offline'), /晚于当前历史/u);
+  const branch = [eventOf(1), { ...eventOf(2), id: 'other-branch' }];
+  await storage.save(SESSION, branch);
+  assert.equal((await manager.preview(SESSION, 'offline')).history, 'diverged');
+  await assert.rejects(manager.rollback(SESSION, 'offline'), /历史分支/u);
+  assert.deepEqual(await storage.load(SESSION), branch);
+  assert.deepEqual(rewind.calls, []);
+  await storage.save(SESSION, [...events, eventOf(3)]);
+  assert.equal((await manager.preview(SESSION, 'offline')).history, 'prefix');
+  await manager.rollback(SESSION, 'offline');
+  assert.deepEqual(await storage.load(SESSION), events);
+});
+
+test('实时内存不能掩盖持久分叉、同标识载荷变化或领先历史；提交在锁内重读', async () => {
+  const storage = new MemoryStorage();
+  const rewind = new SpyRewind();
+  const manager = new CheckpointManager(storage, { workspaceRoot: WS_ROOT, rewind });
+  const a = eventOf(1);
+  const b = eventOf(2);
+  const live = [a, b];
+  manager.registerLiveEvents(SESSION, () => live);
+  await manager.snapshot(SESSION, 'live');
+  for (const persisted of [
+    [a, { ...b, id: 'other' }], [a, { ...b, payload: { content: 'C' } }], [a, b, eventOf(3)],
+  ]) {
+    await storage.save(SESSION, [a]);
+    assert.equal((await manager.preview(SESSION, 'live')).history, 'prefix');
+    await storage.save(SESSION, persisted);
+    await assert.rejects(manager.rollback(SESSION, 'live'), { code: 'CONFLICT' });
+    assert.equal((await manager.preview(SESSION, 'live')).history, 'diverged');
+    assert.deepEqual(await storage.load(SESSION), persisted);
+    assert.deepEqual(rewind.calls, []);
+  }
+  await storage.save(SESSION, [a]);
+  await manager.rollback(SESSION, 'live');
+  assert.deepEqual(await storage.load(SESSION), live);
+  assert.deepEqual(rewind.calls, [{ sessionId: SESSION, size: 2 }]);
+});
+
+test('离线同标识不同载荷拒绝，附件外置仅接受内容摘要相符且预览不触发外置', async () => {
+  const storage = new MemoryStorage();
+  const manager = new CheckpointManager(storage, { workspaceRoot: WS_ROOT, rewind: new SpyRewind() });
+  const bytes = Buffer.from('attachment');
+  const attributes = { name: 'test.bin', mediaType: 'application/octet-stream' };
+  const file = (value: { path: string } | { data: string }) =>
+    ({ ...eventOf(1), payload: { files: [{ ...attributes, ...value }] } });
+  const inline = file({ data: bytes.toString('base64') });
+  await storage.save(SESSION, [inline]);
+  await manager.snapshot(SESSION, 'attachment');
+  const stored = file({ path: 'attachments/' + AttachmentContentAddress.nameOf(bytes, '.bin') });
+  await storage.save(SESSION, [stored]);
+  assert.equal((await manager.preview(SESSION, 'attachment')).history, 'prefix');
+  assert.deepEqual(await storage.load(SESSION), [stored]);
+  for (const path of ['unknown.bin', 'attachments/' + 'b'.repeat(64) + '.bin']) {
+    await storage.save(SESSION, [file({ path })]);
+    assert.equal((await manager.preview(SESSION, 'attachment')).history, 'diverged');
+    await assert.rejects(manager.rollback(SESSION, 'attachment'), { code: 'CONFLICT' });
+  }
+});
 
 test('回滚到「晚于当前历史」的检查点 ⇒ fail-closed 拒绝且不写盘、不回卷', async () => {
   const storage = new MemoryStorage();

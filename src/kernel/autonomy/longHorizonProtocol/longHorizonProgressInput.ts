@@ -8,7 +8,7 @@ export interface LongHorizonProgressInput {
   /** 失败的工具名（可重复；最多记录 8 个）。 */
   readonly failedTools?: readonly string[] | undefined;
   /** 验证结论。 */
-  readonly verify?: 'passed' | 'failed' | 'skipped' | 'not-run' | undefined;
+  readonly verify?: 'passed' | 'failed' | 'skipped' | 'not-run' | 'inconclusive' | 'stale' | 'cancelled' | undefined;
   /** 验证细节（退出码/摘要）。 */
   readonly verifyDetail?: string | undefined;
   /** 追加备注（自由文本）。 */

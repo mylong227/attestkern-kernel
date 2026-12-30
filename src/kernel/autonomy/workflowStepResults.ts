@@ -14,8 +14,15 @@ export type { WorkflowNodeUpdate } from "./workflowStepResults/workflowNodeUpdat
  */
 export class WorkflowStepResults {
   /** 未保存的挂起现场不可承诺能够恢复（判定口径归 foundation 唯一来源）。 */
-  public static recoveryReason(out: Pick<AgentResult, 'interrupted' | 'persisted'>): string | undefined {
-    return WorkflowCompletion.recoveryReason(out);
+  public static recoveryReason(out: Pick<AgentResult, 'interrupted' | 'persisted' | 'pendingRequests'>): string | undefined {
+    return WorkflowCompletion.recoveryReason(out) ?? WorkflowCompletion.reasons(out)
+      .find(entry => entry.reason === 'persistence-unknown' || entry.reason === 'suspended')?.reason;
+  }
+
+  /** 只有确定的执行失败、拒绝或停止才允许撤销写入。证据不足时保留现场。 */
+  public static canRollback(out: WorkflowStepResult): boolean {
+    return out.status === 'failed' && !out.recovery && WorkflowCompletion.reasons(out).some(entry =>
+      entry.code === 20 || entry.code === 30 || entry.reason === 'stopped');
   }
 
   public static done(
@@ -26,11 +33,14 @@ export class WorkflowStepResults {
   ): WorkflowStepResult {
     const durationMs = Date.now() - startedAt;
     const recovery = this.recoveryReason(outcome);
-    const error = recovery ?? (outcome.aborted ? '步骤已中止' : undefined);
+    const reasons = WorkflowCompletion.reasons(outcome);
+    const blocked = reasons.find(entry => entry.reason !== 'unverified' && entry.reason !== 'truncated');
+    const error = recovery ?? (outcome.aborted ? '步骤已中止' : blocked?.reason);
     const status = error ? 'failed' : 'done';
     onUpdate?.({ id: step.id, status, steps: outcome.steps, durationMs, ...(error ? { error } : {}) });
     return {
-      id: step.id, status, ok: !this.isIncomplete(outcome),
+      id: step.id, status, ok: reasons.length === 0,
+      ...(outcome.persisted === undefined ? {} : { persisted: outcome.persisted }),
       ...(error ? { error } : {}),
       ...(recovery ? { recovery: { sessionId: outcome.sessionId, interrupted: outcome.interrupted, persisted: outcome.persisted } } : {}),
       output: outcome.finalText,
@@ -40,6 +50,8 @@ export class WorkflowStepResults {
       truncated: outcome.truncated === true ? true : undefined,
       aborted: outcome.aborted === true ? true : undefined,
       // 2026-11-08 审计 P2：验证状态必须如实透传——`failed` / `unverified` 都不是「已完成」。
+      ...(outcome.verification === undefined ? {} : { verification: outcome.verification }),
+      ...(outcome.review === undefined ? {} : { review: outcome.review }),
       ...(outcome.verificationState === undefined
         ? {}
         : { verificationState: outcome.verificationState }),
@@ -86,8 +98,13 @@ export class WorkflowStepResults {
       return undefined;
     }
     const output = replay.outputs.get(id);
+    const historicalEvidence = replay.evidence?.get(id);
+    if (historicalEvidence && (historicalEvidence.blocked !== false
+      || ['failed', 'cancelled', 'stale'].includes(historicalEvidence.verification)
+      || historicalEvidence.verificationReason === 'denied')) return undefined;
     return {
       id,
+      ...(historicalEvidence ? { historicalEvidence } : {}),
       ok: true,
       status: 'done',
       ...(output !== undefined ? { output } : {}),

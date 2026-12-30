@@ -119,6 +119,7 @@ export class RlvrController {
     // 缺省关（现状路径逐行为等价）；Kernel 路径显式开（`cascade: true`）。
     const verdictFor = VerifiableReward.verifiableVerdictForCode(() => opts.verifyCommand, {
       codeFileExtension: opts.verifyCodeFileExtension,
+      executeVerification: opts.executeVerification ?? (async () => undefined),
     });
     const cascade = opts.cascade === true ? new CascadeReward({ inner: verdictFor }) : undefined;
     const probe =

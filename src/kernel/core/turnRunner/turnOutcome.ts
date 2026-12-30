@@ -1,4 +1,6 @@
 import type { VerificationState } from '../../../contracts/ports/runtime/completionGate/verificationState.ts';
+import type { VerificationSummary } from '../../../contracts/ports/runtime/completionGate/verificationSummary.ts';
+import type { ReviewSummary } from '../../../contracts/ports/runtime/completionGate/reviewSummary.ts';
 import type { PendingRequest } from '../../../contracts/ports/runtime/agent/pendingRequest.ts';
 
 /** 回合运行结果。 */
@@ -19,6 +21,8 @@ export interface TurnOutcome {
    * `'unverified'` **不得**读成通过。缺省（undefined）＝ 未上报（兼容既有实现与测试）。
    */
   readonly verificationState?: VerificationState | undefined;
+  readonly verification?: VerificationSummary;
+  readonly review?: ReviewSummary;
   /**
    * 本回合是否以**挂起**收尾（R1 一等 interrupt/resume）：等待审批/提问/提权等外部裁决。
    * 挂起不是「没做完」（truncated/aborted 均为 false），宿主经 resume 注入结论续跑。

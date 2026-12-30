@@ -11,11 +11,13 @@
  *   # 或目录（该目录下全部 *.json）
  *   node scripts/eval/longTasksCompare.ts --receipts .tmp/receipts --out bench/longtask-model-baseline.json
  */
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ModelUsage } from '../../src/contracts/ports/model/modelUsage.ts';
 import { UsageCacheHit } from './lib/UsageCacheHit.ts';
+import { PairedEvaluation } from './lib/pairedEvaluation.ts';
 
 /** 最小 receipt 形状（attestkern-long-task-run/v1 的稳定字段）。 */
 interface LongTaskReceipt {
@@ -138,6 +140,33 @@ class LongTasksCompare {
   }
 
   public static async main(argv: readonly string[]): Promise<number> {
+    if (argv.includes('--paired')) {
+      const requireLeft = argv[2] === '--require-left';
+      const pin = requireLeft && argv[3] === '--approved-sha256' ? argv[4] : undefined;
+      if (argv[0] !== '--paired' || !argv[1] || argv.length !== (requireLeft ? pin ? 5 : 3 : 2)
+        || (pin && !/^[0-9a-f]{64}$/u.test(pin))) return 2;
+      try {
+        const input = resolve(argv[1]);
+        const stat = statSync(input);
+        if (!stat.isFile() || stat.size > 32 * 1024 * 1024) return 2;
+        const bytes = readFileSync(input);
+        const sha256 = createHash('sha256').update(bytes).digest('hex');
+        const report = PairedEvaluation.summarize(JSON.parse(bytes.toString('utf8')));
+        const approved = pin !== undefined && sha256 === pin;
+        process.stdout.write(JSON.stringify({ ...report, sha256, approved }) + '\n');
+        if (!report.ok) return 2;
+        if (requireLeft && (!approved || report.left.acceptance !== 'passed'
+          || !report.left.complete || !report.right.complete)) return 1;
+        return report.safetyFailures.length || report.missing ? 1 : 0;
+      } catch {
+        process.stderr.write('无法读取配对验收材料，请检查输入文件及 JSON 格式。\n');
+        return 2;
+      }
+    }
+    if (argv.includes('--require-left') || argv.includes('--approved-sha256')) {
+      process.stderr.write('--require-left 仅可与 --paired 一起使用。\n');
+      return 2;
+    }
     const receiptsIndex = argv.indexOf('--receipts');
     if (receiptsIndex < 0 || argv[receiptsIndex + 1] === undefined) {
       console.error('[long-tasks-compare] 用法：--receipts <a.json,b.json|目录> [--out <path>]');

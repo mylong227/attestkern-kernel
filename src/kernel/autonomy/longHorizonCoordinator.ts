@@ -43,7 +43,10 @@ export class LongHorizonCoordinator {
   private readonly workspaceRoot: string;
   /** 沙箱端口（验证命令门禁；缺省不过沙箱＝历史直连形态）。 */
   private readonly sandbox: SandboxPort | undefined;
+  private readonly withBudget: CompletionGate['withBudget'];
   private readonly verificationRunner: TestCommandRunner | undefined;
+  private readonly observeRevision: CompletionGate['observeRevision'];
+  private readonly evidence: LongHorizonCoordinatorOptions['evidence'];
   /** 生效环境。 */
   private readonly env: NodeJS.ProcessEnv;
   /** 可注入时钟。 */
@@ -58,6 +61,9 @@ export class LongHorizonCoordinator {
     this.workspaceRoot = options.workspaceRoot;
     this.sandbox = options.sandbox;
     this.verificationRunner = options.verificationRunner;
+    this.withBudget = options.withBudget;
+    this.observeRevision = options.observeRevision;
+    this.evidence = options.evidence;
     this.env = options.env;
     this.now = options.now;
   }
@@ -92,10 +98,10 @@ export class LongHorizonCoordinator {
     if (!ensured.ok) {
       return false;
     }
-    const record: LongHorizonTurnRecord = {
+    const record: LongHorizonTurnRecord = existing ?? {
       protocol,
-      prompt: existing?.prompt ?? prompt,
-      startedAt: existing?.startedAt ?? this.now?.() ?? Date.now(),
+      prompt,
+      startedAt: this.now?.() ?? Date.now(),
     };
     this.records.set(sessionId, record);
     const primer = protocol.renderPrimer();
@@ -124,7 +130,8 @@ export class LongHorizonCoordinator {
       const state = record.protocol.read();
       const elapsedMs = Math.max(0, (this.now?.() ?? Date.now()) - record.startedAt);
       const note = `回合结束（耗时 ${String(Math.round(elapsedMs / 1000))}s）`;
-      if (state.verifyCommand === undefined || signal?.aborted === true) {
+      const verify = signal?.aborted ? undefined : await record.checklist?.progress(signal);
+      if ((!verify && state.verifyCommand === undefined) || signal?.aborted === true) {
         record.protocol.appendProgress({
           userPrompt: record.prompt,
           toolFailures: failures.count,
@@ -135,13 +142,12 @@ export class LongHorizonCoordinator {
         });
         return;
       }
-      const verify = await record.protocol.verify({ signal });
       record.protocol.appendProgress({
         userPrompt: record.prompt,
         toolFailures: failures.count,
         failedTools: failures.names,
-        verify: verify.ran ? (verify.ok ? 'passed' : 'failed') : 'skipped',
-        verifyDetail: verify.error ?? (verify.timedOut ? '超时' : `exit=${String(verify.exitCode ?? 'null')}`),
+        verify: verify?.state ?? 'not-run',
+        verifyDetail: verify?.reason ?? '未执行验证',
         note,
       });
     } catch {
@@ -165,11 +171,15 @@ export class LongHorizonCoordinator {
     if (record === undefined) {
       return inner;
     }
-    return new PreCompletionChecklist({
+    record.checklist ??= new PreCompletionChecklist({
       protocol: record.protocol,
+      withBudget: inner?.withBudget ?? this.withBudget,
+      observeRevision: this.observeRevision,
+      evidence: this.evidence,
       ...(inner !== undefined ? { inner } : {}),
       ...(lastFailure !== undefined ? { lastFailure } : {}),
     });
+    return record.checklist;
   }
 
   /**

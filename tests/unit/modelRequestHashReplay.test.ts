@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 /**
  * 契约测试：prompt-hash 回放判据（R10/D1）。
  *
@@ -344,7 +345,22 @@ test.skipIf(!gitAvailable)('回滚到检查点后重跑同一步：新 requestHa
 
     // 2) 回到第一步之后的检查点：磁盘事件流被截断到快照。
     writeFileSync(join(workspaceRoot, 'artifact.txt'), 'corrupted-after-checkpoint', 'utf8');
-    const meta = await checkpoints.rollback(SESSION_ID, CHECKPOINT_LABEL);
+    const userEdit = await checkpoints.preview(SESSION_ID, CHECKPOINT_LABEL);
+    assert.equal(userEdit.previewId, undefined);
+    await assert.rejects(checkpoints.rollback(SESSION_ID, CHECKPOINT_LABEL), { code: 'CONFLICT' });
+    const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+    const history = await storage.load(SESSION_ID);
+    await storage.save(SESSION_ID, [...history, {
+      id: 'controlled-write', sessionId: SESSION_ID, timestamp: 't', type: 'turn_verification',
+      seq: history.length + 1, payload: { schemaVersion: 1, turnId: 'fixture', phase: 'returned', changes: [{
+        path: 'artifact.txt', before: hash('snapshot-value'), after: hash('corrupted-after-checkpoint'),
+      }] },
+    }]);
+    const preview = await checkpoints.preview(SESSION_ID, CHECKPOINT_LABEL);
+    assert.equal(preview.history, 'prefix');
+    assert.ok(preview.entries.some(item => item.path === 'artifact.txt' && item.action === 'would-write'));
+    assert.ok(preview.previewId);
+    const meta = await checkpoints.rollback(SESSION_ID, CHECKPOINT_LABEL, preview.previewId);
     assert.equal(meta.label, CHECKPOINT_LABEL);
     assert.equal(
       readFileSync(join(workspaceRoot, 'artifact.txt'), 'utf8'),

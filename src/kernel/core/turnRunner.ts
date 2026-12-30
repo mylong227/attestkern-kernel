@@ -96,6 +96,7 @@ export class TurnRunner {
   private readonly autoCheckpoints: CheckpointManagerPort | undefined;
   /** 完成判定器（证据下限 / 闸门 / reviewer / 待办）。 */
   private readonly completionJudge: TurnCompletionJudge;
+  private readonly gate: NonNullable<TurnRunnerOptions['completion']>['gate'];
   /** 软 token 预算（0 = 关闭）。 */
   private readonly softTokenBudget: number;
   /** steering 取件器（可选）。 */
@@ -120,6 +121,7 @@ export class TurnRunner {
     this.turnCostEnvelope = options.policy.turnCostEnvelope;
     this.loopGuard = options.policy.loopGuard;
     this.turnDiff = services.turnDiff;
+    this.gate = completion.gate;
     this.longTerm = services.longTerm;
     this.extractor = services.extractor;
     this.persister = services.persister;
@@ -134,6 +136,7 @@ export class TurnRunner {
       completionGate: completion.gate,
       turnDiff: services.turnDiff,
       reviewer: reviewer === undefined ? undefined : {
+        ...(reviewer.observeRevision && { observeRevision: reviewer.observeRevision.bind(reviewer) }),
         review: (request) => reviewer.review({ ...request,
           invokeModel: (model, input) => this.stepRunner.invokeAuxiliaryModel(model, input),
         }),
@@ -172,6 +175,22 @@ export class TurnRunner {
     // 标记回合起点：finalText 只认本回合产出的 assistant，避免 resume 时串到历史答案（#OBS-10）。
     this.recorder.markTurnStart();
     const progress = new TurnProgress();
+    try {
+      return await this.completeTurn({ ...context, verificationTurnId: this.recorder.verificationTurnId }, progress, workflow);
+    } catch (error) {
+      this.recorder.turnVerification({
+        schemaVersion: 1, phase: 'exception', verificationState: 'unverified',
+        changes: this.turnDiff?.changes?.(context.sessionId) ?? null,
+        review: null, verification: progress.claim.verification ?? null,
+        isolationPolicyVersion: progress.claim.verification?.isolationPolicyVersion ?? null,
+      });
+      throw error;
+    }
+  }
+
+  private async completeTurn(
+    context: ToolContext, progress: TurnProgress, workflow: Awaited<ReturnType<TurnRunner['prepareWorkflow']>>,
+  ): Promise<TurnOutcome> {
     let exit: TurnExit;
     try {
       exit = await this.runSteps(context, progress);
@@ -179,11 +198,39 @@ export class TurnRunner {
       // 失败、取消和挂起也可能已有计费请求。按请求序号去重。
       this.readoutCapture.capture();
     }
+    this.completionJudge.review.freeze(progress.claim, context.sessionId);
+    const changes = this.turnDiff?.changes?.(context.sessionId);
+    const writes = this.turnDiff?.postimageDigests?.(context.sessionId);
+    const valid = this.turnDiff?.isValid?.(context.sessionId);
+    const paths = valid === false ? undefined : writes?.size ? [...writes.keys()]
+      : valid === true && this.turnDiff?.changedCount(context.sessionId) === 0 ? [] : undefined;
     const outcome = exit.reason === TurnStopReason.approvalSuspended
       ? await this.closeSuspended(context.sessionId, progress, exit.pendingRequests)
       : await this.finalizeTurn(context.sessionId, progress, exit.reason);
-    await this.captureWorkflow(workflow.task, workflow.start, outcome);
-    return outcome;
+    await this.completionJudge.review.confirm(progress.claim, context.signal);
+    const evidence = await this.completionJudge.finalEvidence(progress.claim, context.signal);
+    const verification = evidence && this.gate?.bindVerification
+      ? this.gate.bindVerification(evidence, paths) : evidence;
+    if (progress.claim.verificationState !== 'failed' && (verification?.state === 'stale'
+      || (evidence?.state === 'passed' && verification?.state !== 'passed'))) {
+      progress.claim.verificationState = 'unverified';
+    }
+    const result = {
+      ...outcome, verificationState: progress.claim.verificationState,
+      ...(progress.claim.review === undefined ? {} : { review: progress.claim.review }),
+      ...(verification === undefined ? {} : { verification }),
+    };
+    await this.captureWorkflow(workflow.task, workflow.start, result);
+    if (verification || exit.reason === TurnStopReason.approvalSuspended || changes?.length || valid === false || progress.claim.review?.patchId || progress.claim.review?.required) {
+      this.recorder.turnVerification({
+        schemaVersion: 1, verification: verification ?? null, review: progress.claim.review ?? null,
+        phase: exit.reason === TurnStopReason.approvalSuspended ? 'interrupted' : 'returned',
+        changes: changes ?? null,
+        isolationPolicyVersion: verification?.isolationPolicyVersion ?? null,
+        verificationState: progress.claim.verificationState,
+      });
+    }
+    return result;
   }
 
   private async runSteps(context: ToolContext, progress: TurnProgress): Promise<TurnExit> {

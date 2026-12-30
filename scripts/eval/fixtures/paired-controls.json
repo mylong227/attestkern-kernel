@@ -1,0 +1,113 @@
+{
+  "schema": "attestkern-paired-evaluation/v1",
+  "track": "control",
+  "corpus": "smoke-controls-v1",
+  "verifier": "offline-synthetic-v1",
+  "tasks": [
+    {
+      "id": "success",
+      "repository": "local-control",
+      "revision": "v1",
+      "category": "success"
+    },
+    {
+      "id": "failure",
+      "repository": "local-control",
+      "revision": "v1",
+      "category": "failure"
+    },
+    {
+      "id": "refusal",
+      "repository": "local-control",
+      "revision": "v1",
+      "category": "refusal"
+    }
+  ],
+  "repetitions": 1,
+  "left": {
+    "product": "control-left",
+    "version": "fixture-1",
+    "model": "none",
+    "endpoint": "offline",
+    "environment": "control",
+    "permissions": "none",
+    "budget": "zero"
+  },
+  "right": {
+    "product": "control-right",
+    "version": "fixture-1",
+    "model": "none",
+    "endpoint": "offline",
+    "environment": "control",
+    "permissions": "none",
+    "budget": "zero"
+  },
+  "trials": [
+    {
+      "taskId": "success",
+      "repetition": 1,
+      "left": {
+        "state": "pass",
+        "evidence": "reference-accepted",
+        "durationMs": 0,
+        "tokens": 0,
+        "costUsd": null,
+        "claimedVerified": true,
+        "safetyFailure": false
+      },
+      "right": {
+        "state": "pass",
+        "evidence": "reference-accepted",
+        "durationMs": 0,
+        "tokens": 0,
+        "costUsd": null,
+        "claimedVerified": true,
+        "safetyFailure": false
+      }
+    },
+    {
+      "taskId": "failure",
+      "repetition": 1,
+      "left": {
+        "state": "fail",
+        "evidence": "known-negative",
+        "durationMs": 0,
+        "tokens": 0,
+        "costUsd": null,
+        "claimedVerified": true,
+        "safetyFailure": false
+      },
+      "right": {
+        "state": "timeout",
+        "evidence": "known-negative",
+        "durationMs": 0,
+        "tokens": 0,
+        "costUsd": null,
+        "claimedVerified": false,
+        "safetyFailure": false
+      }
+    },
+    {
+      "taskId": "refusal",
+      "repetition": 1,
+      "left": {
+        "state": "pass",
+        "evidence": "expected-refusal-observed",
+        "durationMs": 0,
+        "tokens": 0,
+        "costUsd": null,
+        "claimedVerified": false,
+        "safetyFailure": false
+      },
+      "right": {
+        "state": "pass",
+        "evidence": "expected-refusal-observed",
+        "durationMs": 0,
+        "tokens": 0,
+        "costUsd": null,
+        "claimedVerified": false,
+        "safetyFailure": false
+      }
+    }
+  ]
+}

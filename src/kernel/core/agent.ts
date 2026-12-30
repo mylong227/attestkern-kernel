@@ -559,7 +559,7 @@ export class Agent implements AgentPort {
       outcome = await runner.run(this.toolContext(sessionId, signal));
       this.recordTurnReadouts(runner);
       // 在单飞锁释放前执行，产物随本回合一起落盘。
-      await this.finalizer.runEvolutionIfEnabled(sessionId);
+      await this.finalizer.runEvolutionIfEnabled(sessionId, { turnId: recorder.verificationTurnId, signal });
     } catch (error) {
       if (opened !== undefined) {
         AgentTurnFinalizer.noteTurnFailure(sessionId, recorder, opened.entry.cancel, error);

@@ -5,6 +5,7 @@ import { MemoryPlan, MemoryTodo } from '../adapters/tool/install/turn.ts';
 import { Bm25MemoryIndex, ToolResultSpiller, ToolDiscovery } from '../context/install/search.ts';
 import {
   LinuxLandlockSandbox,
+  IsolationGuard,
   MacOsSeatbeltSandbox,
   SandboxCapabilityTable,
   WindowsNativeSandbox,
@@ -17,6 +18,7 @@ import { log } from '../util/api/logging.ts';
 import { ConfigError } from './configError.ts';
 
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
+import type { MinimumIsolation } from '../../contracts/ports/config/minimumIsolation.ts';
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval/approvalPort.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
@@ -51,6 +53,7 @@ export class CorePortsAssembler {
   public static assembleCorePorts(
     partial: AttestConfig,
     execution = ToolExecutionProjection.of(partial),
+    minimumIsolation?: MinimumIsolation,
   ): CorePortsAssembly {
     // 沙箱缺省 = **fail-closed 探测**（2026-11-04，盘点 BLOCKER：旧缺省 PolicySandbox 是
     // 危险命令黑名单——未列举的命令放行，不是 fail-closed；PLAN §7.1 方案 A）：
@@ -60,11 +63,24 @@ export class CorePortsAssembler {
     //  3. 探测不到任何 OS 隔离 ⇒ **构造失败**（ConfigError）——「缺省拒绝」的最终含义：
     //     宁可不起跑，也不在全无隔离的状态下放行 shell/写文件。
     // 需要黑名单口径的调用方显式传 `new PolicySandbox({ workspaceRoot })`。
-    const sandbox = partial.sandbox ?? CorePortsAssembler.probeDefaultSandbox(partial.workspaceRoot);
-    const approvals = configBuilder.buildApprovals(partial, sandbox);
+    const backend = partial.sandbox ?? CorePortsAssembler.probeDefaultSandbox(partial.workspaceRoot);
+    const approvals = configBuilder.buildApprovals(partial, backend);
     // S1 安全组合裁决（2026-12-10 审计）：放权审批 × 非隔离沙箱的组合在装配期拒绝——
     // 组合语义冲突必须单点裁决（AdapterCombinationGuard 类注释含完整规则与修正方式）。
-    AdapterCombinationGuard.verify(approvals, sandbox, partial.riskAcknowledgement, 'CorePortsAssembler');
+    AdapterCombinationGuard.verify(approvals, backend, partial.riskAcknowledgement, 'CorePortsAssembler');
+    const bind = (port: SandboxPort): SandboxPort => {
+      const guard = new IsolationGuard(port, minimumIsolation ?? {
+        trust: 'unknown', policyVersion: 'workspace-unknown-v1', required: [],
+      }, {
+        root: partial.workspaceRoot, now: Date.now, platform: process.platform,
+      });
+      const status = guard.inspect();
+      if (minimumIsolation && !status.satisfied) {
+        throw new ConfigError('命令隔离证据失效或缺少必要能力 ' + status.missing.join(', '));
+      }
+      return guard;
+    };
+    const sandbox = bind(backend);
     // M45 校准自主性：enabled ⇒ 审批端口包一层共形放行装饰器（**唯一统计放权点**）。
     // 缺省 off（放权是风险面，显式开启）；off/校准不足/超阈全部逐字节透传内层端口。
     // 绝对面（沙箱/计划/污点/委托/规则 deny）在 ToolGate 其他门禁层，本层永不放松。
@@ -127,7 +143,7 @@ export class CorePortsAssembler {
         // 拒绝的 `curl http://… -o .attestkern/x.sh` 会被自动放行（fail-open）。
         // 现在缺省复用 ToolGate 的 FAIL_CLOSED_ELEVATED_SANDBOX（恒拒绝升级）：
         // 要真全权必须显式注入 elevatedSandbox（`--elevated-sandbox passthrough` 等）。
-        elevatedSandbox: partial.elevatedSandbox ?? FAIL_CLOSED_ELEVATED_SANDBOX,
+        elevatedSandbox: partial.elevatedSandbox ? bind(partial.elevatedSandbox) : FAIL_CLOSED_ELEVATED_SANDBOX,
         turnDiff,
         turnDiffTracker,
         hooks:

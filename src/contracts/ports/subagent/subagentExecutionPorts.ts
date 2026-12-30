@@ -15,6 +15,7 @@ export interface SubagentExecutionPorts extends SubagentPortsShape {
       maxSteps: number,
       signal?: AbortSignal,
       inheritedTask?: string,
+      trackWrites?: boolean,
     ): AttestRuntime;
   };
 }

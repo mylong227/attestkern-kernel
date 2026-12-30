@@ -1,8 +1,13 @@
 import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
+import type { CompletionGate } from '../../../contracts/ports/runtime/completionGate/completionGate.ts';
+import type { PreCompletionChecklistDeps } from '../preCompletionChecklist/preCompletionChecklistDeps.ts';
 import type { TestCommandRunner } from "../../../contracts/ports/runtime/testCommandRunner.ts";
 
 /** 协调器构造参数。 */
 export interface LongHorizonCoordinatorOptions {
+  readonly withBudget?: CompletionGate['withBudget'];
+  readonly observeRevision?: CompletionGate['observeRevision'];
+  readonly evidence?: PreCompletionChecklistDeps['evidence'];
   /** 工作区根（状态件只能落在这里）。 */
   readonly workspaceRoot: string;
   /** 沙箱端口（可选）：验证命令执行前先过沙箱。 */

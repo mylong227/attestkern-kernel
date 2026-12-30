@@ -147,7 +147,7 @@ export class SubagentRunner {
   private toolViewOf(request: SubagentRequest): ToolPort {
     const names = request.tools ?? this.ports.tools.list().map((definition) => definition.name);
     const allowed = new Set(names.filter((name) => !SubagentRunner.RECURSION_TOOLS.has(name)));
-    const base = new ToolSubset(this.ports.tools, allowed);
+    const base = new ToolSubset(this.ports.tools, allowed, request.parentSessionId);
     if (request.variables === undefined) {
       return base;
     }
@@ -162,9 +162,12 @@ export class SubagentRunner {
     bridge: SubagentEventBridge,
     startedAt: number,
   ): SubagentResult {
-    const error = WorkflowStepResults.recoveryReason(outcome) ?? WorkflowStepResults.incompletenessPrefixOf(outcome).trim();
+    const incomplete = WorkflowStepResults.isIncomplete(outcome);
+    const error = WorkflowStepResults.recoveryReason(outcome)
+      ?? (WorkflowStepResults.incompletenessPrefixOf(outcome).trim()
+        || (incomplete ? '子任务未通过完成检查，请核对验证及审查证据' : ''));
     return {
-      ok: !WorkflowStepResults.isIncomplete(outcome),
+      ok: !incomplete,
       ...(error ? { error, interrupted: outcome.interrupted, persisted: outcome.persisted } : {}),
       sessionId: outcome.sessionId,
       output: outcome.finalText ?? '',
@@ -177,6 +180,8 @@ export class SubagentRunner {
       // 派生成本可见：父级/遥测可把子代 token 计入总账（缺省不臆造 0）。
       ...(outcome.usageTokens !== undefined ? { usageTokens: outcome.usageTokens } : {}),
       // G3-V2：验证状态一并回传（`unverified` 不得被父级读成"已验证通过"）。
+      ...(outcome.verification === undefined ? {} : { verification: outcome.verification }),
+      ...(outcome.review === undefined ? {} : { review: outcome.review }),
       ...(outcome.verificationState !== undefined
         ? { verificationState: outcome.verificationState }
         : {}),

@@ -1,5 +1,6 @@
 import type { SessionEvent } from '../runtime/event/sessionEvent.ts';
 import type { VerificationState } from '../runtime/completionGate/verificationState.ts';
+import type { AgentResult } from '../runtime/agent/agentResult.ts';
 
 /**
  * @beta
@@ -65,6 +66,9 @@ export interface SubagentResult {
    * 二次宣告完成会被放行）。父级据此保留怀疑，而不是把"它说做完了"当成已验证事实继续传播。
    */
   readonly verificationState?: VerificationState | undefined;
+  /** 仅子工作区的检查与审查证据。主工作区合并后必须重新判定。 */
+  readonly verification?: AgentResult['verification'];
+  readonly review?: AgentResult['review'];
   /** 子代理本回合累计模型 token 用量（父级据此聚合派生成本；缺省＝模型未上报）。 */
   readonly usageTokens?: number | undefined;
 }

@@ -129,6 +129,7 @@ export class ShellProcessRunner {
       let child: ChildProcess;
       try {
         const invocation = ShellProcessRunner.invocationOf(command, options);
+        options.assertDispatch?.();
         child = spawn(invocation.bin, invocation.args, {
           cwd: options.cwd,
           env: options.env,

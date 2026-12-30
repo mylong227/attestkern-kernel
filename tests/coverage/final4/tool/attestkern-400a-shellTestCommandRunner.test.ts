@@ -129,9 +129,10 @@ describe('ShellTestCommandRunner：执行结果归一化', () => {
       gateOf(undefined),
       runnerOf({ stdout: 'out-', stderr: 'err', exitCode: 3, timedOut: true }),
     );
-    const outcome = await runner.run('npm test', '.', 1_000, 1_024, 'sess');
+    const outcome = await runner.run('npm test', '.', 1_000, 1_024, 'sess', undefined, 'attempt-timeout');
     // 2026-12-12 CR R4/p19-4：不再无分隔拼接（stdout 末行会与 stderr 首行粘连）。
     assert.deepEqual(outcome, {
+      attemptId: 'attempt-timeout',
       exitCode: 3,
       output: 'out-\n[stderr] err',
       timedOut: true,

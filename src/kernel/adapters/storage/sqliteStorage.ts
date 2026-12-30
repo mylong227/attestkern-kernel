@@ -1,3 +1,4 @@
+import { SessionFileCodec } from './sessionFileCodec.ts';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
@@ -207,7 +208,7 @@ export class SqliteStorage implements StoragePort {
     const rows = this.db
       .prepare('SELECT DISTINCT session_id AS id FROM events ORDER BY session_id')
       .all() as { id: string }[];
-    return rows.map((row) => row.id);
+    return rows.map((row) => row.id).filter(SessionFileCodec.visible);
   }
   /**
    * 惰性加载 node:sqlite（引擎要求 Node ≥ 22.14，但**模块可用性仍按运行期判定**）：

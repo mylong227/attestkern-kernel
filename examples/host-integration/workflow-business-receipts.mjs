@@ -181,10 +181,12 @@ try {
   assert.equal(lostRecovery.calls.reconcile, 1);
   assert.deepEqual(lostRecovery.keys.reconcile, lostFirst.keys.execute);
   assert.equal(store.countOrders(), 1);
-  // 再次 resume 只复用已确认步骤，不调用宿主绑定。
+  // 历史回执不能证明当前订单仍然有效。再次恢复仍要对账，不能重新下单。
   assert.equal((await runnerOf(lostRun, lostRecovery).resume(lostRun)).ok, true);
-  assert.equal(lostRecovery.calls.reconcile, 1);
+  assert.equal(lostRecovery.calls.reconcile, 2);
+  assert.deepEqual(lostRecovery.keys.reconcile, [lostFirst.keys.execute[0], lostFirst.keys.execute[0]]);
   assert.equal(lostRecovery.calls.execute, 0);
+  assert.equal(store.countOrders(), 1);
   console.log('[reconcile] lost acknowledgement confirmed from durable receipt; orders=1');
 
   // 2) 提交前失败：reconcile 能证明无副作用，返回 retry 后才执行一次。

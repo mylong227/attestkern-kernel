@@ -1,4 +1,5 @@
 import type { DecisionEngine } from '../../../../../contracts/ports/decision/decisionEngine/decisionEngine.ts';
+import type { VerificationBudget } from '../verificationBudget.ts';
 import type { DecisionTracePort } from '../../../../../contracts/ports/decision/decisionTrace/decisionTracePort.ts';
 import type { FailureReflectionPort } from '../../../../../contracts/ports/memory/failureReflection/failureReflectionPort.ts';
 import type { ProcessRewardPort } from '../../../../../contracts/ports/memory/processReward/processRewardPort.ts';
@@ -9,10 +10,14 @@ import type { FakeCompletionProbe } from "./fakeCompletionProbe.ts";
 
 /** 装饰器装配项（全部由组合根注入）。 */
 export interface SelfVerifyWiring {
+  readonly budget?: VerificationBudget;
   /** 受控预算（命令 / 超时 / 输出上限 / 冷却 / 次数 / 摘要行数）。 */
   readonly policy: SelfVerifyPolicy;
+  readonly configuredCommand?: string | undefined;
   /** 装配期工作区根（**回落值**；调用期 `context.workspaceRoot` 非空时以它为准，子代理即靠此隔离）。 */
   readonly workspaceRoot: string;
+  /** 以实际执行根为准，子工作树不能复用父树证据。 */
+  readonly observeRevision?: ((workspaceRoot: string, signal?: AbortSignal) => Promise<string | undefined>) | undefined;
   /** 受控命令执行器（生产用 `ShellTestCommandRunner`，单测注入替身）。 */
   readonly runner: TestCommandRunner;
   /** 触发器：该工具调用是否构成本回合的「改了源码」。 */

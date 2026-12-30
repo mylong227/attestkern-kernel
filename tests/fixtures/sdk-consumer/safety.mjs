@@ -77,17 +77,40 @@ const runProbe = async (policy) => {
   }
 };
 
-const defaultDeny = await runProbe({ sandbox: new PolicySandbox({ workspaceRoot }) });
+// 仅在记录调用的测试宿主提供隔离证据，确保审批和策略拒绝不会被缺证据的拒绝掩盖。
+const isolatedProbe = (allowCommands = true) => {
+  const policy = new PolicySandbox({ workspaceRoot, allowCommands });
+  const minimumIsolation = { trust: 'unknown', policyVersion: 'sdk-probe-v1', required: [] };
+  return {
+    minimumIsolation,
+    sandbox: {
+      name: 'sdk-probe',
+      check: (action) => policy.check(action),
+      wrapCommand: () => assert.fail('记录调用的探针不得启动进程'),
+      isolationEvidence: () => ({
+        workspaceRoot, platform: process.platform, backend: 'sdk-probe',
+        policyVersion: minimumIsolation.policyVersion, expiresAtMs: Number.MAX_SAFE_INTEGER,
+        axes: {
+          'restricted-read': 'proven', 'workspace-write-only': 'proven',
+          'blocked-egress': 'proven', 'constrained-descendants': 'proven',
+        },
+      }),
+    },
+  };
+};
+const defaultDeny = await runProbe(isolatedProbe());
 const unanswered = await runProbe({
   approvals: probeApproval('ask'),
-  sandbox: new PolicySandbox({ workspaceRoot }),
+  ...isolatedProbe(),
 });
 const sandboxDeny = await runProbe({
   approvals: probeApproval('allow'),
-  sandbox: new PolicySandbox({ workspaceRoot, allowCommands: false }),
+  ...isolatedProbe(false),
 });
-const allowed = await runProbe({
+const unproven = await runProbe({
   approvals: probeApproval('allow'),
   sandbox: new PolicySandbox({ workspaceRoot }),
 });
+assert.equal(unproven, 0, '策略放行不能替代隔离证据');
+const allowed = await runProbe({ approvals: probeApproval('allow'), ...isolatedProbe() });
 process.stdout.write(JSON.stringify({ defaultDeny, unanswered, sandboxDeny, allowed }));

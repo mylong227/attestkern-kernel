@@ -9,6 +9,9 @@
  * 修复：`TurnRunner.run` 在**回合起点**重置（`closeTurn` 的收尾重置保留）。
  */
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
@@ -19,6 +22,8 @@ import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts'
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import type { StepRunner } from '../../src/kernel/composition/stepRunner.ts';
 import { TurnDiffHooks } from '../../src/kernel/adapters/diff/turnDiffHooks.ts';
+import { WorkspaceRevision } from '../../src/kernel/adapters/workspace/workspaceRevision.ts';
+import { TurnCompletionJudge, type CompletionClaim } from '../../src/kernel/core/loop/turnCompletionJudge.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 
 /** 本文件的会话 id（变更追踪按会话分区，读写必须同键）。 */
@@ -111,20 +116,24 @@ test('无法安全定位目标时，删除和编辑钩子都撤销本回合差�
   assert.equal(tracker.isValid(SESSION), false);
 });
 
-test('并发会话：hooks 按 sessionId 记账，另一会话的 reset 清不掉本会话的 diff', async () => {
+test('并发会话：hooks 按 sessionId 记账，另一会话的 reset 清不掉本会话的 diff', async ({ onTestFinished }) => {
   const tracker = new TurnDiffTracker();
-  const hooks = new TurnDiffHooks(tracker, '/ws').hooks();
+  const root = await mkdtemp(join(tmpdir(), 'diff-sessions-'));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const hooks = new TurnDiffHooks(tracker, root).hooks();
   /** 造一个 write_file 钩子上下文（pre/post 同参）。 */
   const contextOf = (sessionId: string, fileName: string) => ({
     sessionId,
     toolName: TOOL_NAMES.writeFile,
-    target: `/ws/${fileName}`,
+    target: join(root, fileName),
     args: { path: fileName, content: `content of ${fileName}` },
   });
   // 会话 A、B 各写一个文件（走真实钩子：pre 抓基线 → post 记写后内容）。
   await hooks.pre?.(contextOf('sess-a', 'a.ts'));
+  await writeFile(join(root, 'a.ts'), 'content of a.ts');
   await hooks.post?.(contextOf('sess-a', 'a.ts'), { callId: 'call-a', ok: true });
   await hooks.pre?.(contextOf('sess-b', 'b.ts'));
+  await writeFile(join(root, 'b.ts'), 'content of b.ts');
   await hooks.post?.(contextOf('sess-b', 'b.ts'), { callId: 'call-b', ok: true });
 
   // 会话 B 进入新回合：reset 只清 B 的分区。
@@ -135,4 +144,90 @@ test('并发会话：hooks 按 sessionId 记账，另一会话的 reset 清不�
   assert.match(diffA, /a\.ts/u, 'A 的 diff 必须包含自己的写入');
   assert.doesNotMatch(diffA, /b\.ts/u, 'A 的 diff 不得混入 B 的文件（跨会话泄漏）');
   assert.equal(tracker.getUnifiedDiff('sess-b'), undefined, 'B 的 reset 必须清掉自己的回合状态');
+});
+
+test('新建空文件与修改混用仍包含两个目标，删除空文件与删除不存在的文件有别', () => {
+  const tracker = new TurnDiffTracker();
+  tracker.recordBaseline(SESSION, 'new.ts', null);
+  tracker.noteWrite(SESSION, 'new.ts', '');
+  tracker.noteWrite(SESSION, 'other.ts', 'other');
+  assert.equal(tracker.changedCount(SESSION), 2);
+  assert.match(tracker.getUnifiedDiff(SESSION) ?? '', /--- \/dev\/null\n\+\+\+ b\/new\.ts/u);
+  assert.match(tracker.getUnifiedDiff(SESSION) ?? '', /other\.ts/u);
+  assert.equal(tracker.postimageDigests(SESSION)?.size, 2);
+  tracker.noteWrite(SESSION, 'new.ts', null);
+  tracker.noteWrite(SESSION, 'absent.ts', null);
+  assert.deepEqual(tracker.changedPaths(SESSION), ['other.ts']);
+  tracker.recordBaseline(SESSION, 'empty.ts', '');
+  tracker.noteWrite(SESSION, 'empty.ts', null);
+  assert.match(tracker.getUnifiedDiff(SESSION) ?? '', /--- a\/empty\.ts\n\+\+\+ \/dev\/null/u);
+  assert.equal(tracker.postimageDigests(SESSION), undefined);
+});
+
+test('强制审查同时收到新建空文件和普通修改，追加未知脚本时不能复用完整审查', async ({ onTestFinished }) => {
+  const root = await mkdtemp(join(tmpdir(), 'diff-review-'));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const turnDiff = new TurnDiffTracker();
+  const hooks = new TurnDiffHooks(turnDiff, root).hooks();
+  const observer = new WorkspaceRevision();
+  const reviews: string[] = [];
+  const judge = new TurnCompletionJudge({
+    recorder: new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), SESSION),
+    turnDiff, reviewBlock: true, reviewer: {
+      observeRevision: (signal, postimages) => observer.observe(root, signal, postimages),
+      review: async ({ diff }) => {
+        reviews.push(diff);
+        return { ok: true, raw: '', findings: [] };
+      },
+    },
+  });
+  await writeFile(join(root, 'other.ts'), 'before');
+  for (const args of [{ path: 'new.ts', content: '' }, { path: 'other.ts', content: 'after' }]) {
+    const context = { sessionId: SESSION, toolName: TOOL_NAMES.writeFile, target: args.path, args };
+    await hooks.pre?.(context);
+    await writeFile(join(root, args.path), args.content);
+    await hooks.post?.(context, { callId: args.path, ok: true });
+  }
+  const claim: CompletionClaim = { gated: false, reviewed: false, verificationState: 'not-run' };
+  await judge.judge(claim, SESSION, 1, false);
+  assert.equal(reviews.length, 1);
+  assert.match(reviews[0] ?? '', /--- \/dev\/null\n\+\+\+ b\/new\.ts/u);
+  assert.match(reviews[0] ?? '', /other\.ts[\s\S]*-before\n\+after/u);
+  assert.equal(claim.review?.coverage, 'complete');
+  await hooks.pre?.({ sessionId: SESSION, toolName: TOOL_NAMES.shell, target: '', args: { command: 'npm test' } });
+  judge.review.freeze(claim, SESSION);
+  assert.equal(claim.review?.coverage, 'unknown');
+  assert.equal(claim.verificationState, 'unverified');
+});
+
+test('实际补丁清单必须覆盖全部变化，缺报、重复和越界均失效，未变候选可不报', async ({ onTestFinished }) => {
+  const root = await mkdtemp(join(tmpdir(), 'diff-patch-targets-'));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const patch = ['a', 'b'].map(name => `--- a/${name}\n+++ b/${name}\n@@ -1 +1 @@\n-old\n+new\n`).join('');
+  const context = { sessionId: SESSION, toolName: TOOL_NAMES.applyPatch, target: '', args: { patch } };
+  for (const paths of [undefined, [], ['a'], ['a', 'b'], ['a', 'b', 'b'], ['a', 'x']]) {
+    const tracker = new TurnDiffTracker();
+    const hooks = new TurnDiffHooks(tracker, root).hooks();
+    await writeFile(join(root, 'a'), 'old');
+    await writeFile(join(root, 'b'), 'old');
+    await hooks.pre?.(context);
+    await writeFile(join(root, 'a'), 'new');
+    await writeFile(join(root, 'b'), 'new');
+    await hooks.post?.(context, { callId: 'patch', ok: true, ...(paths ? { writtenPaths: paths } : {}) });
+    assert.equal(tracker.isValid(SESSION), paths?.join() === 'a,b');
+    if (tracker.isValid(SESSION)) assert.deepEqual(tracker.changedPaths(SESSION), ['a', 'b']);
+  }
+  const tracker = new TurnDiffTracker();
+  const hooks = new TurnDiffHooks(tracker, root).hooks();
+  await hooks.pre?.(context);
+  await hooks.post?.(context, { callId: 'no-change', ok: true, writtenPaths: [] });
+  assert.equal(tracker.changedCount(SESSION), 0);
+  assert.equal(tracker.isValid(SESSION), true);
+  await hooks.pre?.(context);
+  await writeFile(join(root, 'a'), 'changed');
+  await hooks.post?.(context, { callId: 'partial-change', ok: true, writtenPaths: ['a'] });
+  assert.deepEqual(tracker.changedPaths(SESSION), ['a']);
+  await hooks.pre?.(context);
+  await hooks.post?.(context, { callId: 'false-report', ok: true, writtenPaths: ['a'] });
+  assert.equal(tracker.isValid(SESSION), false);
 });

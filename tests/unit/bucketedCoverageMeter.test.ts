@@ -10,6 +10,8 @@
 
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 
 import { BucketedCoverageMeter } from '../../src/kernel/evolution/bucketedCoverageMeter.ts';
 import {
@@ -236,6 +238,12 @@ test('S5 装配级接线：createRlvrEvolutionController 开 bucketedCoverage �
     gateBenchmark: () => 1,
     minGain: 0,
     verifyCommand: `"${process.execPath}" --check %CODE_FILE%`,
+    executeVerification: async (command: string) => {
+      const prefix = `"${process.execPath}" --check "`;
+      assert.ok(command.startsWith(prefix) && command.endsWith('"'));
+      await promisify(execFile)(process.execPath, ['--check', command.slice(prefix.length, -1)], { timeout: 5000 });
+      return true;
+    },
     verifyCodeFileExtension: '.js',
     samplesPerPrompt: 1,
   };
@@ -259,4 +267,9 @@ test('S5 装配级接线：createRlvrEvolutionController 开 bucketedCoverage �
   assert.deepStrictEqual(on.report()?.coverageBuckets, [
     { bucket: 'twist', samples: 1, coverage: 1 },
   ]);
+  const unconfirmed = RlvrController.createRlvrEvolutionController({
+    ...base, bucketedCoverage: true, executeVerification: undefined,
+  } as never);
+  await unconfirmed.controller.cycle();
+  assert.equal(unconfirmed.report()?.coverageBuckets?.[0]?.coverage, 0, '没有宿主执行器时不能确认验证结果');
 });

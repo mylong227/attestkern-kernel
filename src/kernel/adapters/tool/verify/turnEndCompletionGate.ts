@@ -1,26 +1,8 @@
-/**
- * 回合**结束时**的完成闸门执行器（2026-09-26 审计 A1 收口）。
- *
- * 与 `SelfVerifyingToolPort` 的分工：
- *  - 写时自验证（`selfVerify.enabled === true`）在**每次写源码后**跑一次，把失败摘要追加进工具结果；
- *  - 本类只在**回合结束、模型宣布完成**时跑一次 —— 因此它能在「用户没开写时自验证」的运行里
- *    仍然拦住「改坏了还宣布完成」。这正是 A1 原先的缺口：闸门只挂在写时自验证的产物上，
- *    没开就没有闸门。
- *
- * 三条边界（刻意如此，避免把增强做成陷阱）：
- *  1. **fail-open**：命令根本跑不起来（工具链缺失 / 超时 / 抛错）时不产出「失败摘要」⇒ 不拦收尾。
- *     闸门是**增强**，不该因为环境问题把正常回合卡死（真正的超时会如实回报为一条提示，让模型知道）。
- *  2. **每回合至多一次**由 `TurnRunner` 保证（它只问一次）。
- *  3. **只在「本回合确实改过文件」时触发**同样由 `TurnRunner` 判断（`kind === 'turn-end'`）。
- *
- * 2026-10-03 第五轮补第四道判据（**修 fail-open 漏洞**）：退出码为 0 **不再等于**验证通过——
- * `node --test` 在 glob 落空时打印 `# tests 0` 却以 0 退出（实测），于是「没跑任何测试」被判成
- * 「验证通过」。现由 {@link TestCountParser} 识别**显式零测试证据**并拦截（详见 `unverifiedOf`）。
- */
-
+import type { CompletionGate } from '../../../../contracts/ports/runtime/completionGate/completionGate.ts';
+import type { VerificationSummary } from '../../../../contracts/ports/runtime/completionGate/verificationSummary.ts';
 import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
 import { SelfVerifyPolicy } from './selfVerifyPolicy.ts';
-import { StackFrameParser } from './stackFrameParser.ts';
+import { VerificationBudget } from './verificationBudget.ts';
 import { TestEvidenceVerdict } from './testEvidenceVerdict.ts';
 import { TestFailureDigest } from './testFailureDigest.ts';
 import type { TurnEndCompletionGateDeps } from "./turnEndCompletionGate/turnEndCompletionGateDeps.ts";
@@ -29,7 +11,11 @@ export type { TurnEndCompletionGateDeps } from "./turnEndCompletionGate/turnEndC
 /**
  * 回合完成闸门：在回合末尾跑一次验证命令，未通过即返回可读摘要。
  */
-export class TurnEndCompletionGate {
+export class TurnEndCompletionGate implements CompletionGate {
+  public readonly observeRevision: CompletionGate['observeRevision'];
+  private readonly budget: VerificationBudget;
+  public readonly priorIssue: NonNullable<CompletionGate['priorIssue']>;
+  public readonly withBudget: NonNullable<CompletionGate['withBudget']>;
   /** 闸门种类（`TurnRunner` 据此决定是否要求「本回合改过文件」）。 */
   public readonly kind = 'turn-end' as const;
 
@@ -45,8 +31,12 @@ export class TurnEndCompletionGate {
    */
   public constructor(deps: TurnEndCompletionGateDeps) {
     this.policy = deps.policy;
+    this.budget = deps.budget ?? new VerificationBudget();
     this.workspaceRoot = deps.workspaceRoot;
+    this.priorIssue = this.budget.priorIssue.bind(this.budget);
+    this.withBudget = this.budget.additional(deps.workspaceRoot, deps.policy);
     this.runner = deps.runner;
+    this.observeRevision = deps.observeRevision;
   }
 
   /**
@@ -56,55 +46,73 @@ export class TurnEndCompletionGate {
    * @returns 未通过时的可读摘要。
    */
   public async verify(sessionId: string, signal?: AbortSignal | undefined): Promise<string | undefined> {
-    const command = this.policy.command;
-    try {
-      const outcome = await this.runner.run(
-        command,
-        this.workspaceRoot,
-        this.policy.timeoutMs,
-        this.policy.maxOutputBytes,
-        sessionId,
-        signal,
-      );
-      if (outcome.timedOut) {
-        return (
-          `[完成闸门] 回合结束验证命令超时（${String(this.policy.timeoutMs)}ms）：${String(command)}。` +
-          `请缩小验证范围（例如只跑相关测试文件）后重试，或在结论里说明为何无法验证。`
-        );
-      }
-      if (outcome.exitCode !== 0) {
-        // 与写时自验证同一套摘要口径（失败行优先 + 位置候选），让模型拿到的信息量一致。
-        const digest = TestFailureDigest.from(outcome.output, this.policy.maxDigestLines);
-        const locations = StackFrameParser.locate(outcome.output);
-        const withHints =
-          locations.length === 0
-            ? digest
-            : `${String(digest)}\n位置候选（文件:行）：${String(locations.join(`、`))}`;
-        return `[完成闸门] 回合结束验证未通过（exit=${String(outcome.exitCode)}）：${String(command)}\n${String(withHints)}`;
-      }
-      return this.unverifiedOf(command, outcome.output);
-    } catch (error) {
-      signal?.throwIfAborted();
-      const reason = error instanceof Error ? error.message : String(error);
-      return `[完成闸门] 无法验证：${reason}`;
-    }
+    return (await this.assess(sessionId, signal)).blocker;
   }
 
-  /**
-   * 退出码为 0 时的**第二道判据**：零测试与"有失败但退出码为 0"都不算通过。
-   *
-   * 为什么必须补这一道（2026-10-03 第五轮）：`node --test` 在 glob 一条都没匹配到时
-   * 打印 `# tests 0` 并**以 0 退出**（实测），本仓 `npm test` 正是
-   * `npm run build && node --test "dist/tests/unit/*.test.js"` ⇒ 一旦路径漂移或构建产物缺失，
-   * "没跑任何测试"会被原判据判成"验证通过"（假完成）。
-   * 2026-12-12 CR R4/p19-3：判据下沉到 {@link TestEvidenceVerdict}，与写时自验证的
-   * `lastFailure` 口径同源（父会话走 `kind:'status'` 时也受同一判据约束）。
-   * @param command 实际执行的命令（用于识别运行器）。
-   * @param output 合并后的输出文本。
-   * @returns 拦截文本；无证据时为 undefined（放行）。
-   */
-  private unverifiedOf(command: string, output: string): string | undefined {
-    const blocker = TestEvidenceVerdict.of(command, output).blocker();
-    return blocker === undefined ? undefined : `[完成闸门] ${blocker}`;
+  /** 预占本会话的命令次数。缺少确认材料时保留执行事实，不宣称通过。 */
+  public async assess(
+    sessionId: string, signal?: AbortSignal, turn?: Parameters<NonNullable<CompletionGate['assess']>>[2],
+  ): Promise<{
+    readonly verification: VerificationSummary;
+    readonly blocker: string | undefined;
+  }> {
+    signal?.throwIfAborted();
+    const scope = { owner: sessionId, actor: sessionId, root: this.workspaceRoot, turnId: turn?.id };
+    const { reason, runs, failed, attemptId } = await this.budget.claim(scope, this.policy);
+    const remainingRuns = Math.max(0, this.policy.maxRunsPerSession - runs);
+    if (reason) {
+      return {
+        verification: { schemaVersion: 1, state: 'not-run', source: 'turn-end', reason, remainingRuns,
+          ...(failed && { previous: { schemaVersion: 1, state: 'failed', source: 'turn-end', reason: 'previous-failure' } }) },
+        blocker: failed ? '[完成闸门] 先前的失败尚未通过复验。' : undefined,
+      };
+    }
+    const command = this.policy.command;
+    const label = TestEvidenceVerdict.publicCommand(command);
+    let settling = false;
+    try {
+      const before = await this.observeRevision?.(signal);
+      signal?.throwIfAborted();
+      const outcome = await this.runner.run(
+        command, this.workspaceRoot, this.policy.timeoutMs, this.policy.maxOutputBytes, sessionId, signal, attemptId,
+      );
+      signal?.throwIfAborted();
+      const after = await this.observeRevision?.(signal);
+      signal?.throwIfAborted();
+      const verdict = TestEvidenceVerdict.of(command, outcome.output);
+      const raw = {
+        ...verdict.summarize(outcome, { before, after, source: 'turn-end', narrowed: false }), remainingRuns,
+      };
+      const verification = turn?.bind?.(raw) ?? raw;
+      settling = true;
+      await this.budget.settle(scope, runs, verification);
+      if (outcome.timedOut) {
+        const blocker = `[完成闸门] 回合结束验证命令超时（${String(this.policy.timeoutMs)}ms）：${label ?? '宿主验证'}。` +
+          '请缩小验证范围（例如只跑相关测试文件）后重试，或在结论里说明为何无法验证。';
+        return { verification, blocker };
+      }
+      if (outcome.exitCode !== 0) {
+        const digest = TestFailureDigest.publicSummary(outcome.output, this.policy.maxDigestLines);
+        return {
+          verification,
+          blocker: `[完成闸门] 回合结束验证未通过（exit=${String(outcome.exitCode)}）：${label ?? '宿主验证'}\n${digest}`,
+        };
+      }
+      const blocker = verdict.blocker() ?? (verification.state === 'failed' ? '受信测试报告中存在失败用例。' : undefined);
+      return { verification, blocker: blocker === undefined ? undefined : `[完成闸门] ${blocker}` };
+    } catch (error) {
+      const unavailable = {
+        ...TestEvidenceVerdict.unavailable('turn-end', error instanceof Error ? error : undefined),
+        ...(attemptId && { attemptId }), remainingRuns,
+        ...(signal?.aborted && { state: 'cancelled' as const, reason: 'cancelled' }),
+      };
+      if (!settling) await this.budget.settle(scope, runs, unavailable);
+      signal?.throwIfAborted();
+      const reason = TestFailureDigest.publicSummary(error instanceof Error ? error.message : '', 1);
+      return {
+        verification: unavailable,
+        blocker: `[完成闸门] 无法验证：${reason}`,
+      };
+    }
   }
 }

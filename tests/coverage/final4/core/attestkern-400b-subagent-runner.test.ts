@@ -90,6 +90,7 @@ test('结果汇总：空轨迹/无文本/无派生用量/无验证状态时逐�
   try {
     hoisted.outcome = {
       sessionId: 'sub-session',
+      persisted: true,
       steps: 0,
       events: [],
       truncated: false,
@@ -159,7 +160,7 @@ test('委托签发：父令牌临期 ⇒ 省略 ttl；无 principal ⇒ 签发�
     spy.mockRestore();
 
     const rootSpy = vi.spyOn(DelegationChain, 'issueRoot');
-    hoisted.outcome = { sessionId: 'sub-root', steps: 0, events: [], truncated: false, aborted: false };
+    hoisted.outcome = { sessionId: 'sub-root', persisted: true, steps: 0, events: [], truncated: false, aborted: false };
     const rootRunner = new SubagentRunner(portsOf(workspace, { delegationSigner: signer }), 2);
     const rooted = await rootRunner.run({ task: '无 principal', parentSessionId: 'p-root', depth: 1 });
     assert.equal(rooted.ok, true);

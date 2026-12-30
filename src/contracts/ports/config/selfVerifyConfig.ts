@@ -1,3 +1,5 @@
+import type { VerificationReporter } from '../runtime/verificationReporter.ts';
+
 /**
  * （P3）自验证回环配置：写源码后自动跑受限测试并回灌失败摘要。
  *
@@ -6,6 +8,8 @@
  * 未给 `command` 时由 `SelfVerifyCommandDetector` 从仓库证据推断；两者皆无则不启用（fail-closed）。
  */
 export interface SelfVerifyConfig {
+  /** 受信宿主的独立运行证据通道。不接受模型提供的测试计数。 */
+  readonly reporter?: VerificationReporter | undefined;
   /** 是否启用（默认 false）。 */
   readonly enabled: boolean;
   /** 测试命令（缺省 `npm test`）。 */

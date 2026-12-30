@@ -1,4 +1,5 @@
 /** 阶段3步骤3.4-c3-a：工作流完成判定（纯判定，零运行时依赖）归位 foundation。 */
+import { CompletionEvidence } from './completionEvidence.ts';
 import type { CompletionStatus } from './completionStatus.ts';
 
 /**
@@ -15,12 +16,52 @@ export class WorkflowCompletion {
   }
 
   /** 回合、协议与工作流统一判定是否可作为完成结果。 */
-  public static isIncomplete(
-    out: CompletionStatus,
-  ): boolean {
-    return this.recoveryReason(out) !== undefined || out.truncated === true
-      || out.aborted === true
-      || out.verificationState === 'failed'
-      || out.verificationState === 'unverified';
+  public static isIncomplete(out: CompletionStatus): boolean {
+    return this.reasons(out).length > 0;
+  }
+
+  public static stateOf<T extends CompletionStatus>(result: T): T['verificationState'] | 'failed' | 'unverified' {
+    const reasons = this.reasons(result);
+    if (result.verificationState === 'failed' || reasons.some(item => item.code === 20)) return 'failed';
+    if (result.aborted || result.truncated) return result.verificationState;
+    return reasons.length ? 'unverified' : result.verificationState;
+  }
+
+  public static reasons(
+    result: CompletionStatus,
+    requirements: { readonly verification?: boolean; readonly review?: boolean } = {},
+    requireSave = false,
+  ) {
+    const reasons: Array<{ readonly code: 10 | 20 | 30 | 40 | 50; readonly reason: string }> = [];
+    const { verification, review, verificationState } = result;
+    const mustReview = review?.required || requirements.review;
+    if (result.persisted !== true && (requireSave || 'persisted' in result || 'sessionId' in result)) {
+      reasons.push({ code: 50, reason: result.persisted === false ? 'not-saved' : 'persistence-unknown' });
+    }
+    if (result.interrupted || result.pendingRequests?.length) reasons.push({ code: 40, reason: 'suspended' });
+    if (result.aborted || verification?.state === 'cancelled') reasons.push({ code: 40, reason: 'stopped' });
+    if (verification?.reason === 'denied') reasons.push({ code: 30, reason: 'verification-denied' });
+    if (verification?.state === 'failed') reasons.push({ code: 20, reason: 'tests-failed' });
+    if (mustReview && review?.blocking && review.coverage === 'complete') {
+      reasons.push({ code: 20, reason: 'blocking-findings' });
+    }
+    if (verificationState === 'failed' && !reasons.some(reason => reason.code === 20)) {
+      reasons.push({ code: 20, reason: 'gate-failed' });
+    }
+    if (verification?.state === 'stale') reasons.push({ code: 10, reason: 'verification-stale' });
+    if (result.truncated) reasons.push({ code: 10, reason: 'truncated' });
+    if (requirements.verification && !CompletionEvidence.confirmed(verification)) {
+      reasons.push({ code: 10, reason: 'verification-required' });
+    }
+    if (mustReview && !WorkflowCompletion.reviewed(result)) reasons.push({ code: 10, reason: 'review-required' });
+    if (verificationState === 'unverified') reasons.push({ code: 10, reason: 'unverified' });
+    return reasons;
+  }
+
+  private static reviewed(result: CompletionStatus): boolean {
+    const { verification, review } = result;
+    if (CompletionEvidence.noChanges(review)) return true;
+    if (!CompletionEvidence.reviewed(review) || review?.blocking !== 0) return false;
+    return verification?.state !== 'passed' || verification.revision === review.revision;
   }
 }

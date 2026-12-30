@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { WorkflowWrites } from '../fixtures/workflowWrites.ts';
+import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
 import { mkdtemp, mkdir, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, parse } from 'node:path';
@@ -24,7 +26,7 @@ test('host-bound writing steps run concurrently only in distinct real workspaces
         else assert.ok(prompt.includes('a-output'));
         await writeFile(join(paths.get(step.id)!, 'result.txt'), step.id);
         active--;
-        return { sessionId: step.id, finalText: step.id + '-output', steps: 1, events: [] };
+        return { persisted: true, sessionId: step.id, finalText: step.id + '-output', steps: 1, events: [] };
       } };
     },
   });
@@ -45,7 +47,7 @@ test('shared host-bound workspaces retain conservative serialization', async () 
     bindStep: (step) => ({ workspaceRoot: root, execute: async () => {
       active++; peak = Math.max(peak, active);
       await new Promise((resolve) => setTimeout(resolve, 5)); active--;
-      return { sessionId: step.id, steps: 1, events: [] };
+      return { persisted: true, sessionId: step.id, steps: 1, events: [] };
     } }),
   });
   assert.equal((await runner.run({ name: 'shared', steps: [{ id: 'a', prompt: 'a' }, { id: 'b', prompt: 'b' }] })).ok, true);
@@ -58,7 +60,11 @@ test('rollback snapshots belong to the bound workspace and do not touch the pare
   await writeFile(join(root, 'value.txt'), 'parent');
   await writeFile(join(child, 'value.txt'), 'before');
   const runner = new WorkflowRunner({ workspaceRoot: root } as SubagentPortsShape, {
-    bindStep: () => ({ workspaceRoot: child, execute: async () => { await writeFile(join(child, 'value.txt'), 'after'); throw new Error('failed'); } }),
+    bindStep: () => ({ workspaceRoot: child, execute: async (_prompt, _signal, _key, recordWrite) => {
+      await writeFile(join(child, 'value.txt'), 'after');
+      recordWrite?.(WorkflowWrites.effect('value.txt', 'before', 'after'));
+      throw new AttestError(ErrorCode.CONFLICT, 'failed');
+    } }),
   });
   const result = await runner.run({ name: 'rollback', steps: [{ id: 'a', prompt: 'a', writes: ['value.txt'], rollbackOnFailure: true }] });
   assert.equal(result.ok, false);
@@ -101,7 +107,7 @@ test('a filesystem root and its descendant are overlapping workspaces', async ()
   const runner = new WorkflowRunner({ workspaceRoot: child } as SubagentPortsShape, {
     bindStep: (step) => ({ workspaceRoot: step.id === 'root' ? root : child, execute: async () => {
       active++; peak = Math.max(peak, active); await new Promise((done) => setTimeout(done, 5)); active--;
-      return { sessionId: step.id, steps: 0, events: [] };
+      return { persisted: true, sessionId: step.id, steps: 0, events: [] };
     } }),
   });
   assert.equal((await runner.run({ name: 'root overlap', steps: [{ id: 'root', prompt: 'root' }, { id: 'child', prompt: 'child' }] })).ok, true);
@@ -111,7 +117,7 @@ test('a filesystem root and its descendant are overlapping workspaces', async ()
 
 class BoundWorkspaceFixture {
   public constructor(public readonly workspaceRoot: string, private readonly output: string) {}
-  public async execute() { return { sessionId: 'class-owner', finalText: this.output, steps: 0, events: [] }; }
+  public async execute() { return { persisted: true, sessionId: 'class-owner', finalText: this.output, steps: 0, events: [] }; }
 }
 
 test('class-based bindings retain their prototype method and owned instance state', async () => {

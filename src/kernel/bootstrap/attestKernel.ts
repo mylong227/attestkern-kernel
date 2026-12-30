@@ -22,6 +22,8 @@ import type { KernelHealthReport } from '../../contracts/ports/composition/kerne
 import type { AttestKernelAuditBundle } from './attestKernelTypes/attestKernelAuditBundle.ts';
 import type { AttestKernelAatBundle } from './attestKernelTypes/attestKernelAatBundle.ts';
 import { KernelCapabilityReader } from './kernelCapabilityReader.ts';
+import { DeliveryReport } from './deliveryReport.ts';
+import { selfVerifyCommandDetector } from '../adapters/tool/verify/selfVerifyCommandDetector.ts';
 import type { AttestKernelCapabilities } from './attestKernelTypes/attestKernelCapabilities.ts';
 import type { AttestKernelDisclosurePack } from './attestKernelTypes/attestKernelDisclosurePack.ts';
 import type { AttestKernelDisclosureSelection } from './attestKernelTypes/attestKernelDisclosureSelection.ts';
@@ -113,6 +115,21 @@ export class AttestKernel {
     this.certificatesDir = parts.certificatesDir;
     this.certificateSigner = parts.certificateSigner;
     this.telemetry = parts.telemetry;
+  }
+
+  /** 对已返回的结果给出机读交付原因。不会重做工具或重新读取工作区。 */
+  public readonly deliveryReport = DeliveryReport.of;
+
+  /** 仅向宿主建议检查范围及命令，不申请权限、不派发，不写入事件或模型上下文。 */
+  public planVerification(paths: readonly string[]) {
+    this.guardClosed();
+    return selfVerifyCommandDetector.boundPlan(this.workspaceRoot, paths, this.config.selfVerify?.command);
+  }
+
+  /** 只读查看检查点的覆盖范围与待核对文件。 */
+  public previewRollback(sessionId: string, label?: string) {
+    this.guardClosed();
+    return this.agent.previewRollback(sessionId, label);
   }
 
   /** 执行一次新任务（委托 `Agent.runTask`；开启证书时自动签发）。 */

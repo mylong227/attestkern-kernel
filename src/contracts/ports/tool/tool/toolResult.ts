@@ -7,6 +7,10 @@ export type { ToolResultMachineFields } from "./toolResultMachineFields.ts";
 export interface ToolResult {
   readonly callId: string;
   readonly ok: boolean;
+  /** 多目标工具实际成功写入的工作区路径，不含未改变的候选文件。 */
+  readonly writtenPaths?: readonly string[];
+  /** 写锁内确认的变更摘要，供宿主比对执行前后工作区。 */
+  readonly writeEvidence?: readonly { path: string; before: string | null; after: string | null; backupDigest?: string }[];
   readonly output?: string | undefined;
   readonly error?: string | undefined;
   /**

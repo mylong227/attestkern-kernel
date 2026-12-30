@@ -18,6 +18,8 @@ export interface FileWriteLease {
    * @returns 备份完成。
    */
   backup(): Promise<void>;
+  readonly preservedBom?: boolean;
+  readonly backupDigest?: string | undefined;
   /**
    * 删除目标文件（不存在视为成功）。
    * @returns 删除完成。

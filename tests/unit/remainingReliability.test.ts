@@ -9,6 +9,7 @@ import { FileLock } from '../../src/kernel/util/concurrency/fileLock.ts';
 import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { CostBudget } from '../../src/kernel/adapters/model/costBudget.ts';
+import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
 import { CheckpointRollbackJournal } from '../../src/kernel/adapters/storage/checkpointRollbackJournal.ts';
 import { SessionRetrievalIndex } from '../../src/kernel/core/sessionRetrievalIndex.ts';
 import { KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
@@ -185,7 +186,7 @@ test('failed rollback restores clean file bytes and the previous event history',
   }
 });
 
-test('a restarted rollback restores the prepared image or finishes the committed image', async () => {
+test('restarted rollback preserves unknown legacy edits and replays a matching operation in either phase', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'attestkern-rollback-recovery-'));
   try {
     const file = join(directory, 'document.txt');
@@ -197,7 +198,8 @@ test('a restarted rollback restores the prepared image or finishes the committed
       capture: async () => ({ root: directory, entries: [] }),
       restore: async (_root, snapshot) => {
         for (const entry of snapshot.entries) {
-          if (entry.content !== null) await writeFile(join(directory, entry.relPath), entry.content);
+          if (entry.content !== null) await writeFile(join(directory, entry.relPath),
+            Buffer.from(entry.content, entry.encoding ?? 'utf8'));
         }
       },
     };
@@ -211,10 +213,30 @@ test('a restarted rollback restores the prepared image or finishes the committed
         afterFiles: { root: directory, entries: [{ relPath: 'document.txt', content: 'after' }] },
       }));
       const restarted = new JsonlStorage(join(directory, 'sessions'));
-      await new CheckpointRollbackJournal(journalFile, restarted, snapshots, directory).recover('session');
+      const recovery = new CheckpointRollbackJournal(journalFile, restarted, snapshots, directory);
+      await assert.rejects(recovery.recover('session'), { code: 'CONFLICT' });
+      assert.equal(await readFile(file, 'utf8'), 'partially-applied');
+      assert.equal(JSON.parse(await readFile(journalFile, 'utf8')).version, 1);
+      assert.deepEqual(await restarted.load('session'), afterEvents);
+
+      // 旧日志缺少归属，保留现场。用另一个路径创建带完整前后像与工作区身份的新事务。
+      const active = join(directory, 'active.json');
+      await writeFile(file, 'before');
+      await restarted.save('session', beforeEvents);
+      const unavailable = { ...snapshots, restore: async () => { throw new AttestError(ErrorCode.INTERNAL_ERROR, 'controlled failure'); } };
+      const initial = new CheckpointRollbackJournal(active, restarted, unavailable, directory);
+      await assert.rejects(initial.apply('session', afterEvents, {
+        root: directory, entries: [{ relPath: 'document.txt', content: 'after' }],
+      }), AggregateError);
+      const state = JSON.parse(await readFile(active, 'utf8'));
+      assert.equal(state.phase, 'prepared');
+      if (phase === 'prepared') await writeFile(file, 'after');
+      else await writeFile(active, JSON.stringify({ ...state, phase }));
+      const adapter = new JsonlStorage(join(directory, 'sessions'));
+      await new CheckpointRollbackJournal(active, adapter, snapshots, directory).recover('session');
       assert.equal(await readFile(file, 'utf8'), phase === 'prepared' ? 'before' : 'after');
-      assert.deepEqual(await restarted.load('session'), phase === 'prepared' ? beforeEvents : afterEvents);
-      await assert.rejects(readFile(journalFile), { code: 'ENOENT' });
+      assert.deepEqual(await adapter.load('session'), phase === 'prepared' ? beforeEvents : afterEvents);
+      await assert.rejects(readFile(active), { code: 'ENOENT' });
     }
   } finally {
     await rm(directory, { recursive: true, force: true });

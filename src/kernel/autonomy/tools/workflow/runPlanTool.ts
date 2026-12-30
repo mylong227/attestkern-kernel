@@ -79,6 +79,7 @@ export class RunPlanTool {
     try {
       const runner = new WorkflowRunner(this.ports, {
         maxConcurrency: DEFAULT_WORKFLOW_CONCURRENCY,
+        verificationSessionId: context.verificationSessionId ?? context.sessionId,
         signal: context.signal,
         persist: true,
       }, this.ports.childRuntime);

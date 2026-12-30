@@ -46,8 +46,9 @@ export class AgentAcpSession implements AcpSessionRuntime {
       this.blocked = new AttestError(result.persisted === false ? ErrorCode.TURN_NOT_SAVED : ErrorCode.TURN_SUSPENDED, reason);
       throw this.blocked;
     }
+    const verificationState = WorkflowCompletion.stateOf(result);
     return {
-      ...(result.verificationState === undefined ? {} : { verificationState: result.verificationState }),
+      ...(verificationState === undefined ? {} : { verificationState }),
       ...(result.finalText !== undefined ? { finalText: result.finalText } : {}),
       steps: result.steps,
       aborted: result.aborted === true,

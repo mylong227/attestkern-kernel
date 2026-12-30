@@ -9,6 +9,7 @@
  * 全部临时目录以 `attestkern-cov-y-` 为前缀；不起 git / 子进程。
  */
 import assert from 'node:assert/strict';
+import { WorkflowWrites } from '../../../fixtures/workflowWrites.ts';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -268,7 +269,7 @@ test('工作流默认与显式工具子集都过滤递归入口并保留普通�
 /** 绑定替身：记录每一次执行，行为可替换。 */
 class Bindings {
   public behavior: (step: WorkflowStep, prompt: string, signal: AbortSignal) => Promise<AgentResult> =
-    async (step) => ({ sessionId: `s-${step.id}`, steps: 1, events: [], finalText: `${step.id}-out` });
+    async (step) => ({ sessionId: `s-${step.id}`, persisted: true, steps: 1, events: [], finalText: `${step.id}-out` });
 
   public readonly prompts = new Map<string, string>();
 
@@ -291,9 +292,9 @@ test('WorkflowRunner：skipped / blocked 的节点事件与持久化 truncated/a
   bindings.behavior = async (step) => {
     if (step.id === 'a') throw new Error('boom');
     if (step.id === 'late') {
-      return { sessionId: 's-late', steps: 1, events: [], finalText: 'late', truncated: true, aborted: true };
+      return { sessionId: 's-late', persisted: true, steps: 1, events: [], finalText: 'late', truncated: true, aborted: true };
     }
-    return { sessionId: `s-${step.id}`, steps: 1, events: [], finalText: `${step.id}-out` };
+    return { sessionId: `s-${step.id}`, persisted: true, steps: 1, events: [], finalText: `${step.id}-out` };
   };
   const updates: string[] = [];
   const runner = new WorkflowRunner(portsOf(workspace), {
@@ -325,8 +326,8 @@ test('WorkflowRunner：上游成功但无产出 ⇒ 下游提示词用占位文�
   const bindings = new Bindings(root);
   bindings.behavior = async (step) =>
     step.id === 'a'
-      ? { sessionId: 's-a', steps: 1, events: [] }
-      : { sessionId: `s-${step.id}`, steps: 1, events: [], finalText: `${step.id}-out` };
+      ? { sessionId: 's-a', persisted: true, steps: 1, events: [] }
+      : { sessionId: `s-${step.id}`, persisted: true, steps: 1, events: [], finalText: `${step.id}-out` };
   const runner = new WorkflowRunner(portsOf(root), { bindStep: bindings.bind });
   const result = await runner.run({
     name: 'no-output',
@@ -339,7 +340,7 @@ test('WorkflowRunner：上游成功但无产出 ⇒ 下游提示词用占位文�
   assert.match(bindings.prompts.get('b') ?? '', /暂无产出|没有产出|无产出/u);
 });
 
-test('WorkflowRunner：调度前取消不执行，节点开始时取消会传递原因并禁止重试', async () => {
+test('WorkflowRunner：调度前或节点刚开始时取消，禁止派发和重试', async () => {
   const root = rootOf();
   const controller = new AbortController();
   const bindings = new Bindings(root);
@@ -362,13 +363,13 @@ test('WorkflowRunner：调度前取消不执行，节点开始时取消会传递
   assert.equal(record.id, 'a');
   assert.equal(record.ok, false);
   assert.equal(record.status, 'failed');
-  assert.equal(record.error, '已取消');
+  assert.equal(record.error, 'user');
   assert.equal(record.steps, 0);
   assert.equal(typeof record.durationMs, 'number');
-  assert.deepEqual(attempts, ['user']);
+  assert.deepEqual(attempts, []);
   const cancelled = await runner.run(def);
   assert.equal(cancelled.steps[0]?.status, 'cancelled');
-  assert.deepEqual(attempts, ['user']);
+  assert.deepEqual(attempts, []);
 });
 
 test('WorkflowRunner：失败后回滚绑定工作区的改动，不改写父工作区', async () => {
@@ -381,8 +382,9 @@ test('WorkflowRunner：失败后回滚绑定工作区的改动，不改写父工
   const runner = new WorkflowRunner(portsOf(root), {
     bindStep: (step) => ({
       workspaceRoot: child,
-      execute: async () => {
+      execute: async (_prompt, _signal, _key, recordWrite) => {
         writeFileSync(boundFile, 'partial');
+        recordWrite?.(WorkflowWrites.effect('a.txt', 'child', 'partial'));
         throw new Error(`绑定失败-${step.id}`);
       },
     }),
@@ -409,10 +411,24 @@ test('WorkflowRunner：依赖有产出时注入真实文本', async () => {
   assert.match(bindings.prompts.get('b') ?? '', /a-out/u);
 });
 
+test('WorkflowRunner：旧版 done 缺少执行证明，无法确认只读时禁止直接复用或重做', async () => {
+  const root = rootOf();
+  const log = new WorkflowRunLog(root);
+  const id = 'legacy-unverified';
+  log.create({ steps: [{ id: 'a', prompt: 'A' }] }, id, 1);
+  log.appendStepEnd(id, { id: 'a', status: 'done', attempt: 1, output: 'out', steps: 1, durationMs: 1 });
+  const bindings = new Bindings(root);
+  const result = await new WorkflowRunner(portsOf(root), { bindStep: bindings.bind }).resume(id);
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.resumed, []);
+  assert.equal(bindings.prompts.size, 0);
+  assert.match(result.steps[0]?.error ?? '', /核对/u);
+});
+
 test('WorkflowRunner：续跑时回放终态和产出，通知宿主且不再次执行', async () => {
   const root = rootOf();
   const log = new WorkflowRunLog(root);
-  log.create({ steps: [{ id: 'a', prompt: 'A' }] }, 'replay', 1);
+  log.create({ steps: [{ id: 'a', prompt: 'A', tools: ['read_file'] }] }, 'replay', 1);
   log.appendStepEnd('replay', { id: 'a', status: 'done', attempt: 1, output: 'out', steps: 1, durationMs: 1 });
   const bindings = new Bindings(root);
   const updates: string[] = [];
@@ -453,7 +469,7 @@ test('WorkflowRunner：无产出的已完成步骤只回放一次，父取消不
   const root = rootOf();
   const log = new WorkflowRunLog(root);
   const id = 'no-output';
-  log.create({ steps: [{ id: 'a', prompt: 'A' }, { id: 'b', prompt: 'B', dependsOn: ['a'] }] }, id, 1);
+  log.create({ steps: [{ id: 'a', prompt: 'A', tools: ['read_file'] }, { id: 'b', prompt: 'B', dependsOn: ['a'] }] }, id, 1);
   log.appendStepEnd(id, { id: 'a', status: 'done', attempt: 1, steps: 1, durationMs: 1 });
   const bindings = new Bindings(root);
   const result = await new WorkflowRunner(portsOf(root), {

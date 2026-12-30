@@ -178,6 +178,7 @@ export class RunWorkflowTool {
         // 非法 maxConcurrency 由 WorkflowRunner 构造期 fail-closed 拒绝（下方 catch 转为工具错误），
         // 绝不留给并发闸门永久挂起。
         maxConcurrency: def?.maxConcurrency ?? DEFAULT_WORKFLOW_CONCURRENCY,
+        verificationSessionId: context.verificationSessionId ?? context.sessionId,
         // 取消传播：父会话取消 → 不再启动新步骤，在飞步骤的模型请求一并中止。
         signal: context.signal,
         // 生产入口开启运行存档（库级默认 false＝零写盘）：这是 resume 与事后审计的前提。
@@ -231,14 +232,17 @@ export class RunWorkflowTool {
    * @returns 首行总体状态 + 运行 id/续跑提示 + 每步骤一行（按终态带标签）。
    */
   private render(result: WorkflowResult): string {
-    const head = result.ok ? `工作流全部完成` : `工作流存在失败步骤`;
+    const integration = result.integration;
+    const head = integration && !integration.ok
+      ? `父工作区未通过集成验收（${integration.state}）${integration.state === 'verification-failed' ? '，变更已应用，请人工核对' : ''}，补丁已保留在 ${integration.patchPath}`
+      : result.ok ? `工作流全部完成` : `工作流存在失败步骤`;
     const resumedNote =
       result.resumed.length > 0
         ? `｜续跑复用 ${String(result.resumed.length)} 步：${String(result.resumed.join(`、`))}`
         : '';
-    const tailHint = result.ok
+    const tailHint = result.ok || integration
       ? ''
-      : `\n\n可续跑：run_workflow({ resume: "${String(result.runId)}" })（已完成的步骤复用产出，其余重跑）`;
+      : `\n\n可续跑：run_workflow({ resume: "${String(result.runId)}" })（只读步骤可复用，写入步骤需要宿主核对）`;
     const lines = result.steps.map((step) => {
       // 同 `SubagentTool.render`（2026-10-01 审计对齐）：截断/熔断不是成功，必须显式标注，
       // 否则模型（与调用方）会把兜底摘要读成该步的真实结论。
@@ -252,7 +256,9 @@ export class RunWorkflowTool {
       if (step.status === 'done') {
         return `[${step.id}] ${label}${status} ${step.output ?? ''}`;
       }
-      return `[${String(step.id)}] ${String(label)}｜${String(step.error ?? `失败`)}`;
+      const pending = step.rollback?.skipped.map(entry => `${entry.path}（${entry.reason}）`);
+      const suffix = pending?.length ? `｜未回滚 ${pending.join('、')}` : '';
+      return `[${String(step.id)}] ${String(label)}｜${String(step.error ?? `失败`)}${suffix}`;
     });
     return `${String(head)}（runId: ${String(result.runId)}${String(resumedNote)}）\n${String(lines.join('\n'))}${String(tailHint)}`;
   }

@@ -9,7 +9,7 @@ export interface LongHorizonProtocolOptions {
   readonly slug: string;
   /** 任务标题（缺省由 prompt 派生；只在新建 `features.json` 时写入）。 */
   readonly title?: string | undefined;
-  /** 验证命令（缺省不配置；只在新建 `features.json` 时写入）。 */
+  /** 验证命令由宿主提供，参数不写入工作区。 */
   readonly verifyCommand?: string | undefined;
   /** 初始功能描述列表（缺省用「完成用户请求」一条）。 */
   readonly seedFeatures?: readonly string[] | undefined;

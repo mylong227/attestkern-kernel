@@ -111,10 +111,19 @@ for (const config of [null, false, [], 'bad']) {
 }
 await assert.rejects(resolveConfig({}, null), configError);
 const injected = host();
+const sandboxCalls = [];
+const check = injected.sandbox.check.bind(injected.sandbox);
+injected.sandbox.check = async (action) => {
+  sandboxCalls.push(action);
+  return check(action);
+};
 const kernel = await AttestKernel.create({ config: injected, receipts: false, telemetry: false });
 try {
   assert.equal(kernel.config.storage, injected.storage);
-  assert.equal(kernel.config.sandbox, injected.sandbox);
+  const read = { kind: 'file_read', target: injected.workspaceRoot };
+  assert.equal((await kernel.config.sandbox.check(read)).allowed, true);
+  assert.equal((await kernel.config.sandbox.check({ kind: 'command', target: 'echo probe' })).allowed, false);
+  assert.deepEqual(sandboxCalls, [read], '读取委派给注入实例，隔离证据不足时命令在委派前被拒绝');
   assert.equal(kernel.config.approvals, injected.approvals);
 } finally {
   await kernel.close();

@@ -3,3 +3,4 @@ export { LinuxLandlockSandbox } from '../../adapters/sandbox/linuxLandlockSandbo
 export { MacOsSeatbeltSandbox } from '../../adapters/sandbox/macosSeatbeltSandbox.ts';
 export { SandboxCapabilityTable } from '../../adapters/sandbox/sandboxCapabilityTable.ts';
 export { WindowsNativeSandbox } from '../../adapters/sandbox/windowsNativeSandbox.ts';
+export { IsolationGuard } from '../../adapters/sandbox/isolationGuard.ts';

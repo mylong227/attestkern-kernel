@@ -113,6 +113,16 @@ test('Python：tests 是文件而非目录 ⇒ 列目录失败被吞掉', async 
   assert.equal(selfVerifyCommandDetector.detect(root), undefined);
 });
 
+test('自动入口遇到根目录 Maven 与 Gradle 冲突时停止，不选其中之一也不改跑其他工具', async () => {
+  for (const file of ['build.gradle', 'build.gradle.kts']) {
+    const root = await tempRoot();
+    await writeAt(root, 'pom.xml');
+    await writeAt(root, file);
+    await writeAt(root, 'Makefile', 'test:\n');
+    assert.equal(selfVerifyCommandDetector.detect(root), undefined);
+  }
+});
+
 test('Cargo / Go / Maven / Gradle（含 kts）各命中', async () => {
   const cases: readonly (readonly [string, string])[] = [
     ['Cargo.toml', 'cargo test'],

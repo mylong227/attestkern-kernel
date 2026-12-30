@@ -85,7 +85,7 @@ test('turn-end：超时 ⇒ 带超时毫秒数与命令的提示', async () => {
   assert.match(message ?? '', /请缩小验证范围/u);
 });
 
-test('turn-end：非零退出 ⇒ 失败摘要 + 堆栈帧位置候选', async () => {
+test('turn-end：非零退出 ⇒ 保留退出码，隐藏测试原文与未确认的堆栈路径', async () => {
   const runner = new StubRunner();
   runner.outcome = {
     exitCode: 2,
@@ -94,8 +94,8 @@ test('turn-end：非零退出 ⇒ 失败摘要 + 堆栈帧位置候选', async (
   };
   const message = await gateOf(runner).verify('sess-1');
   assert.match(message ?? '', /\[完成闸门\] 回合结束验证未通过（exit=2）：node --test/u);
-  assert.match(message ?? '', /not ok 1 - boom/u);
-  assert.match(message ?? '', /位置候选（文件:行）：src\/a\.ts:10/u);
+  assert.doesNotMatch(message ?? '', /boom|src\/a\.ts/u);
+  assert.match(message ?? '', /请在宿主端查看验证详情/u);
 });
 
 test('turn-end：非零退出且无堆栈帧 ⇒ 只给失败摘要', async () => {
@@ -139,7 +139,7 @@ test('turn-end：执行器抛 Error ⇒ 无法验证 + 原始原因（signal 未
   runner.thrown = new Error('spawn EACCES');
   const signal = new AbortController().signal;
   const message = await gateOf(runner).verify('sess-1', signal);
-  assert.match(message ?? '', /\[完成闸门\] 无法验证：spawn EACCES/u);
+  assert.match(message ?? '', /\[完成闸门\] 无法验证：EACCES/u);
 });
 
 test('turn-end：执行器抛非 Error 值 ⇒ String 归一', async () => {
@@ -147,7 +147,8 @@ test('turn-end：执行器抛非 Error 值 ⇒ String 归一', async () => {
   runner.throwOnRun = true;
   runner.thrown = 'plain-string';
   const message = await gateOf(runner).verify('sess-1');
-  assert.match(message ?? '', /无法验证：plain-string/u);
+  assert.match(message ?? '', /无法验证：请在宿主端查看验证详情/u);
+  assert.doesNotMatch(message ?? '', /plain-string/u);
 });
 
 test('turn-end：取消信号已 abort ⇒ 取消向上传播（不伪装成验证失败）', async () => {

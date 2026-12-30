@@ -58,6 +58,11 @@ export class RewardCommandRunner {
         }
         // 临时目录可能含空格，shell 命令中的文件路径需要引号。
         const command = tmp === undefined ? cmd : cmd.split(token).join(`"${tmp}"`);
+        if (opts.executeVerification) {
+          const verified = await opts.executeVerification(command);
+          if (verified === undefined) return { reward: 0, verifiable: false, reason: 'unverifiable:unconfirmed' };
+          return { reward: verified ? 1 : 0, verifiable: true, reason: verified ? 'verified-pass' : 'verified-fail' };
+        }
         return await this.verify(command, opts.cwdFor?.(candidate), opts.sandbox);
       } finally {
         if (tmp !== undefined) {

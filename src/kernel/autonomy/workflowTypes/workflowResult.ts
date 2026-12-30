@@ -7,6 +7,8 @@ import type { WorkflowStepResult } from './workflowStepResult.ts';
 export interface WorkflowResult {
   /** 是否全部步骤成功或**设计内跳过**（`blocked`/`cancelled`/`failed` 一律为 false）。 */
   readonly ok: boolean;
+  /** 隔离步骤成功后父工作树的独立验收结论。 */
+  readonly integration?: import('../workflowIsolation/workflowIntegration.ts').WorkflowIntegration;
   /** 各步结果（拓扑序）。 */
   readonly steps: readonly WorkflowStepResult[];
   /** 成功步骤的输出（id → output），供后续消费。 */

@@ -5,6 +5,7 @@
  * 需要本机 Git（`GitWorkspaceSnapshot` 只捕获相对 HEAD 的变更）。
  * 脚本只构造示例旧数据；真实迁移必须由宿主独立核对旧检查点的归属与完整性。
  */
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -31,6 +32,8 @@ try {
     cwd: workspaceRoot, env: gitEnv, stdio: 'pipe', encoding: 'utf8',
   });
   git(['init', '--quiet']);
+  // 示例把宿主存储放在临时工程下，恢复范围只应包含示例源码。
+  await writeFile(join(workspaceRoot, '.git', 'info', 'exclude'), '/sessions/\n/.attestkern-checkpoints/\n');
   await writeFile(join(workspaceRoot, 'summary.txt'), 'published\n', 'utf8');
   git(['add', 'summary.txt']);
   git(['commit', '--quiet', '-m', 'baseline']);
@@ -55,8 +58,14 @@ try {
   await storage.save(`checkpoint_index:${sessionId}`, index.map((event) => ({
     ...event, payload: oldMeta,
   })));
-  await writeFile(join(workspaceRoot, 'summary.txt'), 'newer work\n', 'utf8');
-  await storage.save(sessionId, [original, answer]);
+  // 示例宿主在受控写入时记录前后摘要。迁移不能替旧写入补造归属。
+  const file = join(workspaceRoot, 'summary.txt');
+  const digest = async () => createHash('sha256').update(await readFile(file)).digest('hex');
+  const before = await digest();
+  await writeFile(file, 'newer work\n', 'utf8');
+  const change = { id: 'write', type: 'turn_verification', sessionId, timestamp: '2026-01-01T00:00:02.000Z',
+    payload: { schemaVersion: 1, changes: [{ path: 'summary.txt', before, after: await digest() }] } };
+  await storage.save(sessionId, [original, answer, change]);
 
   const manager = new CheckpointManager(storage, { workspaceRoot, snapshotter });
   const legacySnapshot = join(legacyDir, sessionId, `${label}.files.json`);
@@ -89,7 +98,11 @@ try {
     (error) => error.code === 'CONFLICT');
   console.log('[migrate] repeated confirm -> CONFLICT (already migrated)');
 
-  await manager.rollback(sessionId, label);
+  const actions = await manager.preview(sessionId, label);
+  assert.equal(actions.history, 'prefix');
+  assert.equal(actions.pendingRecovery, false);
+  assert.deepEqual(actions.entries, [{ path: 'summary.txt', action: 'would-write' }]);
+  await manager.rollback(sessionId, label, actions.previewId);
   assert.deepEqual(await storage.load(sessionId), [original]);
   assert.equal(await readFile(join(workspaceRoot, 'summary.txt'), 'utf8'), 'checkpoint draft\n');
   console.log('[rollback] restored checkpoint events and Git-tracked file');
