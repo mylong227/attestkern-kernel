@@ -27,6 +27,21 @@ afterEach(async () => {
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
 });
 
+test('组织外部决策未匹配时，即使返回 permit 也不能放行', async () => {
+  const workspaceRoot = await workspace();
+  const config = policy(workspaceRoot);
+  const evaluator = new AgentPolicyInstaller((_field, path) => path).install({
+    workspaceRoot, auditRecords: true, authZenPolicy: { ...config, decisionPort: {
+      evaluate: () => ({ decision: 'permit', status: 'not-applicable', policyHash: metadata().contentHash,
+        policyVersion: 'r1', reasons: [] }),
+    } },
+  }, {}).resolved.authZenEvaluator!;
+  await assert.rejects(async () => evaluator.decide({
+    subject: { id: 'operator', roles: ['operator'] }, action: { name: 'read' },
+    resource: { type: 'sample', id: 'test' }, context: { requestId: 'test', timestamp: '2026-12-30T00:00:00Z' },
+  }));
+});
+
 const runtime = (root: string, authZenPolicy: AuthZenPolicyConfig, auditRecords = true) => ConfigFactory.build({
   workspaceRoot: root, model: new MockModel(), storage: new MemoryStorage(), auditRecords, authZenPolicy, maxSteps: 3,
 });

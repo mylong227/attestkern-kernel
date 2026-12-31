@@ -1,3 +1,4 @@
+import { ModelPreflightError } from './modelPreflightError.ts';
 import type {
   ModelMessage,
   ModelUsage,
@@ -205,7 +206,8 @@ export class ModelRouter implements ModelPort {
         usage = TokenCount.mergeUsage(usage, known);
         decisions.push(`${index}:${error instanceof BudgetExceededError ? 'budget' : 'failed'}`);
         this.lastSelectionReason = decisions.join(' ');
-        attempts += error instanceof ModelCallError || error instanceof BudgetExceededError ? error.attempts ?? 1 : 1;
+        attempts += error instanceof ModelCallError || error instanceof BudgetExceededError ||
+          error instanceof ModelPreflightError ? error.attempts ?? 1 : 1;
         if (delivered || error instanceof BudgetExceededError || ModelRouter.isNonRetryable(error)) break;
       }
     }

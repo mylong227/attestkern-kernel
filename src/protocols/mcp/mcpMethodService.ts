@@ -173,7 +173,7 @@ export class McpMethodService {
     }
     if (this.options.tasks?.accepts(name) === true) {
       McpMethodService.assertTaskCapability(context);
-      return await this.createTask(call, attestation);
+      return await this.createTask(call, this.callContextOf(context), attestation);
     }
     const decision = await this.input.decide(call, params, context);
     switch (decision.kind) {
@@ -200,9 +200,10 @@ export class McpMethodService {
    * @returns MCP 工具结果。
    */
   private async execute(call: ToolCall, context: ParsedMcpRequestContext): Promise<unknown> {
+    const toolContext = this.callContextOf(context);
     let denied: { output?: string | undefined; error?: string | undefined } | undefined;
     try {
-      denied = await this.gateOf(call);
+      denied = await this.gateOf(call, toolContext);
     } catch (error) {
       // 门禁自身异常 = fail-closed 拒绝（`unavailable`），与策略 deny 分开记录后原样上抛。
       this.observations.decision(call, 'unavailable');
@@ -213,7 +214,8 @@ export class McpMethodService {
       return mcpProtocol.toolResult(denied.output, denied.error);
     }
     this.options.gate?.assertCurrent?.();
-    const result = await this.options.tools.execute(call, this.callContextOf(context));
+    toolContext.signal?.throwIfAborted();
+    const result = await this.options.tools.execute(call, toolContext);
     // 出站体积上限：响应体先 JSON.stringify 再写 socket，超大结果没有第二道闸。
     // 2026-12-12 CR2 M1：按**字节**截断（旧实现按 UTF-16 码元 `slice`，4 字节字符可放大到 4× 上限，
     // 且可能切断代理对产生孤立 surrogate）。
@@ -247,11 +249,12 @@ export class McpMethodService {
    * @returns 拒绝结果；放行为 undefined。
    */
   private async gateOf(
-    call: ToolCall,
+    call: ToolCall, context: ToolContext,
   ): Promise<{ output?: string | undefined; error?: string | undefined } | undefined> {
-    const gate = this.options.gate;
-    if (gate === undefined) return undefined;
-    return gate.gate(call, this.options.context.sessionId);
+    context.signal?.throwIfAborted();
+    const result = await this.options.gate?.gate(call, context.sessionId, context.signal);
+    context.signal?.throwIfAborted();
+    return result;
   }
 
   /**
@@ -341,7 +344,7 @@ export class McpMethodService {
    * @param call 工具调用。
    * @returns `CreateTaskResult`（`resultType:"task"`）。
    */
-  private async createTask(call: ToolCall, ctxIsolation?: unknown): Promise<unknown> {
+  private async createTask(call: ToolCall, context: ToolContext, ctxIsolation?: unknown): Promise<unknown> {
     const backend = this.options.tasks;
     if (backend === undefined) {
       throw new McpError(
@@ -349,10 +352,12 @@ export class McpMethodService {
         `MCP 服务端未注入任务端口，异步任务不可用`,
       );
     }
-    const denied = await this.gateOf(call);
+    const denied = await this.gateOf(call, context);
     // R4/p03-4：异步任务同样是「门禁裁决」（任务执行由宿主端口负责，结果不经本服务）。
     this.observations.decision(call, denied === undefined ? 'allow' : 'deny');
     if (denied !== undefined) return mcpProtocol.toolResult(denied.output, denied.error);
+    this.options.gate?.assertCurrent?.();
+    context.signal?.throwIfAborted();
     const task = await backend.create({
       toolCallId: call.id,
       toolName: call.name,

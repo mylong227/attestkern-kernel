@@ -246,7 +246,7 @@ export class CostBudget implements CostBudgetPort {
     const written = usage.cacheWritePromptTokens ?? usage.cacheCreationPromptTokens ?? 0;
     return !usage.estimated && count(usage.promptTokens) && count(usage.completionTokens) &&
       count(cached) && count(written) && cached + written <= usage.promptTokens &&
-      usage.totalTokens === usage.promptTokens + usage.completionTokens;
+      count(usage.totalTokens) && usage.totalTokens >= usage.promptTokens + usage.completionTokens;
   }
 
   private charge(model: string, usage: ModelUsage) {

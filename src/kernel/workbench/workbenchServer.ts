@@ -349,7 +349,8 @@ export class WorkbenchServer {
         if ((sub === undefined || sub === 'state') && request.method === 'GET') {
           const view = await this.readView(sessionId);
           this.json(response, 200, {
-            ...SessionProjector.project(view.events, this.hub.pendingAsk(sessionId), WorkbenchServer.projectionLabels()),
+            ...SessionProjector.project(view.events, view.recovery === 'deferred' ? undefined : this.hub.pendingAsk(sessionId),
+              WorkbenchServer.projectionLabels()),
             sessionId, active: view.active, pending: view.pending, head: view.head, recovery: view.recovery, incomplete: view.recovery === 'deferred',
           });
           return;
@@ -459,7 +460,7 @@ export class WorkbenchServer {
       history = await this.storage.load(sessionId);
     } catch (error) {
       this.services.log.warn('workbench.storage.load_failed', { sessionId, error: ErrorMessage.of(error) });
-      return new SessionView(sessionId, this.hub.eventsOf(sessionId), { recovery: 'deferred' });
+      return new SessionView(sessionId, [], { recovery: 'deferred' });
     }
     // 只补可证明与本次读取同一存档的增量。普通缓存无法证明旧尾部仍然有效。
     if (token !== this.storage.historyToken?.(sessionId)) throw new HttpError(409, '读取期间存档已变化，请重新连接');

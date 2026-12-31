@@ -29,6 +29,7 @@ export class PluginActivation {
       readonly releaseId: string;
       readonly worker: boolean;
       readonly lease: AsyncFileLock;
+      readonly beforeReady?: () => void;
     },
   ) {
     this.meta = approved.meta;
@@ -70,6 +71,7 @@ export class PluginActivation {
     }
     // 旧包没有声明时，仅允许受管 Worker 重绑启动时已登记的能力。
     if (this.binding) this.declared ??= actual;
+    this.binding?.beforeReady?.();
     this.ready = true;
   }
 

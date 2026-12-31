@@ -564,7 +564,11 @@ export class AttestKernel {
   /** 只签已提交的这轮历史，锁内读取附件外置后的实际版本。 */
   private async issueCertificate(result: AgentResult): Promise<AgentResult> {
     const dir = this.certificatesDir;
-    if (!dir || result.persisted !== true) return result;
+    if (!dir) return result;
+    if (result.persisted !== true) {
+      this.shutdown.noteCertificate(false);
+      return result;
+    }
     const { sessionId, events } = result;
     const path = join(dir, AttestKernelSupport.certificateName(sessionId));
     let verified = false;
@@ -599,8 +603,10 @@ export class AttestKernel {
     try {
       if (this.storage.withSessionLock) await this.storage.withSessionLock(sessionId, issue);
       else await AsyncFileLock.run(path, issue);
+      this.shutdown.noteCertificate(verified);
       return verified ? { ...result, certificateIssued: true } : result;
     } catch (error) {
+      this.shutdown.noteCertificate(false);
       return { ...result, certificateError: AttestKernelSupport.messageOf(error) };
     } finally {
       this.issuingCertificates--;

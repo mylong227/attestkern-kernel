@@ -164,6 +164,7 @@ class OfficialConformanceRun {
         return null;
       }
     }
+    if (url !== undefined && updateBaseline) return null;
     return {
       ...(url !== undefined ? { url } : {}),
       baseline,

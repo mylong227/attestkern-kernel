@@ -261,7 +261,7 @@ export class AgentSessionRuntime {
     let rewinder: ((size: number) => Promise<void>) | undefined;
     try {
       // P1-20：检查点快照取内存事实源（write-behind 窗口内磁盘会落后）。
-      this.checkpoints.registerLiveEvents?.(sessionId, () => eventLog.all());
+      this.checkpoints.registerLiveEvents?.(sessionId, () => eventLog.all(), () => recorder.verificationTurnId);
       liveRegistered = true;
       const live: { runner?: TurnRunner } = {};
       const persister = new EventPersister(this.storage, sessionId, () => eventLog.all(), {
@@ -372,7 +372,12 @@ export class AgentSessionRuntime {
       // 引用已被截断的折叠点（症状：同进程内不对、重启后对了）。
       runnerOf()?.rewindCompactionState();
       await persister.rewindTo(size);
-      this.events.historyChanged?.(sessionId);
+      try {
+        this.events.historyChanged?.(sessionId);
+      } catch (error) {
+        if (error instanceof RequiredObserverError) throw error;
+        this.diagnostics?.warn('session.history.notification_failed', { sessionId });
+      }
     };
     this.rewindRegistry.register(sessionId, rewinder);
     return rewinder;

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile, readFile, symlink, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import { sessionStorageInstaller } from '../../src/kernel/adapters/storage/api/eventHistory.ts';
 import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { SqliteStorage } from '../../src/kernel/adapters/storage/sqliteStorage.ts';
@@ -11,6 +12,59 @@ import { EventPersister } from '../../src/kernel/core/loop/eventPersister.ts';
 
 const event = (id: string): SessionEvent => ({
   id, type: 'user', sessionId: 'session', timestamp: '2026-11-25T00:00:00.000Z', payload: id,
+});
+
+test('移交拒绝被链接到其他根的源目录和父附件目录，避免读取或写入工作区外内容', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'handoff-redirect-'));
+  try {
+    const child = join(base, 'child');
+    const parent = new JsonlStorage(join(base, 'parent'));
+    const storage = sessionStorageInstaller.forSubagent(parent, child);
+    const source = join(storage.location!, 'attachments');
+    const files = await sessionStorageInstaller.attachments(storage)!.spillFiles('child', [
+      { name: 'image.png', mediaType: 'image/png', data: Buffer.alloc(90_000).toString('base64') },
+    ]);
+    const transfer = () => sessionStorageInstaller.transfer(parent, child, [{ ...event('x'), payload: { files } }]);
+    const unrelated = join(base, 'outside');
+    await rename(source, unrelated);
+    await symlink(unrelated, source, 'junction');
+    await assert.rejects(transfer(), { code: 'PATH_OUTSIDE_WORKSPACE' });
+    await rm(source, { recursive: true });
+    await rename(unrelated, source);
+    await mkdir(unrelated);
+    await mkdir(parent.location, { recursive: true });
+    await symlink(unrelated, join(parent.location, 'attachments'), 'junction');
+    await assert.rejects(transfer(), { code: 'PATH_OUTSIDE_WORKSPACE' });
+    await assert.rejects(readFile(join(unrelated, files[0]!.path!.split('/')[1]!)), { code: 'ENOENT' });
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
+test('交接后清理子工作树不丢附件，内容不符和目录越界均拒绝移交', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'handoff-attachment-'));
+  const child = join(base, 'child');
+  const parent = new JsonlStorage(join(base, 'parent'));
+  const storage = sessionStorageInstaller.forSubagent(parent, child);
+  try {
+    const bytes = Buffer.alloc(300 * 1024, 35);
+    const files = await sessionStorageInstaller.attachments(storage)!.spillFiles('child', [
+      { name: 'document.pdf', mediaType: 'application/pdf', data: bytes.toString('base64') },
+    ]);
+    const path = files[0]!.path!;
+    const events = [{ ...event('attachment'), payload: { files: [...files, ...files] } }, event('text')];
+    const transfer = () => sessionStorageInstaller.transfer(parent, child, events);
+    await transfer();
+    await assert.rejects(sessionStorageInstaller.transfer(parent, child, [
+      { ...event('invalid'), payload: { files: [{ ...files[0], path: '../secret' }] } },
+    ]), { code: 'STORAGE_CORRUPT' });
+    await writeFile(join(storage.location!, path), 'changed');
+    await assert.rejects(transfer(), { code: 'STORAGE_CORRUPT' });
+    await rm(child, { recursive: true });
+    assert.deepEqual(await readFile(join(parent.location, path)), bytes);
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
 });
 
 test('回滚持锁时并发落盘不互等，排队写入不能恢复已截断的事件', async () => {
@@ -60,6 +114,11 @@ test('a stale JSONL or SQLite writer does not replace a newer session history', 
     ] as const) {
       await writer.append('session', [first], 0);
       await writer.append('session', written, 1);
+      const forked = [{ ...first, payload: 'overwritten' }, written[1]!, event('next')];
+      for (const store of [writer, reader]) {
+        await assert.rejects(store.append('session', forked, 2));
+        assert.deepEqual(await store.load('session'), written);
+      }
       const persister = new EventPersister(reader, 'session', () => stale, {
         batchDelayMs: 0, persistedEventCount: 1,
       });

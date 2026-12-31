@@ -10,6 +10,8 @@ import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
 import { BudgetExceededError, type ModelOutput, type ModelRequest, type ModelUsage } from '../../src/contracts/ports/model/model.ts';
 import type { RouterEntry } from '../../src/contracts/ports/model/routerEntry.ts';
 import { TokenEstimator } from '../../src/foundation/tokenEstimator.ts';
+import { GeminiModel } from '../../src/kernel/adapters/model/geminiModel.ts';
+import { RoutePricing } from '../../src/kernel/adapters/model/routePricing.ts';
 import { BudgetedModel } from '../../src/kernel/adapters/model/budgetedModel.ts';
 import { CostBudget } from '../../src/kernel/adapters/model/costBudget.ts';
 import { ModelRouter } from '../../src/kernel/adapters/model/modelRouter.ts';
@@ -26,6 +28,21 @@ const priced = { inputPer1M: 0, outputPer1M: 1_000_000 };
 const fail = async (): Promise<never> => { throw new ModelCallError('down', { retryable: true }); };
 const candidate = (model: string, seen: string[], extra: Partial<RouterEntry> = {}): RouterEntry => ({
   model, adapter: { name: model, generate: async () => { seen.push(model); return { text: model }; } }, ...extra,
+});
+
+test('Gemini 经预算装饰仍按真实型号定价，派发前请求错误不挂账，额外令牌允许结算', async () => {
+  const model = 'gemini-2.5-pro';
+  const budget = new CostBudget(100, RoutePricing.mergeRoutePricing());
+  const adapter = new BudgetedModel(new GeminiModel({
+    apiKey: 'offline', model, baseUrl: 'https://example.invalid/v1beta', timeoutMs: 0,
+  }), budget, 10);
+  assert.equal(adapter.priceSource, 'exact');
+  await assert.rejects(adapter.generate({ tools: [], messages: [], maxOutputTokens: 10 }), { code: 'INVALID_ARGUMENT' });
+  assert.equal(budget.snapshot().remainingUsd, 100);
+  budget.observe(model, { promptTokens: 4, completionTokens: 2, totalTokens: 7 }, 1);
+  assert.ok(budget.snapshot().spentUsd > 0);
+  assert.equal(budget.snapshot().pendingUsage?.length ?? 0, 0);
+  assert.doesNotThrow(() => budget.ensureWithin('different'));
 });
 
 test('R30-1：失败后跳过未证实能力，工具及格式和输出上限共同参与窗口判定', async () => {

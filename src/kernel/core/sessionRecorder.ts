@@ -1,3 +1,5 @@
+import { EventSequence } from '../../foundation/eventSequence.ts';
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import { SessionView } from '../../contracts/ports/runtime/agent/sessionView.ts';
@@ -62,15 +64,8 @@ export class SessionRecorder {
   ) {
     this.sid = sessionId;
     this.indexer = new SessionRetrievalIndex(this.sid, retrieval, diagnostics);
-    // hydrate 的历史可能已有 seq（新存档）或没有（旧存档）：都从「长度/最大值 + 1」续编。
     const history = log.all();
-    let maxSeq = 0;
-    for (const event of history) {
-      if (typeof event.seq === 'number' && event.seq > maxSeq) {
-        maxSeq = event.seq;
-      }
-    }
-    this.eventSeq = Math.max(history.length, maxSeq) + 1;
+    this.eventSeq = EventSequence.next(history);
     // 2026-11-07 审计 P0：resume/fork 时把历史重新索引进检索端口。
     // 旧实现只扫 maxSeq、只索引新事件 ⇒ `memory_search` 对本会话历史**静默不可召回**；
     // 而 rewindTo 又以「截断后的可索引条数」重算 seq，两处口径互斥。
@@ -380,7 +375,7 @@ export class SessionRecorder {
     }
     this.indexer.rewind(dropped, this.log.all());
     // 回滚后 seq 必须接续存档：否则下次 resume 的 assertSequence 会因跳号拒绝加载。
-    this.eventSeq = (this.log.latest()?.seq ?? 0) + 1;
+    this.eventSeq = EventSequence.next(this.log.all());
     return removed;
   }
 
@@ -407,6 +402,7 @@ export class SessionRecorder {
     // 2026-10-21：每条事件都带会话内单调 seq；旧事件（外部构造/旧存档）保持原样。
     const recorded: SessionEvent =
       event.seq === undefined ? { ...event, seq: this.eventSeq } : event;
+    if (!Number.isSafeInteger(recorded.seq)) throw new AttestError(ErrorCode.LIMIT_EXCEEDED, '事件序号已达上限');
     this.eventSeq = Math.max(this.eventSeq, (recorded.seq ?? 0) + 1);
     this.log.append(recorded);
     try {

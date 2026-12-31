@@ -71,11 +71,14 @@ export class GatedToolPort implements ToolPort {
    * @returns 工具执行结果（门禁拒绝或内层执行结果）
    */
   public async execute(call: ToolCall, context: ToolContext): Promise<ToolResult> {
-    const denied = await this.gate.gate(call, context.sessionId);
+    context.signal?.throwIfAborted();
+    const denied = await this.gate.gate(call, context.sessionId, context.signal);
+    context.signal?.throwIfAborted();
     if (denied !== undefined) {
       return denied;
     }
     this.gate.assertCurrent?.();
+    context.signal?.throwIfAborted();
     return this.inner.execute(call, context);
   }
 }

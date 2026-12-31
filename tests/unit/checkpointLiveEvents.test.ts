@@ -20,6 +20,7 @@ import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts
 import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
 import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
 import { eventFactory } from '../../src/kernel/composition/eventFactory.ts';
+import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import type { StoragePort } from '../../src/contracts/ports/memory/storage/storagePort.ts';
@@ -99,6 +100,29 @@ test('工具侧实例必须看到 Agent 侧登记的内存事件源（快照不�
   agentSide.unregisterLiveEvents(sessionId);
   const offline = await toolSide.snapshot(sessionId, 'after-turn');
   assert.equal(offline.eventCount, 1, '注销后快照应回落磁盘（不残留跨会话的内存持有）');
+});
+
+test('0 起始、有旧尾记录、回卷、溢出的事件续编，重开仍然可读', async () => {
+  for (const [session, seqs] of [['zero', [0, 1]], ['mixed', [1, 2, undefined]],
+    ['rewind', [1, 2, undefined, 3]], ['limit', [Number.MAX_SAFE_INTEGER]]] as const) {
+    const storage = new JsonlStorage(WS_ROOT);
+    const head = seqs.map(seq => ({ ...eventFactory.system(session, 'history'), ...(seq !== undefined && { seq }) }));
+    await storage.save(session, head);
+    const log = new AppendOnlyEventLog();
+    log.hydrate(await storage.load(session));
+    const recorder = new SessionRecorder(log, new SilentEventPort(), session);
+    if (session === 'limit') {
+      assert.throws(() => recorder.system('overflow'), { code: 'LIMIT_EXCEEDED' });
+      assert.deepEqual(log.all(), head);
+      continue;
+    }
+    if (session === 'rewind') recorder.rewindTo(3);
+    const next = recorder.system('next');
+    assert.equal(next.seq, session === 'zero' ? 2 : 3);
+    if (session === 'rewind') await storage.save(session, log.all());
+    else await storage.append(session, log.all(), head.length);
+    assert.deepEqual(await new JsonlStorage(WS_ROOT).load(session), log.all());
+  }
 });
 
 test('60 步自动检查点：滚动键 auto，60 步只保留 1 个检查点键（不是 3 份全量副本）', async () => {

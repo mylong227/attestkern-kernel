@@ -19,7 +19,7 @@ const review: IntegrationRequest['review'] = async ({ revision, coverageId, patc
   reason: 'reviewed-patch', revision, coverageId, patchId,
 });
 
-const scenarios = ['pass', 'fail', 'move', 'drift', 'exhausted', 'disabled', 'save-race', 'save-failure', 'stale-review'] as const;
+const scenarios = ['pass', 'fail', 'move', 'drift', 'exhausted', 'disabled', 'save-race', 'save-failure', 'save-repair-failure', 'stale-review'] as const;
 
 const prepare = async (scenario: typeof scenarios[number]) => {
   const writes: string[] = [];
@@ -97,13 +97,18 @@ const prepare = async (scenario: typeof scenarios[number]) => {
 test.each(scenarios)(
   'R41 两份独立候选只在同版父计划和审查完成后交付 %s', async scenario => {
     const { kernel, root, request, writes, dispatched, attempts } = await prepare(scenario);
-    if (scenario === 'save-race' || scenario === 'save-failure') {
+    let changedWhileSaving = false;
+    if (scenario.startsWith('save-')) {
       const append = kernel.storage.append!.bind(kernel.storage);
       vi.spyOn(kernel.storage, 'append').mockImplementation(async (session, events, fromCount) => {
         const confirming = session === 'p' && (events.at(-1)?.payload as { state?: string })?.state === 'confirmed';
+        if (session === 'p' && changedWhileSaving && scenario === 'save-repair-failure') throw new Error('offline');
         if (confirming && scenario === 'save-failure') throw new Error('unavailable');
         await append(session, events, fromCount);
-        if (confirming) await writeFile(join(root, 'left/index.cjs'), 'during-save');
+        if (confirming) {
+          await writeFile(join(root, 'left/index.cjs'), 'during-save');
+          changedWhileSaving = true;
+        }
       });
     }
     const integrate = () => kernel.verification.integrate('p', request);
@@ -119,11 +124,11 @@ test.each(scenarios)(
         assert.equal(dispatched.length, 0);
       } else {
         assert.equal(report.applied, true);
-        assert.equal(report.persisted, true);
+        assert.equal(report.persisted, scenario !== 'save-repair-failure');
         assert.deepEqual(dispatched, ['left', 'right']);
         assert.equal(new Set(attempts).size, 2);
         assert.equal(report.verification?.state, scenario === 'fail' ? 'failed' : 'passed');
-        assert.equal(report.state, scenario === 'pass' ? 'confirmed' : 'failed');
+        assert.equal(report.state, scenario === 'pass' ? 'confirmed' : scenario === 'save-repair-failure' ? 'pending' : 'failed');
         if (scenario === 'fail') {
           const latest = (await kernel.storage.load('p')).at(-1)?.payload as { organization: object };
           assert.deepEqual(latest.organization, metadata('r2'));
@@ -132,11 +137,17 @@ test.each(scenarios)(
         }
         if (scenario.startsWith('save-')) {
           assert.equal(report.recovery.length, 2);
-          const latest = (await kernel.storage.load('p')).at(-1)?.payload as { state?: string; deliverable?: boolean };
-          assert.equal(latest.state, 'failed');
+          const latest = (await kernel.storage.load('p')).at(-1)?.payload as { state?: string; revision?: string; deliverable?: boolean };
+          if (scenario === 'save-repair-failure') {
+            assert.equal(changedWhileSaving, true);
+            assert.equal(latest.revision, report.revision);
+            assert.equal(report.reason, 'not-saved');
+          } else assert.equal(latest.state, 'failed');
+          assert.equal((await kernel.storage.load('p')).some(event =>
+            (event.payload as { deliverable?: boolean })?.deliverable === true), false);
           assert.equal(latest.deliverable, false);
         }
-        if (scenario === 'save-race') assert.equal(await readFile(join(root, 'left/index.cjs'), 'utf8'), 'during-save');
+        if (scenario === 'save-race' || scenario === 'save-repair-failure') assert.equal(await readFile(join(root, 'left/index.cjs'), 'utf8'), 'during-save');
         if (scenario === 'drift') assert.equal(await readFile(join(root, 'left/index.cjs'), 'utf8'), 'external edit');
         await assert.rejects(integrate(), { code: 'CONFLICT' });
         assert.equal(dispatched.length, 2);

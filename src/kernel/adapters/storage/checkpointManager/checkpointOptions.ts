@@ -1,3 +1,4 @@
+import type { FileSnapshot } from '../../../../contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
 import type { LiveSessionRewindPort } from "../../../../contracts/ports/runtime/liveSessionRewindPort.ts";
 import type { SessionEvent } from '../../../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { WorkspaceSnapshotPort } from '../../../../contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
@@ -8,7 +9,8 @@ export interface CheckpointOptions {
   /** 宿主对预览与提交实际使用的历史执行组织校验。 */
   readonly assertHistory?: (events: readonly SessionEvent[]) => void;
   /** 恢复后同步废弃文件视图，失败时保留日志供重启处理。 */
-  readonly filesChanged?: (sessionId: string) => void;
+  readonly changes?: (sessionId: string) => NonNullable<FileSnapshot['turnBoundary']>['changes'] | undefined;
+  readonly filesChanged?: (sessionId: string, paths: readonly string[]) => void;
   readonly historyChanged?: (sessionId: string) => void;
   readonly now?: () => string;
   /** 工作区快照端口（注入后检查点具备文件级回滚能力）。 */

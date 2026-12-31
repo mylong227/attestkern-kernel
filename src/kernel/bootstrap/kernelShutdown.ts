@@ -1,3 +1,5 @@
+import { TeeEventPort } from './attestKernelEventPorts/teeEventPort.ts';
+import { ReceiptObservingEventPort } from './attestKernelEventPorts/receiptObservingEventPort.ts';
 import type { AttestKernelCloseOptions } from './attestKernelTypes/attestKernelCloseOptions.ts';
 import { StepCancellation } from '../../foundation/stepCancellation.ts';
 import type { AttestKernelParts } from './attestKernelTypes/attestKernelParts.ts';
@@ -8,6 +10,11 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 /** 内核出口按固定次序关闭。保留首次关闭的策略、完成信号与逐项确认结果。 */
 export class KernelShutdown {
   private closed: Promise<void> | undefined;
+  private certificateFailed = false;
+
+  public noteCertificate(verified: boolean): void {
+    this.certificateFailed = !verified;
+  }
   private routines: { stop(): Promise<void> } | undefined;
   private shutdownState: 'open' | 'closing' | 'complete' | 'partial' = 'open';
   private readonly shutdownSteps: Partial<Record<
@@ -33,7 +40,7 @@ export class KernelShutdown {
 
   /** 分出口报告关闭结果。仅关闭结束且持久化签名回执已确认时，才能声明审计出口已收口。 */
   public shutdownReport() {
-    const auditConfirmed = this.shutdownState === 'complete' && this.shutdownSteps.receipts === 'complete'
+    const auditConfirmed = !this.certificateFailed && this.shutdownState === 'complete' && this.shutdownSteps.receipts === 'complete'
       && this.parts.receipts?.signed === true && this.parts.receipts.persisted && this.parts.receipts.certificates;
     return { state: this.shutdownState, auditConfirmed, steps: { ...this.shutdownSteps } };
   }
@@ -91,6 +98,7 @@ export class KernelShutdown {
   }
 
   private async closeOnce(options: AttestKernelCloseOptions & { readonly timeoutMs: number }): Promise<void> {
+    const failures: unknown[] = [];
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), options.timeoutMs);
     const step = async (
@@ -101,15 +109,22 @@ export class KernelShutdown {
         return;
       }
       if (controller.signal.aborted) {
+        // 总时限只限制等待。未启动的出口仍须收到一次清理调用，迟到结果不能改写报告。
         this.shutdownSteps[name] = 'unconfirmed';
+        void Promise.resolve().then(action).catch((error: unknown) => {
+          log.warn('embed.close.late_failure', { name, code: error instanceof AttestError ? error.code : ErrorCode.INTERNAL_ERROR });
+        });
         return;
       }
       try {
         await StepCancellation.wait(Promise.resolve(action()), controller.signal);
         this.shutdownSteps[name] ??= 'complete';
-      } catch {
+      } catch (error) {
         this.shutdownSteps[name] = controller.signal.aborted ? 'timeout' : 'failed';
-        log.warn('embed.close.step_failed', { name, state: this.shutdownSteps[name] });
+        const code = controller.signal.aborted ? ErrorCode.TIMEOUT
+          : error instanceof AttestError ? error.code : ErrorCode.INTERNAL_ERROR;
+        failures.push(new AttestError(code, `关闭步骤失败：${name}`, { cause: error }));
+        log.warn('embed.close.step_failed', { name, state: this.shutdownSteps[name], code });
       }
     };
     try {
@@ -128,7 +143,9 @@ export class KernelShutdown {
       await step('plugins', this.parts.config.pluginStack?.disposeAll.bind(this.parts.config.pluginStack));
       await step('lsp', this.parts.runtime.dispose?.bind(this.parts.runtime));
       await step('receipts', this.parts.receipts?.flush.bind(this.parts.receipts));
-      await step('events', this.parts.events.flush?.bind(this.parts.events));
+      const events = this.parts.events;
+      await step('events', events instanceof TeeEventPort || events instanceof ReceiptObservingEventPort
+        ? () => events.flush(true) : events.flush?.bind(events));
       await step('workbench', this.parts.workbench && (() => this.parts.workbench!.server.close()));
     } finally {
       clearTimeout(timer);
@@ -136,7 +153,9 @@ export class KernelShutdown {
         ? 'complete' : 'partial';
     }
     if (options.requireAudit && !this.shutdownReport().auditConfirmed) {
-      throw new AttestError(ErrorCode.VERIFICATION_FAILED, '强制审计收口尚未确认，请核对原会话');
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, '强制审计收口尚未确认，请核对原会话', {
+        cause: new AggregateError(failures),
+      });
     }
   }
 }

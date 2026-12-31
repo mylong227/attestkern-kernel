@@ -6,8 +6,9 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { onTestFinished, test } from 'vitest';
+import { onTestFinished, test, vi } from 'vitest';
 import { GitWorkspaceSnapshot } from '../../src/kernel/adapters/workspace/gitWorkspaceSnapshot.ts';
+import { IntegrationTree } from '../../src/kernel/autonomy/workflowIsolation/integrationTree.ts';
 import { WorkflowIsolation } from '../../src/kernel/autonomy/workflowIsolation.ts';
 import { BoundedFileObserver } from '../../src/kernel/util/api/fileAccess.ts';
 
@@ -52,6 +53,19 @@ test('必须从 Git 根创建隔离，未准备补丁不可提交，空补丁和
   writeFileSync(join(root, 'detached'), 'temporary');
   isolated.discard();
   assert.equal(existsSync(root), false);
+});
+
+test('扫描后面的文件时改动已哈希的文件，路径集合不变也应拒绝集成', async () => {
+  const { repo } = repository();
+  writeFileSync(join(repo, 'a'), 'first');
+  writeFileSync(join(repo, 'b'), 'second');
+  const reader = new BoundedFileObserver();
+  const digest = reader.digest.bind(reader);
+  vi.spyOn(reader, 'digest').mockImplementation(async (file, stat, signal) => {
+    if (file === join(repo, 'b')) writeFileSync(join(repo, 'a'), 'changed');
+    return digest(file, stat, signal);
+  });
+  await assert.rejects(new IntegrationTree(reader).revision(repo), { code: 'CONFLICT' });
 });
 
 test('布尔回调可以确认应用操作，不能替代父级验收或再次应用', async () => {

@@ -15,6 +15,7 @@
 
 import type { ModelRequest } from '../../../contracts/ports/model/model.ts';
 import { ModelCallError } from '../../../contracts/ports/model/model.ts';
+import { ModelPreflightError } from './modelPreflightError.ts';
 import { RequestStallGuard } from './requestStallGuard.ts';
 import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 
@@ -32,6 +33,16 @@ export const REQUEST_TIMEOUT_ENV_KEY = 'ATTESTKERN_MODEL_REQUEST_TIMEOUT_MS';
 export class ModelRequestGuard {
   /** 生效的请求空闲超时（毫秒，`<=0` 表示关闭空闲超时，此时只在有调用方信号时才开守卫）。 */
   public readonly timeoutMs: number;
+
+  public dispatch(prepare: () => [string, RequestInit]): Promise<Response> {
+    let request: [string, RequestInit];
+    try {
+      request = prepare();
+    } catch (error) {
+      throw new ModelPreflightError(error);
+    }
+    return fetch(...request);
+  }
 
   /**
    * @param explicit 适配器配置显式给出的空闲超时（毫秒，可选）；缺省读环境变量再回落库级默认。

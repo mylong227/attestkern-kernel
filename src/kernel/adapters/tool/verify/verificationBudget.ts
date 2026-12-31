@@ -114,9 +114,12 @@ export class VerificationBudget {
   }
 
   /** 应用前检查整份计划的额度，逐项派发仍由原有账本核准。 */
-  public async permitsPlan(owner: string, checks: number, policy: SelfVerifyPolicy): Promise<boolean> {
+  public async permitsPlan(owner: string, plan: number | readonly { root: string; command: string }[], policy: SelfVerifyPolicy): Promise<boolean> {
     const key = await this.ledgerKey(owner);
     const current = this.read(key, await this.load(key), { owner, actor: owner });
+    const checks = typeof plan === 'number' ? plan : plan.length;
+    if (current.failed && (typeof plan === 'number' || !plan.some(item =>
+      this.identity(JSON.stringify([item.root, item.command])) === current.target))) return false;
     return !current.pending.size && checks > 0 && current.runs + checks <= policy.maxRunsPerSession
       && (!current.runs || this.now() - current.at >= policy.cooldownMs);
   }

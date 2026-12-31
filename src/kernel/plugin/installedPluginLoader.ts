@@ -36,6 +36,7 @@ export class InstalledPluginLoader {
       readonly expectedRelease?: string | undefined;
       readonly checkTarget?: (id: string, declared: PluginManifest['contributions']) => void;
       readonly writer?: AsyncFileLock;
+      readonly beforeReady?: () => void;
       readonly requireCompatibility?: boolean;
     } = {},
   ): Promise<string[]> {
@@ -131,7 +132,8 @@ export class InstalledPluginLoader {
           }, this.metrics);
         }
         const binding = release && runtime
-          ? { artifact: release.artifact, releaseId: release.id, worker: !trusted, lease: runtime }
+          ? { artifact: release.artifact, releaseId: release.id, worker: !trusted, lease: runtime,
+            ...(options.beforeReady && { beforeReady: options.beforeReady }) }
           : undefined;
         await manager.register(plugin, binding, manifest);
         runtime = undefined;

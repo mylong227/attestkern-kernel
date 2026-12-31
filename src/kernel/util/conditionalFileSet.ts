@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { lstatSync, realpathSync, unlinkSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, realpathSync, unlinkSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
@@ -16,12 +16,45 @@ export class ConditionalFileSet {
   public constructor(private readonly observer: BoundedFileObserver) {}
 
   /** 不依赖 git 子进程。非标准工作树或 index.lock 均不冒充可辨认的暂存区。 */
+  private pointer(path: string): string {
+    const stat = lstatSync(path, { bigint: true });
+    if (!stat.isFile() || stat.nlink !== 1n || stat.size > 4096n || realpathSync(path) !== path) {
+      this.conflict('工作树元数据格式不符');
+    }
+    const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    try {
+      const matches = () => this.observer.identity(fstatSync(fd, { bigint: true })) === this.observer.identity(stat);
+      const bytes = Buffer.alloc(Number(stat.size));
+      if (!matches() || readSync(fd, bytes) !== bytes.length || !matches()) this.conflict('工作树元数据已变化');
+      const value = bytes.toString('utf8').replace(/\r?\n$/, '');
+      if (!value || /[\r\n\0]/u.test(value)) this.conflict('无效的工作树路径');
+      return value;
+    } finally {
+      closeSync(fd);
+    }
+  }
+
+  private metadata(root: string): string {
+    const file = join(root, '.git');
+    if (!lstatSync(file, { throwIfNoEntry: false })?.isFile()) return file;
+    const line = this.pointer(file);
+    if (!line.startsWith('gitdir: ')) this.conflict('无效的工作树元数据');
+    const dir = resolve(root, line.slice(8));
+    const common = dirname(dirname(dir));
+    if (dirname(dir) !== join(common, 'worktrees') || realpathSync(dir) !== dir
+      || resolve(dir, this.pointer(join(dir, 'gitdir'))) !== file
+      || resolve(dir, this.pointer(join(dir, 'commondir'))) !== common) {
+      this.conflict('链接工作树与仓库元数据不匹配');
+    }
+    return dir;
+  }
+
   private scope(root: string): string {
     const base = lstatSync(root, { bigint: true });
     if (!base.isDirectory() || realpathSync(root) !== resolve(root)) this.conflict('工作区根身份不明');
-    const metadata = join(root, '.git');
+    const metadata = this.metadata(root);
     const git = lstatSync(metadata, { bigint: true, throwIfNoEntry: false });
-    const key = [resolve(root), base.dev, base.ino].join('/');
+    const key = [resolve(root), base.dev, base.ino, metadata].join('/');
     if (!git) return key + '/plain';
     if (!git.isDirectory() || lstatSync(join(metadata, 'index.lock'), { throwIfNoEntry: false })) {
       this.conflict('暂存区不可核实或正在写入');
@@ -34,7 +67,7 @@ export class ConditionalFileSet {
   public async identity(root: string): Promise<string> {
     const scope = this.scope(root);
     const hash = createHash('sha256').update(scope);
-    const path = join(root, '.git', 'index');
+    const path = join(this.metadata(root), 'index');
     const index = lstatSync(path, { bigint: true, throwIfNoEntry: false });
     if (index) {
       const bytes = await this.observer.read(path, index, ConditionalFileSet.MAX_TOTAL_BYTES);

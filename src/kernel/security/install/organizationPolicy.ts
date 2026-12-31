@@ -49,7 +49,7 @@ export class OrganizationPolicy implements AuthZenPolicyEvaluator {
     const verdict = await this.evaluator.decide(request);
     this.assertCurrent();
     const external = verdict.external;
-    if (!external || external.status === 'error' || external.policyHash !== this.organization.contentHash
+    if (!external || external.status !== 'matched' || external.policyHash !== this.organization.contentHash
         || external.policyVersion !== this.organization.version) {
       throw new AttestError(ErrorCode.PERMISSION_DENIED, '组织策略裁决不属于已验证的发布版本');
     }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import { setup } from '../fixtures/verificationPlan.ts';
 
 test('SDK 两个目录逐项审批、真实执行、同版汇总，拒绝重复充数和旧版错读', async () => {
@@ -99,6 +99,27 @@ test('预览与派发之间核对版本、缺口、环境、取消与关闭前�
   assert.deepEqual(approvals, []);
   await kernel.close();
   await assert.rejects(kernel.verification.execute('s', request), { code: 'NOT_READY' });
+});
+
+test.each(['revision', 'environment'])('最后一项已结算后 %s 改变，不能交付旧验证证据', async kind => {
+  const { kernel, request, root } = await setup();
+  const save = kernel.storage.save.bind(kernel.storage);
+  let environment = 'b'.repeat(64);
+  let passed = 0;
+  vi.spyOn(kernel.storage, 'save').mockImplementation(async (id, events) => {
+    await save(id, events);
+    if (id.startsWith('verification_budget:') && (events.at(-1)?.payload as { status?: string }).status === 'passed'
+      && ++passed === 2) {
+      if (kind === 'revision') await writeFile(join(root, 'left/index.cjs'), 'changed after checks');
+      else environment = 'c'.repeat(64);
+    }
+  });
+  const outcome = await kernel.verification.execute('s', {
+    ...request, environment: { required: true, currentId: () => environment },
+  });
+  assert.equal(passed, 2);
+  assert.equal(outcome.state, 'stale');
+  assert.equal(outcome.reason, kind + '-changed');
 });
 
 test('派发前取消不会占额，关闭内核也会撤销排队中的核验', async () => {

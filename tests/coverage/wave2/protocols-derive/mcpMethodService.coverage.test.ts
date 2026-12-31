@@ -18,6 +18,7 @@ import type { McpInputRequiredPort } from '../../../../src/contracts/ports/mcp/m
 import type { McpInputRequiredDecision } from '../../../../src/contracts/ports/mcp/mcpInputRequiredPort.ts';
 import type { SkillRegistryPort } from '../../../../src/contracts/ports/skill/skillRegistryPort.ts';
 import type { ToolGatePort } from '../../../../src/contracts/ports/runtime/toolGatePort.ts';
+import { GatedToolPort } from '../../../../src/protocols/mcpBridge/gatedToolPort.ts';
 import { McpServer } from '../../../../src/protocols/mcp/mcpServer.ts';
 import { McpMethodService } from '../../../../src/protocols/mcp/mcpMethodService.ts';
 import { McpCachePolicy } from '../../../../src/protocols/mcp/mcpCachePolicy.ts';
@@ -43,6 +44,36 @@ const context = { sessionId: 'mcp-methods', workspaceRoot: '.' };
 const modernMeta = (): Record<string, unknown> => ({
   [McpProtocol.META_PROTOCOL_VERSION]: McpProtocol.PROTOCOL_VERSION_V2,
   [McpProtocol.META_CLIENT_CAPABILITIES]: { extensions: { [McpProtocol.EXTENSION_TASKS]: {} } },
+});
+
+test.each(['method', 'bridge'])('审批挂起期间取消 %s，审批随后通过也不能执行', async channel => {
+  const controller = new AbortController();
+  const approved = Promise.withResolvers<undefined>();
+  const entered = Promise.withResolvers<void>();
+  let executed = 0;
+  let received: AbortSignal | undefined;
+  const gate: ToolGatePort = { gate: async (_call, _session, signal) => {
+    received = signal;
+    entered.resolve();
+    return approved.promise;
+  } };
+  const tools: ToolPort = {
+    name: 'probe', list: () => [{ name: 'probe', description: 'probe', parameters: { type: 'object', properties: {} } }],
+    execute: async call => { executed++; return { callId: call.id, ok: true, output: 'unexpected' }; },
+  };
+  const signal = controller.signal;
+  const invoke = () => channel === 'bridge'
+    ? new GatedToolPort(tools, gate).execute({ id: 'probe', name: 'probe', arguments: {} }, { ...context, signal })
+    : new ServerFixture({ tools, gate }).methods.dispatch('tools/call', { name: 'probe' },
+      { modern: true, clientCapabilities: {}, signal });
+  const pending = invoke();
+  await entered.promise;
+  controller.abort();
+  approved.resolve(undefined);
+  await assert.rejects(async () => pending);
+  assert.equal(received?.aborted, true);
+  await assert.rejects(async () => invoke());
+  assert.equal(executed, 0);
 });
 
 /** 覆盖 init 前绑定 server 的夹具（构造顺序：server 需要 transport）。 */

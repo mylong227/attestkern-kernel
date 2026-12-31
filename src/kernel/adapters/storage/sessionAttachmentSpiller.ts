@@ -19,12 +19,14 @@
  *   不会重复 hash/写盘（长会话里这一步会被调用几十次）。
  * - 不改内存中的事件（recorder 仍持有 data，当前回合照常可用）；只改**落盘副本**。
  */
-import { extname, join } from 'node:path';
+import { lstat, mkdir, realpath } from 'node:fs/promises';
+import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
+import { basename, extname, join, resolve } from 'node:path';
 import type { AttachmentSpillPort } from '../../../contracts/ports/context/attachmentSpillPort.ts';
 import type { FileAttachment } from '../../../contracts/ports/model/fileAttachment.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { AttachmentContentAddress } from '../../util/api/identifiers.ts';
-import { atomicFileWriter } from '../../util/api/fileAccess.ts';
+import { atomicFileWriter, BoundedFileObserver } from '../../util/api/fileAccess.ts';
 import type { FilesPayload } from "./sessionAttachmentSpiller/filesPayload.ts";
 
 /** 触发外置的最小 base64 字符数：256K 字符 ≈ 192 KiB 原始字节。 */
@@ -51,6 +53,43 @@ const MEDIA_EXTENSIONS: Readonly<Record<string, string>> = {
 export class SessionAttachmentSpiller implements AttachmentSpillPort {
   /** 已处理事件 → 落盘副本（避免每次 save 重新 hash 大字符串）。 */
   private readonly cache = new WeakMap<SessionEvent, SessionEvent>();
+
+  private readonly reader = new BoundedFileObserver();
+
+  /** 在子工作树清理之前，按内容地址移交已外置的附件。 */
+  public async importFrom(root: string, directory: string, events: readonly SessionEvent[]): Promise<void> {
+    const destination = resolve(this.sessionsDir, 'attachments');
+    const copied = new Set<string>();
+    let remaining = 32 * 1024 * 1024;
+    for (const event of events) {
+      const files = (event.payload as FilesPayload | undefined)?.files;
+      if (!Array.isArray(files)) continue;
+      for (const file of files as readonly FileAttachment[]) {
+        const path = file.path;
+        if (!path || file.data !== undefined || copied.has(path)) continue;
+        const name = basename(path);
+        if (path !== `attachments/${name}` || !AttachmentContentAddress.digestFromName(name)) {
+          throw new AttestError(ErrorCode.STORAGE_CORRUPT, '无法核实子会话附件地址');
+        }
+        const source = resolve(root, directory, path);
+        if (await realpath(source) !== resolve(await realpath(root), directory, path)) {
+          throw new AttestError(ErrorCode.PATH_OUTSIDE_WORKSPACE, '子会话附件越界');
+        }
+        const info = await lstat(source, { bigint: true });
+        const bytes = await this.reader.read(source, info, Math.min(remaining, 8 * 1024 * 1024));
+        if (!bytes || await realpath(source) !== source || !AttachmentContentAddress.matches(name, bytes)) {
+          throw new AttestError(ErrorCode.STORAGE_CORRUPT, '子会话附件不可读、超限或摘要不符');
+        }
+        await mkdir(destination, { recursive: true });
+        if (await realpath(destination) !== join(await realpath(this.sessionsDir), 'attachments')) {
+          throw new AttestError(ErrorCode.PATH_OUTSIDE_WORKSPACE, '父会话附件目录越界');
+        }
+        await atomicFileWriter.writeBytes(join(destination, name), bytes, { durable: true });
+        remaining -= bytes.length;
+        copied.add(path);
+      }
+    }
+  }
 
   /**
    * @param sessionsDir 会话存档根目录（附件写到其下 `attachments/`）。

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Stats } from 'node:fs';
 import { mkdir, open, readdir, readFile, stat, truncate } from 'node:fs/promises';
 import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
@@ -43,7 +44,7 @@ export class JsonlStorage implements StoragePort {
   private readonly summaries = new SessionSummarySidecar();
   private readonly lease = new FileSessionLease((id) => this.fileOf(id));
 
-  private readonly written = new Map<string, { count: number; version: string; tailId: string | undefined }>();
+  private readonly written = new Map<string, { count: number; version: string; digest: string }>();
 
   public constructor(
     /** 存储根目录（自动创建；每个会话写一个 `<sessionId>.jsonl`）。 */
@@ -71,7 +72,7 @@ export class JsonlStorage implements StoragePort {
     const text = await this.serialize(sessionId, events);
     await this.withWriteLock(sessionId, async (file, guard) => {
       await atomicFileWriter.write(file, text, { mode: 0o600, beforeRenameAttempt: guard });
-      this.remember(sessionId, await stat(file), events);
+      this.remember(sessionId, await stat(file), { count: events.length, digest: createHash('sha256').update(text).digest('hex') });
       await this.writeSummary(sessionId, events);
     });
   }
@@ -221,7 +222,7 @@ export class JsonlStorage implements StoragePort {
       try {
         const before = await handle.stat();
         const read = (): Promise<string> => handle.readFile('utf8');
-        const effectiveFrom = await this.resolveAppendFrom(sessionId, before, read, fromCount, events);
+        const { effectiveFrom, hash } = await this.resolveAppendFrom(sessionId, before, read, fromCount, events);
         // 自愈可能保住了上一次追加的若干**完整**行：此时从实际落盘条数继续，绝不重写已落盘历史。
         const pending = effectiveFrom === fromCount
           ? text
@@ -241,7 +242,7 @@ export class JsonlStorage implements StoragePort {
             throw new AttestError(ErrorCode.STORAGE_CORRUPT, 'JSONL 事件未完整写入（已回滚到写入前长度）');
           }
         }
-        this.remember(sessionId, await handle.stat(), events);
+        this.remember(sessionId, await handle.stat(), { count: events.length, digest: hash.update(pending).digest('hex') });
       } finally {
         if (!closed) await handle.close();
       }
@@ -272,7 +273,7 @@ export class JsonlStorage implements StoragePort {
    * 校验已存前缀并返回「本次应从第几条事件继续追加」。
    *
    * 三种结果：
-   *  - 已存条数 === `fromCount` 且末条 id 相同 ⇒ 原样从 `fromCount` 追加；
+   *  - 已存条数 === `fromCount` 且完整事件前缀一致 ⇒ 原样从 `fromCount` 追加；
    *  - 已存条数 **多于** `fromCount` 且整段是调用方历史的**前缀** ⇒ 采纳已落盘条数
    *    （上一次追加只写完了若干完整行就崩溃/短写；重复写会造出重复事件）；
    *  - 其它 ⇒ `INTERNAL_ERROR` 前缀不符（fail-closed：绝不覆盖别人的历史）。
@@ -286,11 +287,12 @@ export class JsonlStorage implements StoragePort {
   private async resolveAppendFrom(
     sessionId: string, info: Stats, read: () => Promise<string>,
     fromCount: number, events: readonly SessionEvent[],
-  ): Promise<number> {
+  ) {
     const known = this.written.get(sessionId);
-    const tailId = events[fromCount - 1]?.id;
-    if (known?.version === JsonlStorage.versionOf(info) && known.count === fromCount && known.tailId === tailId) {
-      return fromCount;
+    if (known?.version === JsonlStorage.versionOf(info) && known.count === fromCount) {
+      const hash = createHash('sha256');
+      for (let index = 0; index < fromCount; index++) hash.update(JSON.stringify(events[index])).update('\n');
+      if (known.digest === hash.copy().digest('hex')) return { effectiveFrom: fromCount, hash };
     }
     const content = await read();
     if (JsonlStorage.isTornTail(content)) {
@@ -298,28 +300,22 @@ export class JsonlStorage implements StoragePort {
       throw new AttestError(ErrorCode.STORAGE_CORRUPT, 'JSONL 存档尾行被撕裂，拒绝在其上继续追加');
     }
     const existing = this.parseLines(content);
-    if (existing.length === fromCount && existing.at(-1)?.id === tailId) {
-      return fromCount;
-    }
-    if (
-      existing.length > fromCount &&
-      existing.length <= events.length &&
-      existing.every((event, index) => event.id === events[index]?.id)
-    ) {
+    if (existing.length >= fromCount && SessionEventValidator.prefixRelation(events, existing) === 'prefix') {
+      const prefix = { effectiveFrom: existing.length, hash: createHash('sha256').update(content) };
+      if (existing.length === fromCount) return prefix;
       log.warn('storage.jsonl.append.adopted_stored_prefix', {
         sessionId,
         fromCount,
         storedCount: existing.length,
       });
-      return existing.length;
+      return prefix;
     }
     throw new AttestError(ErrorCode.INTERNAL_ERROR, 'JSONL 追加前缀与已保存会话不符');
   }
 
-  private remember(sessionId: string, info: Stats, events: readonly SessionEvent[]): void {
-    this.written.set(sessionId, {
-      count: events.length, version: JsonlStorage.versionOf(info), tailId: events.at(-1)?.id,
-    });
+  /** 缓存绑定实际写入的字节，不能在异步写入后重新读取调用者持有的事件。 */
+  private remember(sessionId: string, info: Stats, prefix: { count: number; digest: string }): void {
+    this.written.set(sessionId, { ...prefix, version: JsonlStorage.versionOf(info) });
   }
 
   private static versionOf(info: Stats): string {

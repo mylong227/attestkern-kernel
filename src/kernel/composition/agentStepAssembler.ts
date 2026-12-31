@@ -354,6 +354,9 @@ export class AgentStepAssembler {
     const lastFailure = runtime.tools.lastFailure?.bind(runtime.tools);
     const gate = longHorizon.checklistFor(scope.sessionId, inner, lastFailure);
     if (!gate) return undefined;
+    const checklist = longHorizon.checklistCommand?.(scope.sessionId);
+    const commandFor = (commandId?: string) => checklist && TestEvidenceVerdict.commandId(checklist) === commandId
+      ? checklist : sections.tools.selfVerify?.command;
     const policy = runtime.sandbox instanceof IsolationGuard ? runtime.sandbox.inspect().policyVersion : undefined;
     return {
       kind: gate.kind,
@@ -365,11 +368,15 @@ export class AgentStepAssembler {
         const plan = paths?.size ? selfVerifyCommandDetector.boundPlan(
           sections.workspace.workspaceRoot, [...paths.keys()], sections.tools.selfVerify?.command,
         ) : undefined;
+        const checklistPlan = plan && paths && checklist && checklist !== sections.tools.selfVerify?.command
+          ? selfVerifyCommandDetector.boundPlan(sections.workspace.workspaceRoot, [...paths.keys()], checklist) : plan;
         const result = await gate.assess!(sessionId, signal, {
           id: scope.turnId(),
           ...(plan && { bind: summary => TestEvidenceVerdict.bind(summary, plan) }),
         });
-        return plan ? { ...result, verification: TestEvidenceVerdict.bind(result.verification, plan) } : result;
+        const selected = commandFor(result.verification.commandId) === checklist ? checklistPlan : plan;
+        if (!selected) return result;
+        return { ...result, verification: TestEvidenceVerdict.bind(result.verification, selected) };
       } }),
       bindVerification: (summary, paths) => {
         const result = policy ? { ...summary, isolationPolicyVersion: policy } : summary;
@@ -380,7 +387,7 @@ export class AgentStepAssembler {
           return { ...result, state: 'inconclusive', reason: 'missing-dispatch-plan' };
         }
         return TestEvidenceVerdict.bind(result, selfVerifyCommandDetector.boundPlan(
-          sections.workspace.workspaceRoot, paths, sections.tools.selfVerify?.command,
+          sections.workspace.workspaceRoot, paths, commandFor(result.commandId),
         ));
       },
     };

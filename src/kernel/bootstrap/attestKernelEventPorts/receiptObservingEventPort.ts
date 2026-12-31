@@ -1,3 +1,4 @@
+import { TeeEventPort } from './teeEventPort.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { RequiredObserverError } from "../../../contracts/errors/requiredObserverError.ts";
 import type { EventPort } from "../../../contracts/ports/runtime/eventPort.ts";
@@ -48,12 +49,13 @@ export class ReceiptObservingEventPort implements EventPort {
    * 先等回执队列落链，再 flush 内层端口。
    * @returns 无返回值。
    */
-  public async flush(): Promise<void> {
+  public async flush(checked = false): Promise<void> {
     try {
       await this.recorder.flush();
     } catch (error) {
       throw new RequiredObserverError('flush', error);
     }
-    await this.inner.flush?.();
+    if (this.inner instanceof TeeEventPort) await this.inner.flush(checked);
+    else await this.inner.flush?.();
   }
 }

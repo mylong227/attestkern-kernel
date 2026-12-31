@@ -1,3 +1,4 @@
+import { ModelPreflightError } from './modelPreflightError.ts';
 import type {
 ModelOutput,
 ModelPort,
@@ -127,7 +128,7 @@ export class RetryingModel implements ModelPort {
         if (err instanceof BudgetExceededError) {
           throw err.withUsage(TokenCount.mergeUsage(knownUsage, err.usage), physicalAttempts + err.attempts);
         }
-        physicalAttempts += err instanceof ModelCallError ? err.attempts ?? 1 : 1;
+        physicalAttempts += err instanceof ModelCallError || err instanceof ModelPreflightError ? err.attempts ?? 1 : 1;
         if (err instanceof ModelCallError) knownUsage = TokenCount.mergeUsage(knownUsage, err.usage);
         // R4/p21-2：取消路径**先合并用量再上抛**。旧实现直接 `signal.throwIfAborted()`，
         // 把已合并进 knownUsage 的用量整条丢掉——每次用户按 Stop 中断一条已吐过 usage 的

@@ -58,10 +58,10 @@ export class LlamaCppModel implements ModelPort {
   public async generate(request: ModelRequest): Promise<ModelOutput> {
     const guard = this.guard.open(request);
     try {
-      const response = await fetch(
+      const response = await this.guard.dispatch(() => [
         ModelEndpointGuard.assert(`${this.config.baseUrl}/api/chat`),
         this.wire.buildRequest(request, false, guard),
-      );
+      ]);
       guard?.touch();
       if (!response.ok) {
         throw await ModelHttpErrors.from(response, `本地模型请求失败`, request);
@@ -108,10 +108,10 @@ export class LlamaCppModel implements ModelPort {
     guard: RequestStallGuard | undefined,
     seen?: { usage?: ModelUsage | undefined },
   ): Promise<ModelOutput> {
-    const response = await fetch(
+    const response = await this.guard.dispatch(() => [
       ModelEndpointGuard.assert(`${this.config.baseUrl}/api/chat`),
       this.wire.buildRequest(request, true, guard),
-    );
+    ]);
     guard?.touch();
     if (!response.ok) {
       throw await ModelHttpErrors.from(response, `本地模型流式请求失败`);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
+import { TurnCompletionGateFactory } from '../../src/kernel/adapters/tool/verify/turnCompletionGateFactory.ts';
 import { VerificationBudget } from '../../src/kernel/adapters/tool/verify/verificationBudget.ts';
 import { SelfVerifyPolicy } from '../../src/kernel/adapters/tool/verify/selfVerifyPolicy.ts';
 import { SelfVerifyingToolPort } from '../../src/kernel/adapters/tool/verify/selfVerifyingToolPort.ts';
@@ -48,6 +49,11 @@ test('重启的写后验证读回旧失败，无额度与无可确认账本时�
   assert.equal(await budget.blocker(scope.owner), '先前的验证执行仍需对账');
   const waiting = tools(budget, async () => assert.fail());
   assert.match((await waiting.execute(call, session)).output!, /预算历史/);
+  const status = TurnCompletionGateFactory.of({ tools: waiting, workspaceRoot: root },
+    { run: async () => assert.fail() }, budget)!;
+  const blocked = await status.assess!(scope.owner);
+  assert.match(blocked.blocker!, /对账/u);
+  assert.equal(blocked.verification.state, 'failed');
   await budget.settle(scope, first.runs, { schemaVersion: 1, source: 'after-write', state: 'failed',
     reason: 'failed-tests', attemptId: first.attemptId! });
   assert.match((await budget.blocker(scope.owner))!, /失败/);

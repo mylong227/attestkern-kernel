@@ -1,3 +1,6 @@
+import { RequiredObserverError } from '../../../contracts/errors/requiredObserverError.ts';
+import { log } from '../../util/api/logging.ts';
+import { EventSequence } from '../../../foundation/eventSequence.ts';
 import type { LiveSessionRewindPort } from '../../../contracts/ports/runtime/liveSessionRewindPort.ts';
 import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, rm } from 'node:fs/promises';
@@ -26,7 +29,7 @@ export class CheckpointRollbackJournal {
     private readonly root: string | undefined,
     private readonly maximumBytes = CheckpointRollbackJournal.MAXIMUM_BYTES,
     private readonly rewind?: LiveSessionRewindPort,
-    private readonly filesChanged?: (sessionId: string) => void,
+    private readonly filesChanged?: (sessionId: string, paths: readonly string[]) => void,
     private readonly historyChanged?: (sessionId: string) => void,
     private readonly assertHistory?: (events: readonly SessionEvent[]) => void,
   ) {
@@ -114,8 +117,7 @@ export class CheckpointRollbackJournal {
       const operationId = randomUUID();
       if (label !== undefined) {
         if (!files || !observed || !preview || !timestamp) throw new AttestError(ErrorCode.CONFLICT, '文件恢复缺少确认范围');
-        const tail = beforeEvents.findLast(event => event.seq !== undefined);
-        const seq = (tail?.seq ?? beforeEvents.length) + 1;
+        const seq = EventSequence.next(beforeEvents);
         if (!Number.isSafeInteger(seq)) throw new AttestError(ErrorCode.LIMIT_EXCEEDED, '事件序号已达上限');
         afterEvents = [...beforeEvents, {
           sessionId, seq, timestamp, id: operationId, type: 'turn_verification',
@@ -157,8 +159,13 @@ export class CheckpointRollbackJournal {
     }
     if (state.phase === 'committed') {
       if (state.mode !== 'files') await this.rewind?.rewind(state.sessionId, state.afterEvents.length);
-      if (state.afterFiles) this.filesChanged?.(state.sessionId);
-      this.historyChanged?.(state.sessionId);
+      if (state.afterFiles) this.filesChanged?.(state.sessionId, state.afterFiles.entries.map(item => item.relPath));
+      try {
+        this.historyChanged?.(state.sessionId);
+      } catch (error) {
+        if (error instanceof RequiredObserverError) throw error;
+        log.warn('checkpoint.history.notification_failed', { sessionId: state.sessionId });
+      }
     }
     snapshotFileIo.assertLocation(this.path);
     await rm(this.path);

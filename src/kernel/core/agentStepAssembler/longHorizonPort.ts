@@ -5,5 +5,6 @@ import type { SessionRecorder } from '../sessionRecorder.ts';
 export interface LongHorizonPort {
   begin(prompt: string, recorder: SessionRecorder, sessionId: string): boolean;
   finish(sessionId: string, recorder: SessionRecorder, signal?: AbortSignal): Promise<void>;
+  checklistCommand?(sessionId: string): string | undefined;
   checklistFor(sessionId: string, inner?: CompletionGate, lastFailure?: (sessionId: string) => string | undefined): CompletionGate | undefined;
 }

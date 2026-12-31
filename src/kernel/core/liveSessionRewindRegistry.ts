@@ -61,6 +61,10 @@ export class LiveSessionRewindRegistry implements LiveSessionRewindPort {
     return this.sources.get(id)?.source;
   }
 
+  public boundaryOf(id: string) {
+    return this.sources.get(id)?.boundary?.();
+  }
+
   public attach(id: string, entry: LiveEventSourceEntry): void {
     const current = this.sources.get(id);
     if (current && current.owner !== entry.owner) throw new AttestError(ErrorCode.SESSION_BUSY, '该存储已有同名会话在运行');

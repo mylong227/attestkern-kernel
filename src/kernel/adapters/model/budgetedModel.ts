@@ -1,3 +1,4 @@
+import { ModelPreflightError } from './modelPreflightError.ts';
 import type {
 ModelOutput,
 ModelPort,
@@ -39,11 +40,11 @@ export class BudgetedModel implements ModelPort {
   private readonly estimator = new TokenEstimator();
 
   public constructor(
-    private readonly inner: ModelPort,
+    private readonly inner: ModelPort & { readonly billingModel?: string },
     private readonly budget: CostBudget,
     /** 预占用的输出 token 上界（缺省 {@link DEFAULT_OUTPUT_TOKEN_CAP}）。 */
     public readonly defaultOutputTokens: number = BudgetedModel.DEFAULT_OUTPUT_TOKEN_CAP,
-    billingModel: string = inner.name,
+    billingModel: string = inner.billingModel ?? inner.name,
   ) {
     this.name = billingModel;
   }
@@ -93,7 +94,7 @@ export class BudgetedModel implements ModelPort {
       try { output = await execute(bounded); }
       catch (error) {
         const usage = error instanceof ModelCallError ? error.usage : undefined;
-        if (!(error instanceof ModelCallError && error.attempts === 0 && !usage)) {
+        if (!(error instanceof ModelPreflightError) && !(error instanceof ModelCallError && error.attempts === 0 && !usage)) {
           this.budget.observe(this.name, usage, reservation);
         }
         throw error;

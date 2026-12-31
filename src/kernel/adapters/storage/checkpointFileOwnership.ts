@@ -69,6 +69,7 @@ export class CheckpointFileOwnership {
     const gaps = new Set<string>();
     let unknown = false;
     const changes: { path: string; before: string | null; after: string | null }[] = [];
+    let boundary = target.turnBoundary;
     for (const event of events) {
       if (event.type !== 'turn_verification') continue;
       const payload = event.payload;
@@ -76,6 +77,13 @@ export class CheckpointFileOwnership {
           !WriteOwnership.valid(payload['changes'])) {
         unknown = true;
         continue;
+      }
+      if (boundary && payload['turnId'] === boundary.turnId) {
+        // 从打点时的后像回到本回合起点，再衔接整回合差异。现文件仍须逐个匹配。
+        for (const item of boundary.changes) {
+          changes.push({ path: item.path, before: item.after, after: item.before });
+        }
+        boundary = undefined;
       }
       for (const change of payload['changes']) {
         changes.push(change);

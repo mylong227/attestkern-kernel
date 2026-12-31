@@ -121,9 +121,10 @@ export class PluginUpgrade {
       writer.guard();
       this.store.save({ ...journal, stage: intent });
     };
-    const activate = async (): Promise<void> => {
+    const activate = async (beforeReady?: () => void): Promise<void> => {
       await this.loader.load(manager, this.options.pluginsDir, {
         requireCompatibility: this.options.requireCompatibility === true,
+        ...(beforeReady && { beforeReady }),
         writer, only: [name], workspaceRoot: this.options.workspaceRoot, trustHome: this.options.home,
       });
       if (!manager.isStarted(name)) throw new AttestError(ErrorCode.NOT_READY, '插件未完成启动');
@@ -143,9 +144,10 @@ export class PluginUpgrade {
       this.validate(preview, approval);
       this.store.verifyData(journal);
       stage('activation');
-      await activate();
+      await activate(() => this.validate(preview, approval));
       this.store.artifacts.data(this.store.data(name));
       this.store.verified(name, journal.next);
+      this.validate(preview, approval);
       stage('committed');
     } catch (error) {
       writer.guard();

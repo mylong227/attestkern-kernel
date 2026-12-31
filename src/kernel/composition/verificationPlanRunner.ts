@@ -176,6 +176,14 @@ export class VerificationPlanRunner {
       checks.push({ directory: check.directory, verification: { ...verification, source: 'host-check' } });
       if (verification.state !== 'passed') return result(verification.reason, verification.state);
     }
+    const latest = await this.inputs.revision.inspect(this.root, signal);
+    signal.throwIfAborted();
+    if (!latest.revision) return result(latest.reason);
+    if (latest.revision !== revision) return result('revision-changed', 'stale');
+    if (environment && this.environmentId(environment) !== environmentId) return result('environment-changed', 'stale');
+    if (selfVerifyCommandDetector.boundPlan(this.root, frozen, this.inputs.configuredCommand).planId !== planId) {
+      return result('plan-changed', 'stale');
+    }
     const completed = result('confirmed-checks', 'passed');
     return CompletionEvidence.confirmed(completed) ? completed : result('invalid-check-evidence');
   }

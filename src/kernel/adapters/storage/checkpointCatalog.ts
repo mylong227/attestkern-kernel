@@ -14,8 +14,8 @@ export class CheckpointCatalog {
     return `checkpoint_index:${sessionId}`;
   }
 
-  public static checkpointKey(sessionId: string, label: string): string {
-    return `checkpoint:${sessionId}:${label}`;
+  public static checkpointKey(sessionId: string, label: string, alternate = false): string {
+    return `checkpoint:${sessionId}:${label}${alternate ? ':next' : ''}`;
   }
 
   public static digest(key: string, payload: unknown): string {

@@ -78,7 +78,7 @@ export class OpenAiCompatibleModel implements ModelPort {
   public async generate(request: ModelRequest): Promise<ModelOutput> {
     const guard = this.guardOf(request);
     try {
-      const response = await fetch(this.endpoint(), this.wire.buildRequest(request, guard));
+      const response = await this.guard.dispatch(() => [this.endpoint(), this.wire.buildRequest(request, guard)]);
       // 响应头到达即算「有进展」：为紧随其后的响应体读取续期（非流式响应体通常紧接响应头）。
       guard?.touch();
       if (!response.ok) {
@@ -136,11 +136,10 @@ export class OpenAiCompatibleModel implements ModelPort {
     // stream_options.include_usage 让兼容端点（DeepSeek/OpenAI）在末块回传 usage，供成本护栏记账。
     // 2026-10-25：附加字段并入 buildRequest 的 body 后再序列化——旧实现先 buildRequest
     // （内部已 stringify 一次）再 bodyOf + stringify 覆盖，1.16 MB 请求体白烧约 23 ms/次。
-    const init = this.wire.buildRequest(request, guard, {
+    const response = await this.guard.dispatch(() => [this.endpoint(), this.wire.buildRequest(request, guard, {
       stream: true,
       stream_options: { include_usage: true },
-    });
-    const response = await fetch(this.endpoint(), init);
+    })]);
     guard?.touch();
     if (!response.ok) {
       throw await ModelHttpErrors.from(response, `模型流式请求失败`, request);

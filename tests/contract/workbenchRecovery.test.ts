@@ -10,6 +10,23 @@ const message = (seq: number, side = 'old'): SessionEvent => ({
   id: side + '-' + seq, seq, type: 'user', sessionId: 's', timestamp: '2026-12-30T00:00:00.000Z',
   payload: { content: side + '-' + seq },
 });
+
+test('存档换代后读取失败，工作台不得用上一代事件填充视图', async () => {
+  const storage = new MemoryStorage();
+  const hub = new WorkbenchHub();
+  await storage.save('s', old);
+  for (const event of old) hub.emit(event);
+  await storage.save('s', prefix);
+  const { url } = await open(storage, hub);
+  vi.spyOn(storage, 'load').mockRejectedValue(new Error('storage offline'));
+  const response = await fetch(url + '/state');
+  const text = await response.text();
+  assert.doesNotMatch(text, /old-\d+/u);
+  assert.doesNotMatch(text, /storage offline/u);
+  assert.equal(response.status, 200);
+  assert.equal(JSON.parse(text).recovery, 'deferred');
+  assert.equal(JSON.parse(text).incomplete, true);
+});
 const prefix = Array.from({ length: 8 }, (_, index) => message(index + 1));
 const old = [...prefix, ...[9, 10, 11, 12].map(seq => message(seq))];
 const replacement = [...prefix, ...[9, 10, 11].map(seq => message(seq, 'new'))];

@@ -271,6 +271,8 @@ test('R19-1 旧预算行没有 owner 时只允许根会话结算，子分支仍�
   assert.equal(await ledger.priorIssue(child.result.sessionId), undefined);
   assert.equal(await ledger.permitsPlan(child.result.sessionId, 1, policy), false);
   now += policy.cooldownMs;
+  assert.equal(await ledger.permitsPlan('source', [{ root: 'repo', command: 'other' }], policy), false);
+  assert.equal(await ledger.permitsPlan('source', [{ root: 'repo', command: policy.command }], policy), true);
   assert.equal(await ledger.permitsPlan(child.result.sessionId, 1, policy), true);
   assert.equal(await ledger.permitsPlan(child.result.sessionId, 2, policy), false);
 });

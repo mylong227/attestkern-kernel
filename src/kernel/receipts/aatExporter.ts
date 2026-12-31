@@ -208,13 +208,20 @@ export class AatExporter {
         // 旧记录可缺少阶段，只能交由宿主核对。缺失结构、未知版本或非法阶段不能被标记为成功。
         const failed = payload['schemaVersion'] !== 1
           || (phase !== undefined && phase !== 'returned' && phase !== 'interrupted')
-          || verification['state'] === 'failed' || review['state'] === 'error';
+          || payload['verificationState'] === 'failed' || verification['state'] === 'failed' || review['state'] === 'error'
+          || (typeof review['blocking'] === 'number' && review['blocking'] > 0);
+        const success = phase === 'returned' && payload['stopReason'] === 'converged'
+          && verification['state'] === 'passed'
+          && (payload['review'] == null || review['state'] === 'not-needed'
+            || ((review['state'] === 'completed' || review['state'] === 'findings') && review['blocking'] === 0
+              && review['coverage'] === 'complete'));
         return {
           timestamp: event.timestamp, actionType: 'lifecycle', recordPhase: 'post_execution',
-          outcome: failed ? 'failure' : phase === 'returned' ? 'success' : 'escalated',
+          outcome: failed ? 'failure' : success ? 'success' : 'escalated',
           actionDetail: {
             event: 'turn_verification', scope: 'turn-summary', turn_id: payload['turnId'] ?? null,
-            phase: phase ?? null, attempt_id: verification['attemptId'] ?? null, plan_id: verification['planId'] ?? null,
+            phase: phase ?? null, stop_reason: payload['stopReason'] ?? null,
+            attempt_id: verification['attemptId'] ?? null, plan_id: verification['planId'] ?? null,
             verification: verification['state'] ?? null, review: review['state'] ?? null,
             remaining_runs: verification['remainingRuns'] ?? null,
           },

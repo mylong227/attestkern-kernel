@@ -1,5 +1,6 @@
 import { realpathSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { PathBoundary } from './pathBoundary.ts';
 import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
 import type { MinimumIsolation } from '../../../contracts/ports/config/minimumIsolation.ts';
 import { ISOLATION_AXES } from '../../../contracts/ports/runtime/sandbox/isolationAxis.ts';
@@ -105,7 +106,7 @@ export class IsolationGuard implements SandboxPort {
   }
 
   public assertDispatch(cwd: string): void {
-    if (resolve(cwd) !== resolve(this.binding.root) || !this.inspect().satisfied) {
+    if (!this.inspect().satisfied || !this.containsDirectory(cwd)) {
       throw new AttestError(ErrorCode.PERMISSION_DENIED, '执行根或隔离能力与授权不匹配');
     }
   }
@@ -119,6 +120,16 @@ export class IsolationGuard implements SandboxPort {
       return JSON.stringify([physical, String(stat.dev), String(stat.ino), String(stat.birthtimeNs)]);
     } catch {
       return undefined;
+    }
+  }
+
+  private containsDirectory(cwd: string): boolean {
+    if (resolve(cwd) === resolve(this.binding.root)) return true;
+    try {
+      return statSync(cwd).isDirectory() && PathBoundary.contains(this.binding.root, cwd) &&
+        PathBoundary.contains(this.binding.root, realpathSync.native(cwd));
+    } catch {
+      return false;
     }
   }
 

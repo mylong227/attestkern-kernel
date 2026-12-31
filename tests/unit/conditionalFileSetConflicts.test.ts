@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { onTestFinished, test } from 'vitest';
+import { onTestFinished, test, vi } from 'vitest';
 import type { FileSnapshotEntry } from '../../src/contracts/ports/tool/workspaceSnapshot/fileSnapshotEntry.ts';
 import { BoundedFileObserver, ConditionalFileSet } from '../../src/kernel/util/api/fileAccess.ts';
 import { WorkflowWriteSnapshot } from '../../src/kernel/autonomy/workflowWriteSnapshot.ts';
@@ -51,6 +51,39 @@ test('暂存区身份拒绝普通文件根、锁定索引、非独占索引和�
   const competing = withWriter(path => writeFileSync(path, 'replaced'));
   await assert.rejects(competing.identity(root), /读取期间发生变化/);
   assert.equal(readFileSync(index, 'utf8'), 'replaced');
+});
+
+test('链接工作树拒绝无效、过长、多行或非独占指针，以及读入时身份变化', async () => {
+  const { root, files, observer } = workspace();
+  const git = join(root, '.git');
+  for (const text of ['', 'gitdir: a\ngitdir: b', 'gitdir: a\0b', 'invalid', 'a'.repeat(4097)]) {
+    writeFileSync(git, text);
+    await assert.rejects(files.identity(root), { code: 'CONFLICT' });
+  }
+  writeFileSync(git, 'gitdir: ../ordinary\n');
+  await assert.rejects(files.identity(root), /元数据不匹配/);
+  const changed = vi.spyOn(observer, 'identity').mockReturnValueOnce('changed');
+  await assert.rejects(files.identity(root), /已变化/);
+  changed.mockRestore();
+  linkSync(git, join(root, 'alias'));
+  await assert.rejects(files.identity(root), /格式不符/);
+});
+
+test('链接工作树校验回指和公共目录，不能借其他仓库的索引确认回滚', async () => {
+  const { root, files } = workspace();
+  const metadata = join(root, 'repo', 'worktrees', 'demo');
+  mkdirSync(metadata, { recursive: true });
+  writeFileSync(join(root, '.git'), 'gitdir: repo/worktrees/demo\r\n');
+  const back = join(metadata, 'gitdir');
+  const common = join(metadata, 'commondir');
+  writeFileSync(back, join(root, '.other'));
+  await assert.rejects(files.identity(root), /元数据不匹配/);
+  writeFileSync(back, join(root, '.git'));
+  writeFileSync(common, '..');
+  await assert.rejects(files.identity(root), /元数据不匹配/);
+  rmSync(common);
+  mkdirSync(common);
+  await assert.rejects(files.identity(root), /格式不符/);
 });
 
 test('索引、目标文件无法完整读取时不得生成可用于回滚的凭据', async () => {

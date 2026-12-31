@@ -37,15 +37,12 @@ export class PluginReleaseStore {
     public readonly artifacts = new PluginArtifacts(),
   ) {
     const target = resolve(options.pluginsDir);
-    this.scope = this.pathScope(target);
+    const pathScope = (path: string) => PluginTrustStore.digestOf(process.platform === 'win32' ? path.toLowerCase() : path);
+    this.scope = pathScope(target);
     this.trust = new PluginTrustStore(options.home, this.scope);
     this.root = join(dirname(this.trust.path), 'plugin-releases', this.scope);
     this.dataRoot = resolve(options.workspaceRoot ? join(options.workspaceRoot, '.attestkern') : dirname(target), 'plugin-store');
-    this.dataScope = this.pathScope(this.dataRoot);
-  }
-
-  private pathScope(path: string): string {
-    return PluginTrustStore.digestOf(process.platform === 'win32' ? path.toLowerCase() : path);
+    this.dataScope = pathScope(this.dataRoot);
   }
 
   public directory(name: string): string {
@@ -129,6 +126,42 @@ export class PluginReleaseStore {
     rmSync(intent);
   }
 
+  /** 持有写锁和运行锁。先记录代次，再隔离目录，最后清除批准记录。 */
+  public remove(name: string): void {
+    const active = this.directory(name);
+    const current = this.current(name);
+    const intent = join(this.root, name, 'remove.json');
+    const recovering = existsSync(intent);
+    const record = recovering ? this.read(intent) : current;
+    if (!record && !recovering) {
+      if (!this.trust.revoke(name)) throw new AttestError(ErrorCode.CONFLICT, '插件信任记录撤销失败');
+      rmSync(active, { recursive: true, force: true });
+      return;
+    }
+    this.require(PluginReleaseStore.RELEASE(record));
+    const release = record as PluginRelease;
+    const removed = join(dirname(this.options.pluginsDir), '.' + release.id + '.removed');
+    if (recovering) {
+      this.require(current ? current.id === release.id && current.artifact === release.artifact : !existsSync(active));
+      if (existsSync(active)) {
+        this.require(!existsSync(removed) && this.artifacts.digest(this.artifacts.read(active)) === release.artifact);
+      }
+    } else {
+      this.require(!existsSync(removed));
+      this.write(intent, release);
+    }
+    try {
+      if (!this.trust.revoke(name)) throw new AttestError(ErrorCode.CONFLICT, '插件信任记录撤销失败');
+    } catch (error) {
+      if (!recovering) rmSync(intent);
+      throw error;
+    }
+    if (existsSync(active)) renameSync(active, removed);
+    this.forget(name);
+    rmSync(removed, { recursive: true, force: true });
+    rmSync(intent);
+  }
+
   public save(journal: PluginUpgradeJournal): void {
     this.write(join(this.root, journal.name, 'pending.json'), journal);
   }
@@ -136,7 +169,7 @@ export class PluginReleaseStore {
   public pending(): string[] {
     return existsSync(this.root)
       ? readdirSync(this.root).filter((entry) =>
-          existsSync(join(this.root, entry, 'pending.json')) || existsSync(join(this.root, entry, 'install.json')))
+          ['pending.json', 'install.json', 'remove.json'].some(file => existsSync(join(this.root, entry, file))))
       : [];
   }
 
@@ -197,6 +230,11 @@ export class PluginReleaseStore {
   public recover(name: string): void {
     const path = join(this.root, Manifest.safeName(name), 'pending.json');
     const install = join(this.root, name, 'install.json');
+    if (existsSync(join(this.root, name, 'remove.json'))) {
+      this.require(!existsSync(path) && !existsSync(install));
+      this.remove(name);
+      return;
+    }
     if (existsSync(install)) {
       this.require(!existsSync(path));
       this.recoverInstall(name, install);
@@ -226,6 +264,13 @@ export class PluginReleaseStore {
     const paths = this.paths(journal);
     const active = this.directory(name);
     const data = this.data(name);
+    // directory 表示切换意图。两个候选均未换入时，只验证制品和信任；停机写入仍归旧版。
+    if (journal.stage === 'directory' && !existsSync(paths.previous) && !existsSync(paths.backup) &&
+        existsSync(paths.candidate) && existsSync(paths.migrated) && this.current(name)?.id === previous.id) {
+      this.verified(name, previous);
+      this.require(this.artifacts.digest(this.artifacts.read(paths.candidate)) === next.artifact);
+      return;
+    }
     const swapped = existsSync(paths.backup) || !journal.hadData;
     const activated = journal.stage === 'activation';
     if (swapped && !activated && !existsSync(paths.migrated)) this.verifyData(journal);

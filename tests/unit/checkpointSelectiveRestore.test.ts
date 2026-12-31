@@ -5,6 +5,7 @@ import { link, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test, vi } from 'vitest';
+import { RequiredObserverError } from '../../src/contracts/errors/requiredObserverError.ts';
 import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { AttestKernel, PassthroughSandbox, type ApprovalPort } from '../../src/index.ts';
@@ -44,7 +45,7 @@ const prepare = async () => {
   const write = (name: string, content: string) => writeFile(join(root, name), content);
   const rewind = vi.fn(async () => true);
   const filesChanged = vi.fn();
-  const restart = () => {
+  const restart = (boundary?: typeof changes, historyChanged = (_sessionId: string) => {}) => {
     const storage = new JsonlStorage(join(dir, 'sessions'));
     const git = new GitWorkspaceSnapshot();
     const snapshotter = {
@@ -55,7 +56,7 @@ const prepare = async () => {
       ] }),
       preview: git.preview.bind(git), restore: vi.fn(git.restore.bind(git)),
     };
-    const manager = new CheckpointManager(storage, { workspaceRoot: root, snapshotter, rewind: { rewind }, filesChanged });
+    const manager = new CheckpointManager(storage, { workspaceRoot: root, snapshotter, rewind: { rewind }, filesChanged, historyChanged, changes: () => boundary });
     return { manager, storage, restore: snapshotter.restore };
   };
   const state = restart();
@@ -113,10 +114,89 @@ test('R11-1/2 只撤销所选写入，不删除历史、重置活动回合或覆
     review: { state: 'stale', reason: 'files-restored' },
   });
   assert.equal(rewind.mock.calls.length, 0);
-  assert.deepEqual(filesChanged.mock.calls, [['s']]);
+  assert.deepEqual(filesChanged.mock.calls, [['s', ['A', 'created']]]);
   await assert.rejects(manager.restoreFiles('s', 'K', confirmation));
   assert.deepEqual(await storage.load('s'), saved);
   assert.equal((await manager.previewFiles('s', 'K', paths)).entries[0]?.action, 'keep');
+});
+
+test.each([true, false])('回滚提交后历史观察者异常，只有强制审计失败保留恢复日志 %s', async required => {
+  const { restart, read } = await prepare();
+  const notify = vi.fn(() => { throw required ? new RequiredObserverError('observe', interrupted) : interrupted; });
+  const { manager } = restart(undefined, notify);
+  const { previewId } = await manager.previewFiles('s', 'K', ['A']);
+  assert.ok(previewId);
+  const applied = manager.restoreFiles('s', 'K', { paths: ['A'], previewId });
+  if (required) await assert.rejects(applied, { code: 'VERIFICATION_FAILED' });
+  else await applied;
+  assert.equal(await read('A'), 'oldA');
+  assert.equal(manager.pendingRecovery('s'), required);
+  assert.deepEqual(notify.mock.calls, [['s']]);
+  if (required) {
+    await restart().manager.recover('s');
+    assert.equal(manager.pendingRecovery('s'), false);
+  }
+});
+
+test('覆盖文件检查点时无法生成新快照，旧版本不能静默退化成只保存事件', async () => {
+  const { manager, root, restart, write } = await prepare();
+  await rm(join(root, 'A'));
+  await assert.rejects(manager.snapshot('s', 'K'), { code: 'CONFLICT' });
+  await write('A', 'agentA');
+  assert.ok((await restart().manager.previewFiles('s', 'K', ['A'])).previewId);
+});
+
+test('同一回合写 A、建立检查点、再写 A，重开后仅恢复检查点之后的变化', async () => {
+  const { restart, storage, write, read } = await prepare();
+  const { manager } = restart([changes[0]!]);
+  await storage.save('s', [input]);
+  manager.registerLiveEvents('s', () => [input], () => 'turn');
+  await manager.snapshot('s', 'middle');
+  manager.unregisterLiveEvents('s');
+  await write('A', 'second');
+  const aggregate = [{ path: 'A', before: hash('oldA'), after: hash('second') }];
+  await storage.save('s', [input, { ...written, payload: { schemaVersion: 1, turnId: 'turn', changes: aggregate } }]);
+  const fresh = restart().manager;
+  const preview = await fresh.previewFiles('s', 'middle', ['A']);
+  assert.ok(preview.previewId);
+  await fresh.restoreFiles('s', 'middle', { previewId: preview.previewId, paths: ['A'] });
+  assert.equal(await read('A'), 'agentA');
+});
+
+test.each(['checkpoint:s:K:next', 'checkpoint_index:s'])('覆盖同名检查点写入 %s 失败不损坏旧快照', async failure => {
+  const { manager, restart, storage, read } = await prepare();
+  const save = storage.save.bind(storage);
+  const fault = vi.spyOn(storage, 'save').mockImplementation((id, events) => {
+    if (id === failure) return Promise.reject(interrupted);
+    return save(id, events);
+  });
+  await assert.rejects(manager.snapshot('s', 'K'), interrupted);
+  fault.mockRestore();
+  const fresh = restart().manager;
+  const preview = await fresh.previewFiles('s', 'K', ['A']);
+  assert.ok(preview.previewId);
+  await fresh.restoreFiles('s', 'K', { paths: ['A'], previewId: preview.previewId });
+  assert.equal(await read('A'), 'oldA');
+  await fresh.snapshot('s', 'K');
+  assert.equal((await restart().manager.previewFiles('s', 'K', ['A'])).entries[0]?.action, 'keep');
+  await fresh.snapshot('s', 'K');
+});
+
+test('链接工作树以实际 index 建立回滚身份，index.lock 存在时拒绝回滚', async () => {
+  const { root } = await prepare();
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe' }).trim();
+  git('init');
+  git('add', 'A');
+  git('-c', 'user.name=unit', '-c', 'user.email=test@example.invalid', 'commit', '-m', 'base');
+  const linked = join(root, '..', 'linked');
+  git('worktree', 'add', '--detach', linked, 'HEAD');
+  const original = { root: linked, entries: [{ relPath: 'A', content: 'agentA' }] };
+  await writeFile(join(linked, 'A'), 'modified');
+  const current = await conditionalFileSet.capture(linked, original);
+  await conditionalFileSet.replace(linked, original, { ...current.files, identity: current.identity });
+  assert.equal(await readFile(join(linked, 'A'), 'utf8'), 'agentA');
+  await writeFile(join(git('-C', linked, 'rev-parse', '--absolute-git-dir'), 'index.lock'), '');
+  await assert.rejects(conditionalFileSet.identity(linked));
 });
 
 test('R11-2 绑定标签、模式、路径集合、历史头和活动会话', async () => {
@@ -248,6 +328,7 @@ test('R11-2 真实 Git 工作区通过宿主策略批准，模型提供确认值
   const kernel = await AttestKernel.create({
     workspaceRoot: root, model: { name: 'unused', generate: async () => ({ text: 'unused' }) },
     workbench: false, receipts: false, telemetry: false, storage,
+    config: { toolCache: { enabled: true, maxEntries: 8 } },
     approvals: { name: 'host', permitsEverything: false, decide }, sandbox: new PassthroughSandbox(),
   });
   try {
@@ -268,7 +349,12 @@ test('R11-2 真实 Git 工作区通过宿主策略批准，模型提供确认值
     assert.equal(decide.mock.calls.length, 1);
     assert.equal(await readFile(a, 'utf8'), 'agentA');
     assert.deepEqual(await storage.load('s'), history);
+    const readThroughTools = () => kernel.runtime.tools.execute({
+      id: 'read-current', name: 'read_file', arguments: { path: 'A' },
+    }, { sessionId: 's', workspaceRoot: root });
+    assert.match((await readThroughTools()).output!, /agentA/);
     await kernel.restoreFiles('s', 'K', await approve());
+    assert.match((await readThroughTools()).output!, /oldA/);
     assert.equal(await readFile(a, 'utf8'), 'oldA');
     assert.equal(await readFile(b, 'utf8'), 'agentB');
     const restored = await kernel.sessionView('s');

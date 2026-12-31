@@ -28,14 +28,25 @@ test('验证审计导出区分中断、失败与正常返回，损坏或阶段�
     { schemaVersion: 1, phase: 'interrupted', turnId: 'blocked' },
     { schemaVersion: 1, phase: 'returned', verification: { state: 'failed' } },
     { schemaVersion: 1, phase: 'returned', review: { state: 'error' } },
-    { schemaVersion: 1, phase: 'returned', verification: { state: 'passed', planId: 'ok' } },
+    { schemaVersion: 1, phase: 'returned', stopReason: 'converged', verification: { state: 'passed', planId: 'ok' } },
+    { schemaVersion: 1, phase: 'returned', verification: { state: 'passed' } },
+    { schemaVersion: 1, phase: 'returned', stopReason: 'max_steps', verification: { state: 'passed' } },
+    { schemaVersion: 1, phase: 'returned', stopReason: 'converged', verification: { state: 'stale' } },
+    { schemaVersion: 1, phase: 'returned', stopReason: 'converged', verification: { state: 'passed' }, review: { blocking: 1 } },
+    { schemaVersion: 1, phase: 'returned', stopReason: 'converged', verification: { state: 'passed' }, review: null },
+    { schemaVersion: 1, phase: 'returned', stopReason: 'converged', verification: { state: 'passed' },
+      review: { state: 'findings', blocking: 0, coverage: 'complete' } },
+    { schemaVersion: 1, phase: 'returned', stopReason: 'converged', verification: { state: 'passed' },
+      review: { state: 'completed', blocking: 0, coverage: 'unknown' } },
   ];
   const { records } = AatExporter.build(payloads.map((payload, i) => ({
     id: String(i), type: 'turn_verification' as const, sessionId: 's', seq: i + 1, timestamp: AT, payload,
   })), { agentId: 'urn:agent:test', agentVersion: '1', principal: 'alice', trustLevel: 'L1', now: new Date(AAT_CLOSE) });
   const turns = records.filter(record => record.actionDetail['event'] === 'turn_verification');
   assert.deepEqual(turns.map(row => row.outcome),
-    ['failure', 'escalated', 'failure', 'escalated', 'failure', 'failure', 'success']);
+    ['failure', 'escalated', 'failure', 'escalated', 'failure', 'failure', 'success',
+      'escalated', 'escalated', 'escalated', 'failure', 'success', 'success', 'escalated']);
+  assert.equal(turns[8]?.actionDetail['stop_reason'], 'max_steps');
   assert.equal(turns[0]?.actionDetail['phase'], null);
   assert.equal(turns[3]?.actionDetail['turn_id'], 'blocked');
   assert.equal(turns[6]?.actionDetail['plan_id'], 'ok');

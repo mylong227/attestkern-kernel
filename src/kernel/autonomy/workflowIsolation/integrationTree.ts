@@ -39,11 +39,13 @@ export class IntegrationTree {
     const paths = names();
     const hash = createHash('sha256').update(head);
     let remaining = IntegrationTree.MAX_BYTES;
+    const identities = new Map<string, string | undefined>();
     const canonical = realpathSync(root);
     for (const path of paths) {
       signal?.throwIfAborted();
       const file = resolve(canonical, path);
       const info = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+      identities.set(file, info && this.files.identity(info));
       if (!info) {
         hash.update(JSON.stringify([path, null]));
         continue;
@@ -58,6 +60,13 @@ export class IntegrationTree {
     }
     if (this.head(root) !== head || JSON.stringify(names()) !== JSON.stringify(paths)) {
       throw new AttestError(ErrorCode.CONFLICT, '工作树基线发生变化');
+    }
+    for (const [file, identity] of identities) {
+      signal?.throwIfAborted();
+      const info = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+      if (identity !== (info && this.files.identity(info)) || (info && realpathSync(file) !== file)) {
+        throw new AttestError(ErrorCode.CONFLICT, '扫描期间工作树文件身份改变');
+      }
     }
     return { head, digest: hash.digest('hex'), dirty: paths.length > 0, paths };
   }

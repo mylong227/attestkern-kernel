@@ -1,3 +1,4 @@
+import { EventSequence } from '../../foundation/eventSequence.ts';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
@@ -15,6 +16,7 @@ import { VerificationScope } from '../../foundation/verificationScope.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import { InterruptedToolCalls } from '../core/interruptedToolCalls.ts';
 import { EffectExecutor } from '../core/effects/effectExecutor.ts';
+import { WorkspaceGuard } from '../util/api/workspace.ts';
 import { log } from '../util/api/logging.ts';
 import { WorkflowIsolationCreator } from '../autonomy/workflowIsolation/workflowIsolationCreator.ts';
 import type { VerificationBudget } from '../adapters/tool/verify/verificationBudget.ts';
@@ -82,7 +84,9 @@ export class ParentIntegration {
             throw new AttestError(ErrorCode.NOT_READY, '验证计划不完整');
           }
           await this.authorize(parent, manifest);
-          if (!await this.checks.budget.permitsPlan(parent, preview.checks.length, this.checks.policy)) {
+          const guard = new WorkspaceGuard(this.root);
+          const targets = preview.checks.map(item => ({ root: guard.resolveSafe(item.directory), command: item.command }));
+          if (!await this.checks.budget.permitsPlan(parent, targets, this.checks.policy)) {
             this.reason = 'budget-unavailable';
             throw new AttestError(ErrorCode.BUDGET_EXCEEDED, '验证预算不可用');
           }
@@ -97,13 +101,19 @@ export class ParentIntegration {
           return this.verify(request, coverage, manifest.patchId);
         },
         confirm: async () => {
-          ensure();
+          const checkRevision = async () => {
+            if (await this.checks.revision.observe(this.root, this.checks.signal) !== this.revision
+              || this.checks.plan(coverage).planId !== this.verification!.planId) {
+              this.reason = 'revision-changed';
+              throw new AttestError(ErrorCode.CONFLICT, '保存确认期间父树或验证计划发生变化');
+            }
+            ensure();
+          };
+          // 存档只确认被审查的版本。当前可交付性必须由写后复核决定，不能靠补写撤销。
           await this.record(parent, { ...manifest, state: 'confirmed', applied: true, persisted: true,
-            deliverable: true, reason: 'confirmed', revision: this.revision!, verification: this.verification!, review: this.review });
-          if (await this.checks.revision.observe(this.root, this.checks.signal) !== this.revision) {
-            this.reason = 'revision-changed';
-            throw new AttestError(ErrorCode.CONFLICT, '保存确认期间父树发生变化');
-          }
+            deliverable: false, reason: 'revision-recorded', revision: this.revision!, verification: this.verification!,
+            review: this.review }, checkRevision);
+          await checkRevision();
         },
       });
       const report: IntegrationReport = {
@@ -178,15 +188,18 @@ export class ParentIntegration {
     }
   }
 
-  private async record(parent: string, report: IntegrationReport): Promise<void> {
+  private async record(parent: string, report: IntegrationReport, beforeAppend?: () => Promise<void>): Promise<void> {
     const storage = this.runtime.storage;
     const events = await storage.load(parent);
+    const seq = EventSequence.next(events);
+    if (!Number.isSafeInteger(seq)) throw new AttestError(ErrorCode.LIMIT_EXCEEDED, '事件序号已达上限');
     const entry: SessionEvent = {
       type: 'effect', id: randomUUID(), sessionId: parent, timestamp: new Date().toISOString(),
-      seq: (events.at(-1)?.seq ?? events.length) + 1, payload: {
+      seq, payload: {
         kind: 'parent-integration', ...report, organization: this.checks.scope.authZenEvaluator?.organization ?? { source: 'local' },
       },
     };
+    if (beforeAppend) await beforeAppend();
     if (storage.append) await storage.append(parent, [...events, entry], events.length);
     else await storage.save(parent, [...events, entry]);
   }

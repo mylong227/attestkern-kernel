@@ -4,6 +4,7 @@ import { dirname, parse, resolve, sep } from 'node:path';
 import type { FileSnapshot } from '../../../contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
 import { atomicFileWriter, BoundedFileObserver } from '../../util/api/fileAccess.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { WriteOwnership } from '../../../foundation/writeOwnership.ts';
 import { Shape } from '../../../foundation/shape/shape.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
@@ -36,6 +37,7 @@ export class SnapshotFileIo {
 
   private readonly snapshotShape = Shape.objectOf({
     root: Shape.isString,
+    turnBoundary: Shape.optional(Shape.objectOf({ turnId: Shape.isString, changes: WriteOwnership.valid })),
     workspaceIdentity: Shape.optional(Shape.matching(/^[a-f0-9]{64}$/u)),
     entries: Shape.arrayOf(Shape.objectOf({
       relPath: Shape.isString,

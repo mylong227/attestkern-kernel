@@ -162,6 +162,10 @@ export class LongHorizonCoordinator {
    * @param lastFailure 写时自验证的最近失败读取器（可缺省）。
    * @returns 包装后的闸门；本会话未启用长时程协议时原样返回 `inner`。
    */
+  public checklistCommand(sessionId: string): string | undefined {
+    return this.records.get(sessionId)?.protocol.read().verifyCommand;
+  }
+
   public checklistFor(
     sessionId: string,
     inner?: CompletionGate | undefined,

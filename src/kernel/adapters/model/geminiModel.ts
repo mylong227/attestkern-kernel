@@ -58,6 +58,11 @@ export class GeminiModel implements ModelPort {
   private readonly baseUrl: string;
   /** 生效模型标识（已按「配置 > GEMINI_MODEL > 兜底」解析）。 */
   private readonly model: string;
+
+  /** 适配器名称保持不变，计费使用实际模型名。 */
+  public get billingModel(): string {
+    return this.model.replace(/^models\//u, '');
+  }
   /** 请求空闲超时装配器（与 OpenAI / Anthropic / Responses / llama.cpp 共用同一份语义）。 */
   private readonly guard: ModelRequestGuard;
   /** 端点漏发 functionCall.id 时的合成 id 分配器（M51 单一真源，实例级单调）。 */
@@ -108,7 +113,7 @@ export class GeminiModel implements ModelPort {
   public async generate(request: ModelRequest): Promise<ModelOutput> {
     const guard = this.guard.open(request);
     try {
-      const response = await fetch(this.endpoint(false), this.wire.buildRequest(request, guard, false));
+      const response = await this.guard.dispatch(() => [this.endpoint(false), this.wire.buildRequest(request, guard, false)]);
       // 响应头到达即算「有进展」：为紧随其后的响应体读取续期。
       guard?.touch();
       if (!response.ok) {
@@ -129,7 +134,7 @@ export class GeminiModel implements ModelPort {
   public async stream(request: ModelRequest, callbacks: StreamCallbacks): Promise<ModelOutput> {
     const guard = this.guard.open(request);
     try {
-      const response = await fetch(this.endpoint(true), this.wire.buildRequest(request, guard, true));
+      const response = await this.guard.dispatch(() => [this.endpoint(true), this.wire.buildRequest(request, guard, true)]);
       guard?.touch();
       if (!response.ok) {
         throw await ModelHttpErrors.from(response, `Gemini 流式请求失败`);

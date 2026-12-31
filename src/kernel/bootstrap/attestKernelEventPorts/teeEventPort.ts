@@ -1,3 +1,4 @@
+import { RequiredObserverError } from '../../../contracts/errors/requiredObserverError.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { EventPort } from "../../../contracts/ports/runtime/eventPort.ts";
 import { log } from "../../util/logger.ts";
@@ -13,7 +14,14 @@ export class TeeEventPort implements EventPort {
   public constructor(private readonly ports: readonly EventPort[]) {}
 
   public historyChanged(sessionId: string): void {
-    for (const port of this.ports) port.historyChanged?.(sessionId);
+    for (const port of this.ports) {
+      try {
+        port.historyChanged?.(sessionId);
+      } catch (error) {
+        if (error instanceof RequiredObserverError) throw error;
+        log.warn('embed.events.history_failed', { port: port.name });
+      }
+    }
   }
 
   /**
@@ -35,19 +43,23 @@ export class TeeEventPort implements EventPort {
   }
 
   /**
-   * 逐端口 flush；单端口异常只告警。
+   * 逐端口刷新。关闭时收集所有失败，常规刷新保留可选端口的告警语义。
    * @returns 无返回值。
    */
-  public async flush(): Promise<void> {
+  public async flush(checked = false): Promise<void> {
+    const failures: unknown[] = [];
     for (const port of this.ports) {
       try {
-        await port.flush?.();
+        if (port instanceof TeeEventPort) await port.flush(checked);
+        else await port.flush?.();
       } catch (error) {
+        if (checked || error instanceof RequiredObserverError) failures.push(error);
         log.warn('embed.events.flush_failed', {
           port: port.name,
           error: AttestKernelSupport.messageOf(error),
         });
       }
     }
+    if (failures.length) throw new RequiredObserverError('flush', new AggregateError(failures));
   }
 }

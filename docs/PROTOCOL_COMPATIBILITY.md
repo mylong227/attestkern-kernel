@@ -4,10 +4,10 @@
 
 ## 本次运行
 
-- 基础提交 dd1b366579ad3bd40215ce10f60931b234e52442。包含该提交之后待提交的工作树改动，以输入与运行产物摘要区分。
+- 基础提交 f4d5102fb4daf0b2b2635d09bf3349a1a0967262。包含该提交之后待提交的工作树改动，以输入与运行产物摘要区分。
 - Node v24.22.1，npm/11.19.1，本机运行器 @modelcontextprotocol/conformance 0.2.0。原基线说明保留首次生成版本 0.2.0-alpha.12。
 - 要求集 2026-07-28，SHA-256 ae2f4f6210fd729e2e318edd5bbfa31a43cee0bc608e48052fa26dbf1d939b57。
-- 构建输入 SHA-256 5c32382004abc0295e3e5627de8399a1a248f72db671a95b9b50d59b6d26898d，运行产物 SHA-256 00d6a359cc5d05b07e3ba82e1255a38ca93636d68193f5822f5b9e823405f887。
+- 构建输入 SHA-256 e32dc6f78706a79cf0d4cf374987b5a3761fc62e37c0a1cf4e2c2aa8bf2e712c，运行产物 SHA-256 09cb0a53680c5b2a6ed2d894ba25b662113d556d83a97439896571c476d72851。
 - 本地 mcpServe 开启，receipts 与 workbench 关闭。server/discover 能力键 extensions、tools。场景超时 30000 ms。官方 CLI 退出码 1，仓库基线核对通过。
 
 ## 逐方法兼容表

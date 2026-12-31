@@ -57,7 +57,7 @@ export class AnthropicModel implements ModelPort {
   public async generate(request: ModelRequest): Promise<ModelOutput> {
     const guard = this.guard.open(request);
     try {
-      const response = await fetch(this.endpoint(), this.wire.buildRequest(request, guard));
+      const response = await this.guard.dispatch(() => [this.endpoint(), this.wire.buildRequest(request, guard)]);
       // 响应头到达即算「有进展」：为紧随其后的响应体读取续期。
       guard?.touch();
       if (!response.ok) {
@@ -95,7 +95,7 @@ export class AnthropicModel implements ModelPort {
     callbacks: StreamCallbacks,
     guard: RequestStallGuard | undefined,
   ): Promise<ModelOutput> {
-    const response = await fetch(this.endpoint(), this.wire.buildRequest(request, guard));
+    const response = await this.guard.dispatch(() => [this.endpoint(), this.wire.buildRequest(request, guard)]);
     guard?.touch();
     if (!response.ok) {
       // 2026-10-03 修（审计 D1）：同 generate 路径，结构化错误让 429/5xx 可重试。

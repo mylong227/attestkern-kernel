@@ -1,3 +1,4 @@
+import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
@@ -14,11 +15,18 @@ export class ToolSubset implements ToolPort {
   /** 端口名：受限工具子集（subset）。 */
   public readonly name = 'subset';
 
+  private readonly allowed: ReadonlySet<string>;
+
   public constructor(
     private readonly inner: ToolPort,
-    private readonly allowed: ReadonlySet<string>,
+    allowed: ReadonlySet<string>,
     private readonly verificationSessionId?: string,
-  ) {}
+  ) {
+    // run_code 持有外层注册表，无法继承本次授权。所有受限视图都必须排除该入口。
+    const scoped = new Set(allowed);
+    scoped.delete(TOOL_NAMES.runCode);
+    this.allowed = scoped;
+  }
 
   /** 与缓存装饰器一样，仅透传实际验证来源。 */
   public get verificationSource(): ToolPort['verificationSource'] {

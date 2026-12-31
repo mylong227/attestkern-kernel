@@ -39,12 +39,13 @@ export class TurnCompletionGateFactory {
       const assess: NonNullable<CompletionGate['assess']> = async (sessionId, signal) => {
         signal?.throwIfAborted();
         const current = read?.(sessionId, deps.workspaceRoot);
-        const failure = (await lastFailure.call(deps.tools, sessionId)) ?? (current || !read ? undefined : await budget?.blocker(sessionId));
+        const needsLedger = read && (!current || current.state === 'not-run');
+        const failure = (await lastFailure.call(deps.tools, sessionId)) ?? (needsLedger ? await budget?.blocker(sessionId) : undefined);
         signal?.throwIfAborted();
         const blocked = Boolean(failure?.trim());
         return {
           blocker: current?.state === 'failed' && !blocked ? '[完成闸门] 写后自验证失败。' : failure,
-          verification: current !== undefined && !(blocked && current.state === 'passed') ? current : {
+          verification: current !== undefined && !(blocked && (current.state === 'passed' || current.state === 'not-run')) ? current : {
             schemaVersion: 1, source: 'legacy',
             state: blocked ? 'failed' : 'not-run',
             reason: blocked ? 'legacy-blocker' : 'no-current-evidence',

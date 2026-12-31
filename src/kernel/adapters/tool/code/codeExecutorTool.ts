@@ -2,7 +2,7 @@ import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts
 import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
-import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
+import { RECURSION_TOOL_NAMES, TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ToolTexts } from '../../../util/api/toolMessages.ts';
 import type { CodeExecutorOptions } from "./codeExecutorTool/codeExecutorOptions.ts";
 import { CodeInterpreter } from './codeInterpreter.ts';
@@ -33,7 +33,7 @@ export class CodeExecutorTool {
 
   public constructor(private readonly options: CodeExecutorOptions) {
     this.denied = new Set(
-      options.deniedTools ?? [TOOL_NAMES.rollback, TOOL_NAMES.checkpoint, TOOL_NAMES.runCode],
+      options.deniedTools ?? [TOOL_NAMES.rollback, TOOL_NAMES.checkpoint, TOOL_NAMES.runCode, ...RECURSION_TOOL_NAMES],
     );
   }
 
@@ -77,7 +77,9 @@ export class CodeExecutorTool {
         error: `run_code 不得调用治理/递归入口 "${String(inner.name)}"（请显式调用，以保留审批与台账）`,
       };
     }
-    const denied = await this.options.gate.gate(inner, context.sessionId);
+    context.signal?.throwIfAborted();
+    const denied = await this.options.gate.gate(inner, context.sessionId, context.signal);
+    context.signal?.throwIfAborted();
     if (denied !== undefined) {
       return denied;
     }

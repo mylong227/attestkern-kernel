@@ -110,7 +110,7 @@ test('程序内调用：默认拒绝 rollback / checkpoint / run_code（不进�
     },
     tools: { name: 't', list: () => [], execute: () => Promise.resolve({ callId: '', ok: true }) },
   });
-  for (const name of [TOOL_NAMES.rollback, TOOL_NAMES.checkpoint, TOOL_NAMES.runCode]) {
+  for (const name of [TOOL_NAMES.rollback, TOOL_NAMES.checkpoint, TOOL_NAMES.runCode, TOOL_NAMES.runGoal, TOOL_NAMES.runWorkflow]) {
     state.inner = { id: 'inner', name, arguments: {} };
     await tool.handle(call({ code: 'x' }), context);
     assert.equal(state.innerResult?.ok, false, name);

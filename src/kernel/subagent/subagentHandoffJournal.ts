@@ -1,4 +1,5 @@
-import { SessionEventValidator } from '../adapters/storage/api/eventHistory.ts';
+import { EventSequence } from '../../foundation/eventSequence.ts';
+import { SessionEventValidator, sessionStorageInstaller } from '../adapters/storage/api/eventHistory.ts';
 import type { SubagentHandoff } from '../../contracts/ports/subagent/subagentHandoff.ts';
 import type { SubagentExecutionPorts } from '../../contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
@@ -17,6 +18,7 @@ export class SubagentHandoffJournal {
   public readonly id = Id.id('wt');
   private readonly tree = new IntegrationTree(new BoundedFileObserver());
   private parent: Awaited<ReturnType<IntegrationTree['revision']>> | undefined;
+  private workspace: string | undefined;
   private childHead: string | undefined;
   private tools: readonly string[] = [];
   private expiresAt: string | undefined;
@@ -40,6 +42,7 @@ export class SubagentHandoffJournal {
   }
 
   public observe(worktree: Pick<Worktree, 'isolated' | 'path'>, scope: DelegatedSandbox): void {
+    this.workspace = worktree.path;
     this.initial = scope.facts('allocated');
     if (worktree.isolated !== 'worktree') return;
     try {
@@ -107,12 +110,16 @@ export class SubagentHandoffJournal {
     const saved = { ...handoff, persisted: true };
     const event: SessionEvent = {
       type: 'effect', id: Id.id('evt'), sessionId, timestamp: new Date().toISOString(),
-      seq: (result.events.at(-1)?.seq ?? result.events.length) + 1,
+      seq: EventSequence.next(result.events),
       payload: { kind: 'subagent-handoff', handoff: saved },
     };
     const events = [...result.events, event];
     const storage = this.ports.storage;
     try {
+      if (!Number.isSafeInteger(event.seq)) return unsaved;
+      if (this.workspace && !result.handoff?.persisted) {
+        await sessionStorageInstaller.transfer(storage, this.workspace, result.events);
+      }
       const append = async () => {
         // 同一存储中的子轨迹可能已存在。按恢复路径的规范形式核对 JSON 与外置附件。
         const current = await storage.load(sessionId);

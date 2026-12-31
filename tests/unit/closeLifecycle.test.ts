@@ -25,6 +25,10 @@ import type {
   ModelPort,
   ModelRequest,
 } from '../../src/contracts/ports/model/model.ts';
+import { RequiredObserverError } from '../../src/contracts/errors/requiredObserverError.ts';
+import { ReceiptObservingEventPort } from '../../src/kernel/bootstrap/attestKernelEventPorts/receiptObservingEventPort.ts';
+import { TeeEventPort } from '../../src/kernel/bootstrap/attestKernelEventPorts/teeEventPort.ts';
+import type { EventPort } from '../../src/contracts/ports/runtime/eventPort.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 
 /** 可被测试放行的假模型：generate 挂起在 gate 上，忽略取消信号（模拟慢上游）。 */
@@ -80,6 +84,7 @@ class SlowLoadStorage extends MemoryStorage {
 const buildKernel = async (
   model: ModelPort,
   storage?: InstanceType<typeof MemoryStorage>,
+  events: EventPort = new SilentEventPort(),
 ): Promise<{ kernel: AttestKernel; workspaceRoot: string }> => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-close-'));
   const kernel = await AttestKernel.create({
@@ -88,7 +93,7 @@ const buildKernel = async (
     workbench: false,
     receipts: false,
     ...(storage === undefined ? {} : { storage: storage as never }),
-    config: { effectJournal: false, auditRecords: false, events: new SilentEventPort() },
+    config: { effectJournal: false, auditRecords: false, events },
   });
   return { kernel, workspaceRoot };
 };
@@ -103,8 +108,12 @@ afterEach(() => {
 const inFlightNow = (kernel: AttestKernel): number =>
   kernel.agent.runningSessionIds().length + kernel.agent.reservedSessionIds().length;
 
-test('总关闭时限覆盖非协作资源，迟到完成不改写超时与未确认出口', async () => {
-  const { kernel, workspaceRoot } = await buildKernel(new GatedModel());
+test.each(['complete', 'required', 'generic'])('总时限耗尽后仍尝试清理，迟到结果不改写关闭报告 %s', async outcome => {
+  const flush = vi.fn(async () => {
+    if (outcome === 'required') throw new RequiredObserverError('flush', new Error('offline'));
+    if (outcome === 'generic') throw new Error('offline');
+  });
+  const { kernel, workspaceRoot } = await buildKernel(new GatedModel(), undefined, { name: 'drain', emit: () => undefined, flush });
   cleanups.push(() => rmSync(workspaceRoot, { recursive: true, force: true }));
   assert.equal(kernel.shutdownReport().state, 'open');
   await assert.rejects(kernel.close({ timeoutMs: 0 }), { code: 'INVALID_ARGUMENT' });
@@ -133,6 +142,8 @@ test('总关闭时限覆盖非协作资源，迟到完成不改写超时与未�
     const report = kernel.shutdownReport();
     assert.equal(report.state, 'partial');
     assert.equal(report.steps.lsp, 'timeout');
+    assert.equal(flush.mock.calls.length, 1);
+    assert.equal(report.steps.events, 'unconfirmed');
     assert.equal(report.auditConfirmed, false);
     pending.resolve();
     await kernel.close();
@@ -143,6 +154,46 @@ test('总关闭时限覆盖非协作资源，迟到完成不改写超时与未�
     call.mockRestore();
     await dispose();
   }
+});
+
+test('历史和刷新阶段的必需观察者错误不能被可选通知吞掉', async () => {
+  const failed = new RequiredObserverError('observe', new Error('offline'));
+  const tee = new TeeEventPort([{ name: 'required', emit: () => undefined,
+    historyChanged: () => { throw failed; }, flush: async () => Promise.reject(failed) }]);
+  assert.throws(() => tee.historyChanged('s'), failed);
+  await assert.rejects(tee.flush(), { code: 'VERIFICATION_FAILED' });
+  const receipts = new ReceiptObservingEventPort(tee, { observe: () => undefined, flush: async () => undefined });
+  await assert.rejects(receipts.flush(true), { code: 'VERIFICATION_FAILED' });
+});
+
+test('单个普通事件端口拒绝刷新也应保留原异常，不能把失败记作正常关闭', async () => {
+  const offline = new Error('offline');
+  const { kernel, workspaceRoot } = await buildKernel(new GatedModel(), undefined, {
+    name: 'ordinary', emit: () => undefined, flush: async () => Promise.reject(offline),
+  });
+  cleanups.push(() => rmSync(workspaceRoot, { recursive: true, force: true }));
+  await assert.rejects(kernel.close({ requireAudit: true }), (error: Error) =>
+    error.cause instanceof AggregateError && error.cause.errors.some((item: Error) => item.cause === offline));
+  assert.equal(kernel.shutdownReport().steps.events, 'failed');
+});
+
+test('多路事件出口逐一通知，嵌套刷新失败进入关闭报告和错误原因', async () => {
+  const flush = vi.fn(async () => undefined);
+  const historyChanged = vi.fn();
+  const failure = new Error('observer');
+  const ports = new TeeEventPort([
+    new TeeEventPort([{ name: 'fault', emit: () => undefined,
+      historyChanged: () => { throw failure; }, flush: async () => Promise.reject(failure) }]),
+    { name: 'next', emit: () => undefined, flush, historyChanged },
+  ]);
+  ports.historyChanged('s');
+  assert.deepEqual(historyChanged.mock.calls, [['s']]);
+  const { kernel, workspaceRoot } = await buildKernel(new GatedModel(), undefined, ports);
+  cleanups.push(() => rmSync(workspaceRoot, { recursive: true, force: true }));
+  await assert.rejects(kernel.close({ requireAudit: true }), (error: Error) =>
+    error.cause instanceof AggregateError && error.cause.errors.length > 0);
+  assert.equal(kernel.shutdownReport().steps.events, 'failed');
+  assert.equal(flush.mock.calls.length, 1);
 });
 
 test('未配置审计时强制关闭不能静默成功', async () => {

@@ -1,6 +1,8 @@
 /** 检查点元信息。 */
 export interface CheckpointMeta {
   readonly label: string;
+  /** 同标签交替使用两个存储槽，索引落盘后新槽才生效。 */
+  readonly alternate?: true;
   readonly ts: string;
   readonly eventCount: number;
   /** 是否包含文件级快照（可用于代码回滚）。 */

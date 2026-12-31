@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,6 +29,21 @@ test('工作区版本不接受重复后像，无法安全枚举时返回明确�
   const result = await source.inspect(root);
   assert.equal(result.reason, 'depth-limit');
   assert.equal(result.revision, undefined);
+});
+
+test('Windows 后像路径大小写等价，冲突摘要和重复路径仍然拒绝', async () => {
+  const root = workspace();
+  writeFileSync(join(root, 'Case.ts'), 'saved');
+  const source = new WorkspaceRevision();
+  const digest = createHash('sha256').update('saved').digest('hex');
+  const inspect = (pairs: [string, string][]) => source.inspect(root, undefined, new Map(pairs));
+  if (process.platform === 'win32') {
+    assert.ok((await inspect([['case.ts', digest]])).revision);
+    assert.equal((await inspect([['case.ts', 'other']])).reason, 'postimage-changed');
+    assert.equal((await inspect([['case.ts', digest], ['Case.ts', digest]])).reason, 'duplicate-postimage');
+  } else {
+    assert.equal((await inspect([['case.ts', digest]])).reason, 'unobserved-postimage');
+  }
 });
 
 test('Git 清单越界、无法解码、混入目录或依赖根为普通文件，拒绝签发版本', async () => {

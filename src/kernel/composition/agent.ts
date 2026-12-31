@@ -11,6 +11,8 @@ import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
 import { WorkspaceIdentity } from './workspaceIdentity.ts';
+import { resolve } from 'node:path';
+import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoordinator.ts';
 import { WorkspaceRevision } from '../adapters/workspace/workspaceRevision.ts';
 import { SelfVerifyPolicy } from '../adapters/tool/verify/selfVerifyPolicy.ts';
 import { VerificationBudget } from '../adapters/tool/verify/verificationBudget.ts';
@@ -70,7 +72,11 @@ export class Agent implements AgentPort {
         evaluator?.assertCurrent?.();
         RunManifestBuilder.assertOrganization(events, evaluator?.organization);
       },
-      filesChanged: sessionId => {
+      changes: sessionId => runtime.turnDiff?.changes?.(sessionId),
+      filesChanged: (sessionId, paths) => {
+        const files = WorkspaceFileCoordinator.of(sections.workspace.workspaceRoot);
+        files.invalidateReadCache();
+        for (const path of paths) files.ledger.forget(resolve(files.root, path));
         runtime.turnDiff?.invalidate(sessionId);
         runtime.tools.releaseVerification?.(sessionId);
         sections.tools.repoMapContext.invalidate(sections.workspace.workspaceRoot);

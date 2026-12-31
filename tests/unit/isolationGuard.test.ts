@@ -22,6 +22,11 @@ test('授权目录被移走且被同名目录替换后，旧证据不能继续�
     assert.equal(absent.inspect().satisfied, false);
     const guard = bind();
     assert.equal(guard.inspect().satisfied, true);
+    const nested = join(root, 'plugins', 'demo');
+    await mkdir(nested, { recursive: true });
+    assert.doesNotThrow(() => guard.assertDispatch(nested));
+    assert.throws(() => guard.assertDispatch(parent), { code: 'PERMISSION_DENIED' });
+    assert.throws(() => guard.assertDispatch(join(root, 'missing')), { code: 'PERMISSION_DENIED' });
     await rename(root, join(parent, 'former'));
     assert.equal(guard.inspect().satisfied, false);
     await mkdir(root);

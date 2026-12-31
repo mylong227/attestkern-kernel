@@ -31,7 +31,7 @@ export class SessionFork {
       if (event.seq !== undefined) previous = event.seq;
       seen.add(event.id);
       digest.update(Jcs.serialize(event)).update('\n');
-      if (event.seq === undefined || !Number.isSafeInteger(event.seq + 1) || !SessionFork.completed(event)) continue;
+      if (event.seq === undefined || !Number.isSafeInteger(event.seq + 2) || !SessionFork.completed(event)) continue;
       const turn = history.slice(start, index + 1);
       if (!SessionFork.closed(turn)) continue;
       const point = { seq: event.seq, eventId: event.id, prefixDigest: digest.copy().digest('hex') };
@@ -107,7 +107,7 @@ export class SessionFork {
     const reference = Shape.isObject(verification) ? verification['revision'] : undefined;
     const workspace = !revision || typeof reference !== 'string' ? 'unknown' : revision === reference ? 'same' : 'different';
     const { sessionId, eventId } = identity;
-    if (this.sourceSessionId === sessionId || !Number.isSafeInteger(point.seq + 1) ||
+    if (this.sourceSessionId === sessionId || !Number.isSafeInteger(point.seq + 2) ||
         this.history.some(event => event.id === eventId)) throw new AttestError(ErrorCode.CONFLICT, '分支身份冲突');
     const result = {
       sessionId, sourceSessionId: this.sourceSessionId, point, workspace,

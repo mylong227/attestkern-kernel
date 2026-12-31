@@ -114,10 +114,10 @@ export class SqliteStorage implements StoragePort {
    * @throws AttestError 存档含损坏事件或序号不连续时（`STORAGE_CORRUPT`）。
    */
   public async load(sessionId: string): Promise<readonly SessionEvent[]> {
-    return this.access(sessionId, () => this.loadCommitted(sessionId));
+    return this.access(sessionId, async () => this.loadCommitted(sessionId));
   }
 
-  private async loadCommitted(sessionId: string): Promise<readonly SessionEvent[]> {
+  private loadCommitted(sessionId: string): readonly SessionEvent[] {
     const rows = this.db
       .prepare('SELECT seq, data FROM events WHERE session_id = ? ORDER BY seq')
       .all(sessionId) as { seq: number; data: string }[];
@@ -192,10 +192,7 @@ export class SqliteStorage implements StoragePort {
       throw new AttestError(ErrorCode.INTERNAL_ERROR, `sqlite 追加前缀不符（库内=${existing?.n ?? 0}，声明=${fromCount}）`);
     }
     if (fromCount === 0) return;
-    const last = this.db.prepare('SELECT data FROM events WHERE session_id = ? AND seq = ?')
-      .get(sessionId, fromCount - 1) as { data: string } | undefined;
-    const previous = events[fromCount - 1];
-    if (last === undefined || previous === undefined || last.data !== JSON.stringify(previous)) {
+    if (SessionEventValidator.prefixRelation(events, this.loadCommitted(sessionId)) !== 'prefix') {
       throw new AttestError(ErrorCode.INTERNAL_ERROR, 'sqlite 追加前缀的链尾与会话历史不符');
     }
   }

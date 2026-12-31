@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { realpathSync, type BigIntStats } from 'node:fs';
 import { lstat, opendir, realpath } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { WorkspaceFileWalker } from '../../util/api/workspaceFiles.ts';
 import { WorkspaceGuard } from '../../util/api/workspace.ts';
 import { GitWorkspaceSnapshot } from './gitWorkspaceSnapshot.ts';
@@ -38,9 +38,10 @@ export class WorkspaceRevision {
     try {
       const root = await realpath(workspaceRoot);
       const guard = new WorkspaceGuard(root, realpathSync.native);
+      const key = (path: string) => sep === '\\' ? path.toLowerCase() : path;
       const expected = new Map<string, string>();
       for (const [name, digest] of postimages ?? []) {
-        const path = guard.resolveSafe(name);
+        const path = key(guard.resolveSafe(name));
         if (expected.has(path)) return unavailable('duplicate-postimage');
         expected.set(path, digest);
       }
@@ -59,8 +60,8 @@ export class WorkspaceRevision {
         const digest = await this.files.digest(path, stat, signal);
         if (!digest) return unavailable('unreadable-file');
         remaining -= Number(stat.size);
-        if (expected.has(path) && expected.get(path) !== digest) return unavailable('postimage-changed');
-        expected.delete(path);
+        if (expected.has(key(path)) && expected.get(key(path)) !== digest) return unavailable('postimage-changed');
+        expected.delete(key(path));
         hash.update(JSON.stringify([name, this.files.identity(stat), digest]));
       }
       if (expected.size > 0) return unavailable('unobserved-postimage');

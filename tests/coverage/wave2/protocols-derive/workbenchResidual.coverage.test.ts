@@ -140,7 +140,7 @@ describe('WorkbenchServer 路由与错误口径', () => {
     }
   });
 
-  test('存储读取失败 fail-soft；discoverSessions 失败不拖垮列表', async () => {
+  test('存储读取失败时保留直播缓存但不投影未证实的消息，扫描失败不拖垮列表', async () => {
     const hub = new WorkbenchHub();
     const server = WorkbenchServer.create({
       storage: new FailingStorage() as unknown as StoragePort,
@@ -156,8 +156,11 @@ describe('WorkbenchServer 路由与错误口径', () => {
     try {
       const state = await fetch(`${base}/api/sessions/sess-cov/state`);
       assert.equal(state.status, 200);
-      const projected = (await state.json()) as { messages: { content: string }[] };
-      assert.deepEqual(projected.messages.map((message) => message.content), ['直播']);
+      const projected = (await state.json()) as { messages: { content: string }[]; recovery: string; incomplete: boolean };
+      assert.equal(hub.eventsOf('sess-cov').some(item => item.id === 'e-live'), true);
+      assert.deepEqual(projected.messages, []);
+      assert.equal(projected.recovery, 'deferred');
+      assert.equal(projected.incomplete, true);
       const sessions = await fetch(`${base}/api/sessions`);
       assert.equal(sessions.status, 200);
       const body = (await sessions.json()) as { sessions: { sessionId: string; source: string }[] };

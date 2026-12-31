@@ -1,4 +1,4 @@
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import type { PluginUpgradeApproval } from '../../contracts/ports/plugin/pluginUpgradeApproval.ts';
 import type { PluginUpgradePreview } from '../../contracts/ports/plugin/pluginUpgradePreview.ts';
@@ -251,21 +251,18 @@ export class PluginRegistry {
       throw new AttestError(ErrorCode.CONFLICT, `插件 "${String(name)}" 当前已加载，请先卸载再移除`);
     }
     const target = this.store.directory(name);
-    if (!existsSync(target)) {
-      throw new AttestError(ErrorCode.NOT_FOUND, `未安装插件: ${String(name)}`);
-    }
     const writer = await this.store.lease(name, 'write');
     try {
       const runtime = await this.store.lease(name, 'runtime');
       try {
+        if (!existsSync(target) && !this.store.current(name) && !this.store.pending().includes(name)) {
+          throw new AttestError(ErrorCode.NOT_FOUND, `未安装插件: ${String(name)}`);
+        }
         if (expectedRelease && (this.store.pending().includes(name) || this.store.current(name)?.id !== expectedRelease)) {
           throw new AttestError(ErrorCode.CONFLICT, '组合安装的插件代次已变更，拒绝删除');
         }
         this.store.recover(name);
-        this.store.current(name);
-        if (!this.store.trust.revoke(name)) throw new AttestError(ErrorCode.CONFLICT, '插件信任记录撤销失败');
-        rmSync(target, { recursive: true, force: true });
-        this.store.forget(name);
+        this.store.remove(name);
       } finally {
         runtime.release();
       }

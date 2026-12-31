@@ -55,6 +55,7 @@ const finalModel = (): ModelPort => ({
 const toolsOf = (): ToolPort => ({
   name: 'subagent-tools',
   list: () => [
+    { name: 'run_code', description: 'code', parameters: { type: 'object', properties: {} } },
     { name: 'web_fetch', description: 'fetch', parameters: { type: 'object', properties: {} } },
     { name: 'shell.run', description: 'run', parameters: { type: 'object', properties: {} } },
   ],
@@ -199,9 +200,13 @@ test('SubagentRunner：request.delegation 优先、delegationUsage 透传；无�
     assert.equal(result.ok, true);
     assert.equal(result.depth, 1);
 
-    const anonymous = new SubagentRunner(portsOf(workspace, {}), 2);
+    const granted: string[][] = [];
+    const anonymous = new SubagentRunner(portsOf(workspace, {}), 2, names => granted.push([...names]));
     const anonymousResult = await anonymous.run({ task: '无身份子任务', parentSessionId: 'parent-5', depth: 1 });
     assert.equal(anonymousResult.ok, true);
+    await anonymous.run({ task: '显式请求', parentSessionId: 'parent-6', depth: 1, tools: ['web_fetch', 'run_code'] });
+    assert.equal(granted[0]?.includes('run_code'), false);
+    assert.deepEqual(granted[1], ['web_fetch']);
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }

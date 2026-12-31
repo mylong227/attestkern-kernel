@@ -1,28 +1,37 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { DenyApproval, MemoryStorage, MockModel, PolicySandbox } from '../../src/index.ts';
+import { TurnDiffTracker } from '../../src/kernel/core/turnDiffTracker.ts';
 import { Runtime } from '../../src/kernel/composition/runtime.ts';
 import { Agent } from '../../src/kernel/composition/agent.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 
-test('按宿主启动快照装配长任务验证，执行器只在原会话生成一次可复核的报告', async () => {
+test.each([true, false])('长任务按真实命令验证一次，有文件写入 %s', async changed => {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'agent-verification-'));
   try {
     const storage = new MemoryStorage();
+    const tracker = new TurnDiffTracker();
     const config = ConfigFactory.build({
       workspaceRoot, maxSteps: 2, events: new SilentEventPort(), storage, approvals: new DenyApproval(),
-      model: { name: 'done', generate: async () => ({ text: '已完成本次核对。' }) },
+      model: { name: 'done', generate: async () => {
+        if (changed && !tracker.hasBaseline('proof', 'index.ts')) {
+          tracker.recordBaseline('proof', 'index.ts', null);
+          await writeFile(join(workspaceRoot, 'index.ts'), 'export {};');
+          tracker.noteWrite('proof', 'index.ts', 'export {};');
+        }
+        return { text: '已完成本次核对。' };
+      } },
       sandbox: new PolicySandbox({ workspaceRoot }),
     });
     const runtime = await Runtime.createRuntime(config);
     try {
       const actual: string[] = [];
       const agent = new Agent({
-        ...runtime,
+        ...runtime, turnDiff: tracker,
         envSnapshot: { ATTESTKERN_LONG_HORIZON: '1', ATTESTKERN_LONG_HORIZON_VERIFY: 'npm test' },
         verificationRunner: {
           run: async (command, cwd, _timeout, _bytes, owner, _signal, attemptId) => {
@@ -32,13 +41,15 @@ test('按宿主启动快照装配长任务验证，执行器只在原会话生�
             assert.ok(attemptId);
             actual.push(attemptId);
             return { attemptId, output: '', timedOut: false, exitCode: 0,
-              confirmedTests: { total: 1, passed: 1, failed: 0 } };
+              confirmedTests: { total: 1, passed: 1, failed: 0, ...(changed && { coveredPaths: ['index.ts'] }) } };
           },
         },
       });
       const result = await agent.runTask('核对任务', undefined, undefined, 'proof');
       assert.equal(actual.length, 1, JSON.stringify(result.verification));
       assert.equal(result.verification?.attemptId, actual[0]);
+      assert.equal(result.verification?.state, 'passed', JSON.stringify(result.verification));
+      if (changed) assert.equal(result.verification?.completedChecks, 1);
       assert.equal(result.persisted, true);
     } finally {
       await runtime.dispose?.();

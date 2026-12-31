@@ -93,7 +93,7 @@ export class EncryptedStorage implements StoragePort {
 
   /** 合成记录键也要进入认证内容，读取后才还原所属会话。 */
   private static owner(key: string): string {
-    return /^(?:checkpoint:([A-Za-z0-9_-]{1,64}):[A-Za-z0-9_-]{1,64}|checkpoint_index:([A-Za-z0-9_-]{1,64}))$/u
+    return /^(?:checkpoint:([A-Za-z0-9_-]{1,64}):[A-Za-z0-9_-]{1,64}(?::next)?|checkpoint_index:([A-Za-z0-9_-]{1,64}))$/u
       .exec(key)?.slice(1).find((id) => id !== undefined) ?? key;
   }
 

@@ -472,6 +472,9 @@ export class WorkflowRunner {
           }
           snapshot = step.rollbackOnFailure && paths?.length
             ? await this.snapshots.capture(root, paths) : undefined;
+          if (snapshot && !snapshot.revision()) {
+            throw new AttestError(ErrorCode.CONFLICT, '无法建立完整回滚快照，已阻止写入');
+          }
           controller.signal.throwIfAborted();
           reconciling = false;
           // 在进入宿主前就标记为已投递，异常（包括同步抛出）不能证明写入未生效。
