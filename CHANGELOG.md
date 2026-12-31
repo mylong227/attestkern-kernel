@@ -1,5 +1,11 @@
 ## Unreleased
 
+### SDK-01 兼容单入口
+
+- 新增 `AttestKernel.create('mock')` 和厂商快捷串，可选工作目录与步数上限。返回六项任务操作，方法支持解构，类型由创建调用推导。没有新增包根符号或子路径。
+- 现有 `create()`、`create(options)`、构造器和旧位置参数继续可用。切换到字符串入口时，把任务附件、会话编号与取消信号放进命名选项，把 `cancel(reason, id)` 改成 `cancel(id, { reason })`。新入口的 `resume` 要求已有历史，`resumeSuspended` 要求非空决策。
+- 组合代理的 `runTask` 和 `resume` 接受按次传入的任务对象，原字符串调用继续可用。自动签证与现有导出复用同一签发逻辑。完整示例见 [API](docs/API.md)。
+
 ### MCP 服务端与 Windows 隔离验证
 
 - `AttestKernel.create({ mcpServe })` 可接入提示、资源、补全、多轮输入与工具内容映射。旧版文本后端仍可用。直接消费 `PromptPort.get` 的代码需区分字符串与消息数组，消费 `ResourcePort.read` 时先处理缺失，再按 `text` 或 `blob` 读取。末页省略 `nextCursor`。

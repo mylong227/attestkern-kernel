@@ -119,16 +119,25 @@ export class AgentSessionRuntime {
    * 释放器用**身份令牌**判定：只在本次预留仍是当前持有时删除，先结束的回合不会误清
    * 后启动回合的预留。
    * @param sessionId 会话 id。
+   * @param signal 仅绑定本次预留，进入运行阶段后仍然有效。
    * @returns 幂等释放器（回合结束/异常出口都必须调用）。
    * @throws Error 该会话已有回合在跑（或已预留）时。
    */
-  public reserve(sessionId: string): () => void {
+  public reserve(sessionId: string, signal?: AbortSignal): () => void {
     if (this.has(sessionId)) {
       throw new AttestError(ErrorCode.SESSION_BUSY, `会话 ${String(sessionId)} 已有回合在跑：不允许并发执行（事件历史会互相覆盖）`);
     }
+    if (signal !== undefined && !(signal instanceof AbortSignal)) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'signal 必须是 AbortSignal');
+    }
     const reservation: SessionReservation = { token: {}, cancel: new CancellationToken() };
+    // open 会接管同一令牌。绑定令牌而非按 id 查找，旧信号不能取消后来的回合。
+    const onAbort = (): void => reservation.cancel.cancel('user');
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener('abort', onAbort, { once: true });
     this.reservations.set(sessionId, reservation);
     return (): void => {
+      signal?.removeEventListener('abort', onAbort);
       if (this.reservations.get(sessionId) === reservation) {
         this.reservations.delete(sessionId);
       }
@@ -149,9 +158,10 @@ export class AgentSessionRuntime {
   }
 
   /** 先同步占位，让 close 和 cancel 看见等锁及读历史的回合。 */
-  public async withExecution<T>(id: string, run: () => Promise<T>): Promise<T> {
-    const release = this.reserve(id);
+  public async withExecution<T>(id: string, run: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    const release = this.reserve(id, signal);
     try {
+      this.checkReservation(id);
       return await this.rewindRegistry.exclusive(this.storage, id, () => {
         this.checkReservation(id);
         return run();

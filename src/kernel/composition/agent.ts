@@ -3,6 +3,7 @@ import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEv
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { AgentPort } from '../../contracts/ports/runtime/agent/agentPort.ts';
 import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
+import type { TaskInput } from '../../contracts/ports/runtime/agent/taskInput.ts';
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
 import type { ForkPoint } from '../../contracts/ports/runtime/agent/forkPoint.ts';
 import type { SteeringRequest } from '../../contracts/ports/runtime/agent/steeringRequest.ts';
@@ -228,7 +229,7 @@ export class Agent implements AgentPort {
   }
 
   public runTask(
-    prompt: string,
+    prompt: string | TaskInput,
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
     sessionId?: string,
@@ -238,7 +239,7 @@ export class Agent implements AgentPort {
 
   public resume(
     sessionId: string,
-    prompt: string,
+    prompt: string | TaskInput,
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
   ): Promise<AgentResult> {

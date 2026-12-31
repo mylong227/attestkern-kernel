@@ -16,6 +16,38 @@ node examples/headless.mjs    # 手动挑端口接线
 
 ### 1.1 通过 `AttestKernel.create` 接入
 
+#### 日常任务
+
+当前源码新增字符串入口，应用只导入 `AttestKernel`。旧包可使用下一节的对象入口。下例会在同一实例内续接，关闭后默认内存历史随实例释放。
+
+```js
+import { AttestKernel } from '@attestkern/kernel';
+
+const kernel = await AttestKernel.create('mock');
+try {
+  const first = await kernel.runTask('你好');
+  const next = await kernel.resume(first.sessionId, '请继续');
+  console.log(next.finalText);
+} finally {
+  await kernel.close();
+}
+```
+
+`create('mock')` 用模拟模型检查接线。`create('deepseek')` 从环境读取 `DEEPSEEK_API_KEY`，缺失时报 `NOT_CONFIGURED`。`create('ollama:qwen3:8b')` 需要本机已有可用服务和模型。只有实际请求才能确认连通性。第二个参数仅支持 `{ workspaceRoot, maxSteps }`，工作区默认是当前目录，未知选项会报 `CONFIG_ERROR`。
+
+| 操作 | 用法和边界 |
+| --- | --- |
+| `runTask(text, { sessionId, images, files, signal })` | 第二个参数可省略。不传编号则自动生成，从结果取 `sessionId`。用已有编号新建会报 `CONFLICT` |
+| `resume(id, text, { images, files, signal })` | 第三个参数可省略。新入口要求有历史，找不到会报 `NOT_FOUND`，同一会话正忙会报 `SESSION_BUSY` |
+| `resumeSuspended(id, commands)` | 仅收到 `interrupted` 和 `pendingRequests` 后提交对应决策。空列表、请求不匹配或决策不完整会报 `RESUME_INVALID` |
+| `cancel(id, { reason })` | 必须指定非空编号。第二个参数可省略，原因默认为 `user`，还可填 `timeout` 或 `shutdown`。自动编号的任务可在运行前传入 `AbortController.signal`，用 `controller.abort()` 取消 |
+| `capabilities()` | 读取状态快照。`readiness.model` 为 `mock` 或 `configured-unprobed`，不会触发收费请求 |
+| `close()` | 在 `finally` 调用。重复调用共享同一个关闭结果，关闭后再执行会报 `NOT_READY` |
+
+取消可能在入场时抛出 `CancelledError`，执行期间也可能以 `AbortError` 或 `result.aborted` 结束。收到取消或挂起时不要把已产生的文本当作任务成功。需要跨重启续接、配置审批或注入存储时使用对象入口。旧实例的 `cancel(reason, sessionId)` 仍按原参数顺序工作。
+
+#### 已有宿主与自定义配置
+
 ```js
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

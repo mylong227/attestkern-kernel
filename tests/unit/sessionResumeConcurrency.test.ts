@@ -10,6 +10,7 @@
  *  C. 槽位在成功/失败出口都被释放（失败回合不把会话永久锁死）。
  */
 import assert from 'node:assert/strict';
+import { getEventListeners } from 'node:events';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -88,6 +89,28 @@ const buildAgent = async (storage: StoragePort, model: ModelPort): Promise<Agent
   });
   return new Agent(await Runtime.createRuntime(config));
 };
+
+test('模型执行中取消只中断本轮，释放监听器后可再次使用相同会话', async () => {
+  const controller = new AbortController();
+  let calls = 0;
+  const agent = await buildAgent(new MemoryStorage(), {
+    name: 'cancel-during-model',
+    generate: async request => {
+      if (++calls === 1) {
+        assert.equal(request.signal?.aborted, false);
+        controller.abort();
+        assert.equal(request.signal?.aborted, true);
+      }
+      return { text: '完成' };
+    },
+  });
+  const id = 'active-signal';
+  await assert.rejects(agent.runTask({ prompt: '第一轮', signal: controller.signal }, undefined, undefined, id),
+    (error: unknown) => error instanceof Error && ['CancelledError', 'AbortError'].includes(error.name));
+  assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+  assert.equal((await agent.resume(id, '重新执行')).finalText, '完成');
+  assert.equal(calls, 2);
+});
 
 test('并发 resume(sameId)：恰好一路成功，另一路在第一个 await 前被拒绝且零落盘', async () => {
   const storage = new LaggingSpyStorage();

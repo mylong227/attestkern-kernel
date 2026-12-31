@@ -11,6 +11,7 @@ import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEv
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { AgentPort } from '../../contracts/ports/runtime/agent/agentPort.ts';
 import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
+import type { TaskInput } from '../../contracts/ports/runtime/agent/taskInput.ts';
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
 import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
 import type { HostEnv } from '../../contracts/ports/host/hostEnv.ts';
@@ -331,7 +332,7 @@ export class Agent implements AgentPort {
    * @returns 会话执行结果：sessionId、最终文本、步数与全部事件。
    */
   public async runTask(
-    prompt: string,
+    prompt: string | TaskInput,
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
     sessionId?: string,
@@ -339,7 +340,11 @@ export class Agent implements AgentPort {
     if (sessionId?.startsWith(HistoryBranch.PREFIX)) {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, '历史分支标识只能通过分叉创建');
     }
-    return this.continueSession({ prompt, sessionId: sessionId ?? this.bindings.ids.next('sess'), images, files, explicit: sessionId !== undefined });
+    const task: TaskInput = typeof prompt === 'string' ? { prompt, images, files } : prompt;
+    return this.continueSession({
+      prompt: task.prompt, images: task.images, files: task.files, signal: task.signal,
+      sessionId: sessionId ?? this.bindings.ids.next('sess'), explicit: sessionId !== undefined,
+    });
   }
 
   /**
@@ -352,11 +357,15 @@ export class Agent implements AgentPort {
    */
   public async resume(
     sessionId: string,
-    prompt: string,
+    prompt: string | TaskInput,
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
   ): Promise<AgentResult> {
-    return this.continueSession({ sourceId: sessionId, prompt, sessionId, images, files });
+    const task: TaskInput = typeof prompt === 'string' ? { prompt, images, files } : prompt;
+    return this.continueSession({
+      sourceId: sessionId, sessionId, requireExisting: typeof prompt !== 'string',
+      prompt: task.prompt, images: task.images, files: task.files, signal: task.signal,
+    });
   }
 
   /**
@@ -477,9 +486,8 @@ export class Agent implements AgentPort {
   }
 
   /** 先预留再读取存档。挂起恢复沿用校验时预留的槽位和同一份历史。 */
-  private async continueSession(input: {
-    readonly sourceId?: string | undefined; readonly prompt: string; readonly sessionId: string;
-    readonly images?: readonly ImageContent[] | undefined; readonly files?: readonly FileAttachment[] | undefined;
+  private async continueSession(input: TaskInput & {
+    readonly sourceId?: string | undefined; readonly sessionId: string; readonly requireExisting?: boolean;
     readonly resumes?: readonly ResumeCommand[] | undefined;
     readonly history?: readonly SessionEvent[]; readonly explicit?: boolean;
   }): Promise<AgentResult> {
@@ -496,6 +504,9 @@ export class Agent implements AgentPort {
         eventLog.hydrate(input.history);
       } else if (sourceId !== undefined) {
         const history = await this.sessions.loadHistory(sourceId);
+        if (input.requireExisting && history.length === 0) {
+          throw new AttestError(ErrorCode.NOT_FOUND, '会话不存在，请先使用 runTask 创建任务');
+        }
         // 2026-12-12 CR R4/p12-4：fork 必须**改标事件归属**。回滚日志的完整性校验要求
         // `event.sessionId === 本会话`（checkpointRollbackJournal.read）；旧实现把源会话事件
         // 原样 hydrate 进新会话，于是 fork 里做一次 rollback 写下的日志必然含「其他会话事件」
@@ -581,7 +592,7 @@ export class Agent implements AgentPort {
       });
       return pendingEffects?.length ? { ...result, pendingEffects } : result;
     }));
-    return input.history ? run() : this.sessions.withExecution(sessionId, run);
+    return input.history ? run() : this.sessions.withExecution(sessionId, run, input.signal);
   }
 
   /**

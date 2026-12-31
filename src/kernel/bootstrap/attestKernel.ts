@@ -32,6 +32,8 @@ import type { AttestKernelCapabilities } from './attestKernelTypes/attestKernelC
 import type { AttestKernelDisclosurePack } from './attestKernelTypes/attestKernelDisclosurePack.ts';
 import type { AttestKernelDisclosureSelection } from './attestKernelTypes/attestKernelDisclosureSelection.ts';
 import type { AttestKernelInput } from './attestKernelTypes/attestKernelInput.ts';
+import type { AttestKernelTasks } from './attestKernelTasks.ts';
+import { AttestConfigInput } from './attestConfigInput.ts';
 import type { AttestKernelMcpHandle } from './attestKernelTypes/attestKernelMcpHandle.ts';
 import type { AttestKernelMcpServeHandle } from './attestKernelTypes/attestKernelMcpServeHandle.ts';
 import type { AttestKernelParts } from './attestKernelTypes/attestKernelParts.ts';
@@ -42,6 +44,7 @@ import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCo
 import type { Agent } from '../composition/agent.ts';
 import { ExecutionCertificates } from '../receipts/executionCertificate/executionCertificates.ts';
 import { KernelCertificates } from './kernelCertificates.ts';
+import { KernelTaskRunner } from './kernelTaskRunner.ts';
 import { AatExporter } from '../receipts/aatExporter.ts';
 import { ConformalAatVerifier } from '../receipts/conformalAatVerifier.ts';
 import type { AatReliabilitySummary } from '../../contracts/ports/receipts/aat/aatReliabilitySummary.ts';
@@ -99,6 +102,7 @@ export class AttestKernel {
   private readonly activeChecks = new Map<string, AbortController>();
   private readonly shutdown: KernelShutdown;
   private readonly certificates: KernelCertificates;
+  private readonly tasks: KernelTaskRunner;
   /** 内核哨兵（M55，惰性单例）：随内核构造一次，uptimeMs = 内核存活时长。 */
   private sentinel: KernelSentinel | undefined;
 
@@ -119,6 +123,7 @@ export class AttestKernel {
       runtime: parts.runtime, storage: parts.storage, receipts: parts.receipts,
       certificatesDir: parts.certificatesDir, certificateSigner: parts.certificateSigner,
     }, this.shutdown);
+    this.tasks = new KernelTaskRunner(this.shutdown, this.activeChecks, this.certificates);
     this.rollback = (...args) => { this.shutdown.assertOpen(); return this.agent.rollback(...args); };
     this.previewFiles = (...args) => { this.shutdown.assertOpen(); return this.agent.previewFiles(...args); };
     this.restoreFiles = (...args) => { this.shutdown.assertOpen(); return this.agent.restoreFiles(...args); };
@@ -210,9 +215,7 @@ export class AttestKernel {
     files?: readonly FileAttachment[],
     sessionId?: string,
   ): Promise<AgentResult> {
-    this.shutdown.assertOpen();
-    if (sessionId && this.activeChecks.has(sessionId)) throw new AttestError(ErrorCode.SESSION_BUSY, '会话正在验证');
-    return this.certificates.issueCertificate(await this.agent.runTask(prompt, images, files, sessionId));
+    return this.tasks.execute(sessionId, () => this.agent.runTask(prompt, images, files, sessionId));
   }
 
   /** 续跑既有会话（委托 `Agent.resume`；开启证书时自动签发）。 */
@@ -222,9 +225,7 @@ export class AttestKernel {
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
   ): Promise<AgentResult> {
-    this.shutdown.assertOpen();
-    if (this.activeChecks.has(sessionId)) throw new AttestError(ErrorCode.SESSION_BUSY, '会话正在验证');
-    return this.certificates.issueCertificate(await this.agent.resume(sessionId, prompt, images, files));
+    return this.tasks.execute(sessionId, () => this.agent.resume(sessionId, prompt, images, files));
   }
 
   /**
@@ -241,9 +242,7 @@ export class AttestKernel {
     sessionId: string,
     commands: readonly ResumeCommand[],
   ): Promise<AgentResult> {
-    this.shutdown.assertOpen();
-    if (this.activeChecks.has(sessionId)) throw new AttestError(ErrorCode.SESSION_BUSY, '会话正在验证');
-    return this.certificates.issueCertificate(await this.agent.resumeSuspended(sessionId, commands));
+    return this.tasks.execute(sessionId, () => this.agent.resumeSuspended(sessionId, commands));
   }
 
   /** 分叉会话（委托 `Agent.fork`；开启证书时自动签发）。 */
@@ -597,12 +596,25 @@ export class AttestKernel {
   public close(options: AttestKernelCloseOptions = {}): Promise<void> {
     return this.shutdown.close(options);
   }
-  /**
-   * 一次调用装配内核的全部宿主侧能力。
-   * @param input 见 {@link AttestKernelInput}。
-   * @returns 已就绪的内核句柄。
-   */
-  public static create(input: AttestKernelInput = {}): Promise<AttestKernel> {
+
+  // 首签名为旧宿主的内联回调提供上下文类型，末签名保留 Parameters 和 ReturnType 推导。
+  /** 传宿主配置，返回完整实例。 */
+  public static create(input: AttestKernelInput): Promise<AttestKernel>;
+  /** 传 'mock' 离线体验，或传厂商预设，返回六项任务操作。 */
+  public static create(model: string, options?: Pick<AttestKernelInput, 'workspaceRoot' | 'maxSteps'>): Promise<AttestKernelTasks>;
+  /** 无参或传入宿主配置时保留完整实例及原有调用方式。 */
+  public static create(input?: AttestKernelInput): Promise<AttestKernel>;
+  public static async create(
+    input: AttestKernelInput | string = {},
+    options?: Pick<AttestKernelInput, 'workspaceRoot' | 'maxSteps'>,
+  ): Promise<AttestKernel | AttestKernelTasks> {
+    if (typeof input === 'string') {
+      const config = new AttestConfigInput().fromShortcut(input, options);
+      return attestKernelAssembler.assemble(config, parts => {
+        const kernel = new AttestKernel(parts);
+        return kernel.tasks.bind(kernel);
+      });
+    }
     return attestKernelAssembler.assemble(input, (parts) => new AttestKernel(parts));
   }
 }

@@ -251,8 +251,8 @@
         "        readonly outcome: 'succeeded' | 'failed';",
         "    }): Promise<void>;",
         "    classifyInterjection(sessionId: string, text: string): Promise<InterjectionDecision | undefined>;",
-        "    runTask(prompt: string, images?: readonly ImageContent[], files?: readonly FileAttachment[], sessionId?: string): Promise<AgentResult>;",
-        "    resume(sessionId: string, prompt: string, images?: readonly ImageContent[], files?: readonly FileAttachment[]): Promise<AgentResult>;",
+        "    runTask(prompt: string | TaskInput, images?: readonly ImageContent[], files?: readonly FileAttachment[], sessionId?: string): Promise<AgentResult>;",
+        "    resume(sessionId: string, prompt: string | TaskInput, images?: readonly ImageContent[], files?: readonly FileAttachment[]): Promise<AgentResult>;",
         "    resumeSuspended(sessionId: string, commands: readonly ResumeCommand[]): Promise<AgentResult>;",
         "    fork(sourceSessionId: string, prompt: string, images?: readonly ImageContent[], files?: readonly FileAttachment[]): Promise<AgentResult>;",
         "    eventsOf(sessionId: string): Promise<readonly SessionEvent[]>;",
@@ -636,6 +636,8 @@
         "        };",
         "    };",
         "    close(options?: AttestKernelCloseOptions): Promise<void>;",
+        "    static create(input: AttestKernelInput): Promise<AttestKernel>;",
+        "    static create(model: string, options?: Pick<AttestKernelInput, 'workspaceRoot' | 'maxSteps'>): Promise<AttestKernelTasks>;",
         "    static create(input?: AttestKernelInput): Promise<AttestKernel>;",
         "}"
       ],
@@ -870,6 +872,20 @@
         "    signSummary(): Promise<SignedReceiptSummary>;",
         "    trustStore(): Readonly<Record<string, string>>;",
         "    exportBundle(directory?: string): Promise<AttestKernelReceiptBundle>;",
+        "}"
+      ],
+      "AttestKernelTasks": [
+        "export interface AttestKernelTasks {",
+        "    runTask(prompt: string, options?: Omit<TaskInput, 'prompt'> & {",
+        "        readonly sessionId?: string;",
+        "    }): Promise<AgentResult>;",
+        "    resume(sessionId: string, prompt: string, options?: Omit<TaskInput, 'prompt'>): Promise<AgentResult>;",
+        "    resumeSuspended(sessionId: string, commands: readonly ResumeCommand[]): Promise<AgentResult>;",
+        "    cancel(sessionId: string, options?: {",
+        "        readonly reason?: 'user' | 'timeout' | 'shutdown';",
+        "    }): void;",
+        "    capabilities(): AttestKernelCapabilities;",
+        "    close(options?: AttestKernelCloseOptions): Promise<void>;",
         "}"
       ],
       "AttestKernelTelemetryOptions": [
@@ -5421,6 +5437,14 @@
         "    systemPromptDigest(): string;",
         "}"
       ],
+      "TaskInput": [
+        "export interface TaskInput {",
+        "    readonly prompt: string;",
+        "    readonly images?: readonly ImageContent[] | undefined;",
+        "    readonly files?: readonly FileAttachment[] | undefined;",
+        "    readonly signal?: AbortSignal | undefined;",
+        "}"
+      ],
       "TELEMETRY_KINDS": [
         "export declare const TELEMETRY_KINDS: readonly [\"cycle\", \"benchmark\", \"selfcheck\", \"backfill-seed\"];"
       ],
@@ -6317,8 +6341,8 @@
         "        readonly outcome: 'succeeded' | 'failed';",
         "    }): Promise<void>;",
         "    classifyInterjection(sessionId: string, text: string): Promise<InterjectionDecision | undefined>;",
-        "    runTask(prompt: string, images?: readonly ImageContent[], files?: readonly FileAttachment[], sessionId?: string): Promise<AgentResult>;",
-        "    resume(sessionId: string, prompt: string, images?: readonly ImageContent[], files?: readonly FileAttachment[]): Promise<AgentResult>;",
+        "    runTask(prompt: string | TaskInput, images?: readonly ImageContent[], files?: readonly FileAttachment[], sessionId?: string): Promise<AgentResult>;",
+        "    resume(sessionId: string, prompt: string | TaskInput, images?: readonly ImageContent[], files?: readonly FileAttachment[]): Promise<AgentResult>;",
         "    resumeSuspended(sessionId: string, commands: readonly ResumeCommand[]): Promise<AgentResult>;",
         "    fork(sourceSessionId: string, prompt: string, images?: readonly ImageContent[], files?: readonly FileAttachment[]): Promise<AgentResult>;",
         "    eventsOf(sessionId: string): Promise<readonly SessionEvent[]>;",
@@ -6650,6 +6674,8 @@
         "        };",
         "    };",
         "    close(options?: AttestKernelCloseOptions): Promise<void>;",
+        "    static create(input: AttestKernelInput): Promise<AttestKernel>;",
+        "    static create(model: string, options?: Pick<AttestKernelInput, 'workspaceRoot' | 'maxSteps'>): Promise<AttestKernelTasks>;",
         "    static create(input?: AttestKernelInput): Promise<AttestKernel>;",
         "}"
       ],
@@ -6884,6 +6910,20 @@
         "    signSummary(): Promise<SignedReceiptSummary>;",
         "    trustStore(): Readonly<Record<string, string>>;",
         "    exportBundle(directory?: string): Promise<AttestKernelReceiptBundle>;",
+        "}"
+      ],
+      "AttestKernelTasks": [
+        "export interface AttestKernelTasks {",
+        "    runTask(prompt: string, options?: Omit<TaskInput, 'prompt'> & {",
+        "        readonly sessionId?: string;",
+        "    }): Promise<AgentResult>;",
+        "    resume(sessionId: string, prompt: string, options?: Omit<TaskInput, 'prompt'>): Promise<AgentResult>;",
+        "    resumeSuspended(sessionId: string, commands: readonly ResumeCommand[]): Promise<AgentResult>;",
+        "    cancel(sessionId: string, options?: {",
+        "        readonly reason?: 'user' | 'timeout' | 'shutdown';",
+        "    }): void;",
+        "    capabilities(): AttestKernelCapabilities;",
+        "    close(options?: AttestKernelCloseOptions): Promise<void>;",
         "}"
       ],
       "AttestKernelTelemetryOptions": [
@@ -11222,6 +11262,14 @@
         "    readonly dataPlaneTruncated: boolean;",
         "    merkleRoot(): string;",
         "    systemPromptDigest(): string;",
+        "}"
+      ],
+      "TaskInput": [
+        "export interface TaskInput {",
+        "    readonly prompt: string;",
+        "    readonly images?: readonly ImageContent[] | undefined;",
+        "    readonly files?: readonly FileAttachment[] | undefined;",
+        "    readonly signal?: AbortSignal | undefined;",
         "}"
       ],
       "TELEMETRY_KINDS": [

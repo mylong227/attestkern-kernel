@@ -1531,7 +1531,7 @@
   },
   {
     "file": "src/kernel/core/agent.ts",
-    "line": 638,
+    "line": 649,
     "directive": "/* v8 ignore next 3 */",
     "target": "if (persistenceError === undefined && input.eventLog.size() !== persistedAt) {\n      persistenceError = await this.sessions.save(input.sessionId, input.eventLog.all(), persistedAt);\n    }",
     "owner": "src/kernel/core",

@@ -25,20 +25,23 @@ npm i @attestkern/kernel@alpha
 
 ## 快速开始
 
+当前源码提供只需一个导入的任务入口。字符串用法随下一版本发布。使用已发布的旧包时，零凭据示例把 `create('mock')` 换成 `create()` 即可。
+
 ```js
 import { AttestKernel } from '@attestkern/kernel';
 
-const kernel = await AttestKernel.create({
-  workspaceRoot: process.cwd(),
-  model, // 任意 ModelPort；缺省 MockModel（零凭据）
-  receipts: { persist: true }, // 可选：回执链落盘，重启续写
-  // workbench: true, // 可选：工作台 opt-in，缺省不监听端口
-});
-
-const result = await kernel.runTask('把端口改成 8787');
-console.log(result.finalText, kernel.capabilities());
-await kernel.close(); // 幂等：取消在跑回合 → 有界 drain → 关 MCP/插件/LSP → 落回执 → 关工作台
+const kernel = await AttestKernel.create('mock');
+try {
+  const result = await kernel.runTask('你好');
+  console.log(kernel.capabilities().readiness?.model, result.finalText);
+} finally {
+  await kernel.close();
+}
 ```
+
+`mock` 只用于离线检查安装和调用流程。接入真实模型时，在宿主环境设置 `DEEPSEEK_API_KEY`，将创建行换为 `const kernel = await AttestKernel.create('deepseek');`。缺少密钥会在创建时提示变量名。首次请求可能计费。
+
+字符串入口只提供 `runTask`、`resume`、`resumeSuspended`、`cancel`、`capabilities`、`close`。会话默认保存在本实例内。已有 `create()` 和 `create({ ... })` 继续返回完整实例，持久化、回执落盘和工作台等高级配置见 [API 示例](docs/API.md#11-通过-attestkernelcreate-接入)。
 
 源码开发、示例和 `npm run verify` 使用 Node.js 22.18+ LTS 或 24 LTS。仓库脚本直接执行 TypeScript。
 

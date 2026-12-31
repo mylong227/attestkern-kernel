@@ -39,6 +39,14 @@ const runConsumer = async (script: string, inspect?: (stderr: string) => void): 
   }
 };
 
+test('只导入 AttestKernel 即可完成首跑、续跑、取消和关闭，旧调用仍可用', async () => {
+  assert.deepEqual(await runConsumer('tasks.mts'), { passed: true });
+}, 100_000);
+
+test('包外 JavaScript 可零凭据运行，未知选项和缺少真实模型凭据时拒绝创建', async () => {
+  assert.deepEqual(await runConsumer('quickstart.mjs'), { passed: true });
+}, 40_000);
+
 test('包外宿主从顶层 SDK 解析配置，保留显式覆盖并拒绝非法值', async () => {
   const result = await runConsumer('config.mjs');
   assert.deepEqual(result, { defaultSteps: 0, configuredSteps: 7, explicitSteps: 0 });
