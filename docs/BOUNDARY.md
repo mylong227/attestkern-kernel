@@ -71,7 +71,7 @@ A2A 生命周期由 `kernel/composition/a2aHost.ts` 装配；协议层经单一�
 ## 4. 发布边界
 
 - **`files` 白名单**：`dist` / `native` / `defaults` / `examples` / `CHANGELOG.md` / `LICENSE` / `NOTICE` /
-  `README.md` / `docs/` 下八份文档。白名单之外的一切（含 `src/`、`tests/`、`scripts/` 与 `history/`）都不随包发布。
+  `README.md` / `docs/` 下八份手册及 `docs/modules/`、`docs/adr/`。具体范围见 [package.json](../package.json) 的 `files`。`src/`、`tests/` 和 `scripts/` 不随包发布。
 - **`prepack`**：先 `npm run build`，再跑 `scripts/exportsClosure.ts`——发布包不可能出现「导出指向不存在的文件」。
 - **`npm pack` 冒烟**：`npm pack --pack-destination .tmp` → 在**空目录** `npm install <tgz>` →
   `node examples/headless.mjs`（examples 只 import 公开入口，跑通即证明包自洽）。仓库内的

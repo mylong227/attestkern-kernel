@@ -1,6 +1,6 @@
 # 协议兼容与运行证据
 
-由 [protocolReport.ts](../scripts/protocolReport.ts) 从本地构建、实际测试与官方场景生成。重跑方法和范围见[实施记录](../history/P1_BATCH4_RESULTS.md)。
+由 [protocolReport.ts](../scripts/protocolReport.ts) 从本地构建、实际测试与官方场景生成。生成步骤及适用范围见[重建协议兼容表](API.md#重建协议兼容表)。
 
 ## 本次运行
 

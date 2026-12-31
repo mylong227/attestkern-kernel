@@ -8,14 +8,14 @@
 
 ### 内核授权、恢复与交付
 
-- 对照 [2026-12-31 审查记录](history/CR_2026-12-31.md) 修复子任务授权、审批取消、组织策略、模型预派发计费及 Worker 子目录校验。受限工具视图不再提供持有外层工具注册表的 `run_code`，普通代码执行也默认禁止启动新一轮代理。
+- 修复子任务授权、审批取消、组织策略、模型预派发计费及 Worker 子目录校验。受限工具视图不再提供持有外层工具注册表的 `run_code`，普通代码执行也默认禁止启动新一轮代理。
 - JSONL 和 SQLite 追加时校验完整历史前缀。续跑与回卷按最后一个已编号事件续编。子工作树清理前先向父存储移交并校验外置附件，失败时不声明轨迹已保存。
 - 检查点按发布顺序回滚和淘汰，仅大小写不同的标签会在写入前被拒绝。新建检查点降级为纯事件记录时保留已有文件版本。JSONL、SQLite 和内存存储在追加前拒绝重复事件、跳号和无效载荷。
 - Gemini 路由优先沿用显式资源定价，未命中时按实际型号结算。模型请求头非法时拒绝派发并保留可用预算。
 - 文件快照增加可选 `turnBoundary`，存档索引增加可选 `alternate`。检查点注册支持传入当前回合标识，变更回调会收到恢复路径。旧存档不需要迁移。旧版程序无法正确解释新备用槽，回退前应保留完整存储目录并用新版恢复所需文件。
 - 父级集成只在最终复核通过后向宿主返回可交付。存档里的 `confirmed` 说明指定版本已通过审查，`deliverable` 保持为假，不能从历史授权当前工作树。验证预算、目录、计划与环境变化都会影响最终结论。
 - 插件升级保留旧版停机写入，启用和提交前复查授权。删除中断后可继续对账。工作台读取失败返回空的待恢复视图。关闭时汇总必要出口失败，总时限耗尽后仍启动剩余清理。
-- 协议测试禁止用外部服务的结果更新仓库基线。修复项、适用范围与复核入口见[修复说明](history/CR_2026-12-31_FIXES.md)。
+- 协议测试禁止用外部服务的结果更新仓库基线。适用范围见[协议兼容表](docs/PROTOCOL_COMPATIBILITY.md)。
 
 ## 0.1.0-alpha.67 — 2026-12-30
 
@@ -23,13 +23,13 @@
 
 ### Added
 
-- **P1 第四批（R44、R45）** 新增[逐方法兼容表](docs/PROTOCOL_COMPATIBILITY.md)和运行证据。宿主可预览插件内容、权限与数据变化，批准后切换并在重启时处理未完成的操作。旧安装和自动恢复的限制见[第四批实施记录](history/P1_BATCH4_RESULTS.md)。
+- **P1 第四批（R44、R45）** 新增[逐方法兼容表](docs/PROTOCOL_COMPATIBILITY.md)和运行证据。宿主可预览插件内容、权限与数据变化，批准后切换并在重启时处理未完成的操作。旧安装和自动恢复的限制见[协议能力和插件升级](docs/API.md#协议能力和插件升级)。
 
-- **P1 第三批（R11、R16、R19）** 宿主可单独恢复指定文件、从已完成回合创建分支、查询待办和插话结果。工作台支持用 `snapshot` 整体替换历史，遇到回卷或缺口会要求重建。接入方式和旧客户端注意事项见[第三批实施记录](history/P1_BATCH3_RESULTS.md)。
+- **P1 第三批（R11、R16、R19）** 宿主可单独恢复指定文件、从已完成回合创建分支、查询待办和插话结果。工作台支持用 `snapshot` 整体替换历史，遇到回卷或缺口会要求重建。接入方式和旧客户端注意事项见[会话恢复、重连与分叉](docs/API.md#会话恢复重连与分叉)。
 
 ### Fixed
 
-- **P1 第二批（R39、R40、R41）** 可在 `authZenPolicy.organization` 绑定受信发布。审批、会话恢复、子任务交接和父级集成核对组织与版本。子工作区逐轴报告隔离证据，换根失败与复制模式限制为只读。SDK 隔离工作流的写入先保留为候选，父会话空闲后由宿主调用 `kernel.verification.integrate`。只有同一父版本完成验证和审查并保存，才能报告可交付。详见[变更、兼容性与验收](history/P1_BATCH2_RESULTS.md)。
+- **P1 第二批（R39、R40、R41）** 可在 `authZenPolicy.organization` 绑定受信发布。审批、会话恢复、子任务交接和父级集成核对组织与版本。子工作区逐轴报告隔离证据，换根失败与复制模式限制为只读。SDK 隔离工作流的写入先保留为候选，父会话空闲后由宿主调用 `kernel.verification.integrate`。只有同一父版本完成验证和审查并保存，才能报告可交付。详见[子任务交接与父级验收](docs/API.md#子任务交接与父级验收)。
 
 - 第一批交付检查按验证计划和读取版本逐项核对。工具执行结果不明时，宿主通过 `pendingEffects`、`effectStatus` 和 `await kernel.agent.reconcileEffect(...)` 对账。补报与执行共用会话锁，已知挂起请求仍须经 `resumeSuspended` 处理。压缩保留原始用户约束，窗口不足时停止。
 - 模型路由和显式 `fallbackModel` 共用预算，对工具、图片、文件和结构化输出要求显式能力声明。硬预算计入已派发未结算费用，可信宿主可用 `kernel.config.budgetDegrade?.billing` 查询和补报。原有 `costBudgetOnExceed` 字符串继续有效，硬预算可用对象指定未决容量。
@@ -927,8 +927,6 @@
 
 ### Changed
 
-- 注册 `history/PLAN-2026-11-M.md`（升级最终形态需求总览：八条终局判据 + 五批 20 条需求），
-  本轮 R28 收口轮按其执行。
 
 ## 0.1.0-alpha.48 — 2026-11-27
 
@@ -1043,8 +1041,7 @@
 ### Decision
 
 - 内部 `OmniHarnessConfig` **不做**二次嵌套合并：`config.fields` 按叶子计数，嵌套不降数量；
-  语义读面已由 `ConfigSections` 分区视图提供。记录见
-  `history/DECISION-2026-11-24-config-merge.md`。
+  语义读面已由 `ConfigSections` 分区视图提供。
 
 ## 0.1.0-alpha.41 — 2026-11-22（配置文件 schema 合并）
 
@@ -1096,7 +1093,7 @@
 - **配置**：env 读取收敛为 `KernelEnv` + `ENV` 单入口；`ConfigSections` 为 140 字段提供 7 个\n  冻结只读分区视图；`LimitEnv` 归并进 `RuntimeFlags.intEnv`；检索上下文 `ContextEnv` 改为固定默认值对象；
   删除 `OMNI_TOOL_PLAN_ORDER` 对照开关与 `OMNI_MCP_ALLOW` 别名。
 - **包结构**：应用 248 条深路径导入全部迁到 `contracts` / `adapters` / `runtime` / `protocols`\n  四个语义桶；`exports` 346 → 18（2 根 + 16 curated，深路径 0）。
-- **文档**：28 份 → 8 份活文档（−468 KB），调研/计划稿移入 `history/`。
+- **文档**：28 份 → 8 份活文档（−468 KB）。
 
 ### Breaking
 
@@ -1918,42 +1915,39 @@
   `PolicySnapshotBuilder`（策略快照哈希写入 `RunManifest.policySnapshotHash`）、`AatExporter.build/verify`、
   `kernel.exportAat(sessionId)`；`StepToolExecutor` 在门禁裁决后、执行前写 `decision`（含
   requestDigest / snapshotHash / principal）；`OmniKernel.create()` 缺省开启。判据 `tests/unit/auditAat.test.ts`
-  （7 例）+ `tests/contract/auditWiring.test.ts`；文档 [docs/AAT.md](docs/AAT.md)。
+  （7 例）+ `tests/contract/auditWiring.test.ts`。
 - **M33 CTA 上下文污点隔离**：`ContextTaint`（污点格单调 / 数据面 Merkle / 系统提示摘要）、
   `TaintAttestationBuilder`（JCS + Ed25519 签名/复核）、`StepCtaEnforcer`（执行前 step-up 校验，
   `off/shadow/enforce`）；`OmniKernel.create()` 缺省 shadow，enforce 无匹配回执即拒。判据
-  `tests/unit/contextTaint.test.ts`（3 例）+ `auditWiring.test.ts` 的 `cta-enforce`；文档 [docs/CTA.md](docs/CTA.md)。
+  `tests/unit/contextTaint.test.ts`（3 例）+ `auditWiring.test.ts` 的 `cta-enforce`。
 - **M34 效果日志**：`EffectJournal`（intent/result append-only JSONL、跨重启对账、坏行 fail-closed）、
   `StepEffectRecorder`（执行前 begin / 结果 finish）、`InterruptedToolCalls` 接 effect 解释；
-  `OmniKernel.create()` 缺省开启。判据 `tests/unit/effectJournal.test.ts`（3 例）+ 真实回合落盘断言；
-  文档 [docs/EFFECTS.md](docs/EFFECTS.md)。
+  `OmniKernel.create()` 缺省开启。判据 `tests/unit/effectJournal.test.ts`（3 例）+ 真实回合落盘断言。
 - **M35 Agent Skills 规范字段**：`Skill` / `SkillEntry` / `SkillMdCodec` 支持
   `license` / `compatibility` / `metadata` / `allowed-tools`（解析 + 序列化 + 往返）；`allowed-tools`
   仅作建议、不自动授权。判据 `tests/unit/skillMdCodec.test.ts`（6 例）。
 - **M36 AAT 单次授权**：`AuthorizationLedger`（issue/consume/持久化 usedAt，坏行 fail-closed）、
   `StepAuthorizationGate`；allow 时签发、执行前消费，失败码 `REUSED/EXPIRED/REQUEST_MISMATCH/...`
   → `policy-denial`；AAT 导出 `authorization_id` 并检出 `AUTHORIZATION_REUSED`。判据
-  `tests/unit/authorizationLedger.test.ts`（3 例）+ `auditWiring`/`auditAat` 断言；文档 [docs/AAT.md](docs/AAT.md) §5。
+  `tests/unit/authorizationLedger.test.ts`（3 例）+ `auditWiring`/`auditAat` 断言。
 - **M37 可衰减委托链**：`DelegationChain.issueRoot/attenuate/verify/verifyChain`；scope ⊆ 父、主体不变、
-  过期 ≤ 父、深度/预算不超限、Ed25519 逐跳验签。判据 `tests/unit/delegationChain.test.ts`（3 例）；
-  文档 [docs/DELEGATION.md](docs/DELEGATION.md)（明确尚未接入子代理工具门禁）。
+  过期 ≤ 父、深度/预算不超限、Ed25519 逐跳验签。判据 `tests/unit/delegationChain.test.ts`（3 例）。当时尚未接入子代理工具门禁。
 - **M38 MCP Skills 扩展**：`skills/list`（元数据）+ `skills/get`（含 instructions）；仅注入
   `SkillRegistryPort` 时声明 `io.modelcontextprotocol/skills`；`McpHttpAssembly` 从
   `runtime.config.skillRegistry` 自动注入。判据 `tests/unit/mcpSkills.test.ts`（2 例）。
 - **M39 MCP Tasks 扩展**：`McpTaskPort` + `tasks/get` / `tasks/update` / `tasks/cancel`；
   `tools/call` 对异步工具先过门禁再返回 `resultType:"task"`；仅注入时声明
-  `io.modelcontextprotocol/tasks`。判据 `tests/unit/mcpTasks.test.ts`（2 例）；文档 [docs/MCP-TASKS.md](docs/MCP-TASKS.md)。
+  `io.modelcontextprotocol/tasks`。判据 `tests/unit/mcpTasks.test.ts`（2 例）。
 - **M40 记忆治理与可靠性回执**：`MemoryGovernance`（provenance / 准入 / 墓碑补丁）；
   `FileLongTermMemory.tombstone`（recall 跳过、all/get 保留、跨重启）；`ReliabilityReports`
   （pass@1 / pass^k / passAllK / tokensPerSolved + 注入/记忆/失败分类，`EnvelopeSignature` 签名/复核）。
-  判据 `memoryGovernance.test.ts` + `reliabilityReport.test.ts`（各 2 例）；文档 [docs/MEMORY-GOVERNANCE.md](docs/MEMORY-GOVERNANCE.md)。
+  判据 `memoryGovernance.test.ts` + `reliabilityReport.test.ts`（各 2 例）。
 - **M41 CTA 的 MCP 服务端互操作**：`McpCtaPort`；`tools/call` 读 `_meta.ctxIsolation`，
   缺失/无效 → `-32602`；未注入端口零行为；`OmniKernel.create({ config: { mcpCta } })` 自动注入。
-  判据 `tests/unit/mcpCta.test.ts`（2 例）；文档 [docs/CTA.md](docs/CTA.md) §5。
+  判据 `tests/unit/mcpCta.test.ts`（2 例）。
 - **M42 委托链工具层接线**：`config.delegation` / `SubagentRequest.delegation` →
   `ToolContext.delegation`；`StepToolExecutor` 执行前按 `authority.scopes` 收窄，
-  不覆盖即 `tool.delegation.denied`（fail-closed）。判据 `tests/contract/delegationWiring.test.ts`；
-  文档 [docs/DELEGATION.md](docs/DELEGATION.md) §5。
+  不覆盖即 `tool.delegation.denied`（fail-closed）。判据 `tests/contract/delegationWiring.test.ts`。
 - **M43 边界收口**：
   - CTA 客户端：`StepToolExecutor` 把信封放入 `ToolContext.ctxIsolation`，`McpGateway` 透传，
     `McpStatelessClient`/`McpClient` 写 `_meta.ctxIsolation`；
@@ -2422,7 +2416,7 @@
 ## 0.1.0-alpha.8 — 2026-11-07
 
 > 自 v0.1.0-alpha.7 tag 以来：M19 核心循环韧性 + M20 审计交付编码 + receipts OOP
-> Phase A（审计链领域类化）。判据与复盘见 [ROADMAP.md](docs/ROADMAP.md)。
+> Phase A（审计链领域类化）。
 
 ### Added（审计交付编码：压缩 / 口令加密 / 分片，M20，2026-11-07）
 
@@ -2456,13 +2450,13 @@
 - **测试债收口**：新增 `tests/unit/loopResilience.test.ts`（9 例：LoopGuard 四检测器 /
   ToolScheduler 并行与屏障 / RetryingModel 分类与取消穿透）+ agentLoopAudit 扩 5 例
   （G/G2/H/I/J）。
-- 判据：`m19-loop-resilience`（六项事实全部机检）；复盘见 [ROADMAP.md](docs/ROADMAP.md) M19。
+- 判据：`m19-loop-resilience`（六项事实全部机检）。
 
 ## 0.1.0-alpha.7 — 2026-11-07
 
 > 自 v0.1.0-alpha.6 tag（f362434）以来的全部工作：M8 效率收口 → M9 硬化 → M10 缺口补完 →
 > M11 一次接入 → M12–M17 审计闭环 → M18 选择性披露。含 BREAKING：顶层 `AgentFactory`
-> 符号位让给 `createOmniKernel`（M11）。判据与复盘见 [ROADMAP.md](docs/ROADMAP.md)。
+> 符号位让给 `createOmniKernel`（M11）。
 
 ### Fixed（测试仪器：tamper 判据去随机化，2026-11-07）
 
@@ -2525,8 +2519,7 @@
   结构单根/无环/单父（Kahn）、图签名（无信任根如实标 `UNPROVEN_ORIGIN`）。
   多父 / 环 / 多根 / 委派哈希错位分别返回可读问题码。
 - 判据：`tests/contract/executionGraph.test.ts`（4 例）+ 属性
-  `tests/property/executionGraph.property.test.ts`（随机树/删边/加环/改事件）；
-  研究底稿 [RESEARCH-2026-11B.md](docs/RESEARCH-2026-11B.md) §8；ROADMAP `m15-execution-graph`。
+  `tests/property/executionGraph.property.test.ts`（随机树/删边/加环/改事件）。
 
 ### Added（执行证书：运行级可复核，M14，2026-11-06）
 
@@ -2537,7 +2530,7 @@
   `verifyExecutionCertificate`：绑定 `{sessionId, eventCount, eventRoot}`，可选绑定
   回执链尾 `{issuerId, receiptCount, tailHash}` 与工具面摘要；签名对 `JCS(cert)`，
   收证方凭信任根离线验签。篡改/删改/换序/跨会话/换回执尾分别返回可读问题码。
-- **研究底稿** [docs/RESEARCH-2026-11B.md](docs/RESEARCH-2026-11B.md)：问题、构造、
+- **执行证书** 记录了问题、构造、
   安全论证、10k 事件实测（建树/证书约 0.8–0.9 s，单条验证 ~0.5 ms）、明确未做
   （witness 网络 / 公共透明日志 / 零知识选择性披露）。
 - 判据：`tests/contract/executionCertificate.test.ts`（5 例）+ 属性
@@ -2551,7 +2544,7 @@
   - `tokenEstimator`：追加字符单调不减、消息列表 = 逐条之和、消息开销恒定、缓存不改变结果；
   - `rewardCoverage`：samples/verified/coverage 自洽、轮次差分可加、探针异常归不可验证；
   - `receiptsConcurrency`：异步 signer 下任意 N 并发 seq 连续/前驱成链，任意时刻摘要 = 链尾。
-- [docs/MATH.md](docs/MATH.md) 覆盖矩阵同步（新增 4 行）；SFQ 从「示例级判据」升级为属性判据，
+- 覆盖矩阵同步（新增 4 行）；SFQ 从「示例级判据」升级为属性判据，
   仍不声称 regret/偏差界的证明。
 
 ### Added（架构图谱 + 数学不变量，M12，2026-11-06）
@@ -2567,7 +2560,7 @@
   固定 seed + 失败定位到 seed/trial）；5 文件 / 20 属性覆盖 JCS（幂等/键序/良构/数字）、
   0/1 背包（与暴力枚举最优值对拍/可行性/确定性）、UCB1（冷启动/夹取/确定性/记账）、
   BM25（批量等价/词频单调/增量替换/排序）、哈希链与事件日志（确定性/前缀/水合/越界）。
-- **诚实边界**：[docs/MATH.md](docs/MATH.md) 给出覆盖矩阵与三层口径（形式证明 / 属性测试 /
+- **诚实边界**：给出覆盖矩阵与三层口径（形式证明 / 属性测试 /
   示例判据），明确「属性测试不是证明」，并列出未覆盖项（形式化验证、regret 界、浮点误差界等）。
 - 判据：ROADMAP `m12-arch-graph` / `m12-math-invariants`。
 
@@ -2676,7 +2669,7 @@
   `all()` 公开契约不变；
 - **TokenEstimator 单例共享**：容量分解器与压缩器两套并行缓存栈合一，原生下沉单一事实源
   （内存收益≈噪声，如实记录；保留理由是消冗余与口径统一）；
-- 调研底稿 [docs/RESEARCH-2026-11.md](docs/RESEARCH-2026-11.md)：静态分析与实测的偏差
+- 静态分析与实测的偏差
   诚实记录——「4-6 份转录副本」被加固后的仪器证伪大半（真值 2.04×；首版 5.1× 是首跑
   混入语料索引的仪器污染）；冷索引 3.1s 一次性成本是全程最大单项，P3 五项按
   「实测过关才做」全部不做（理由逐条在案）。公开面不变（60/60），判据 `m8-*` 五条入账。

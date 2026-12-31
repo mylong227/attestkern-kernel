@@ -1,36 +1,12 @@
 # 静态服务复核
 
-以 `df3a7f7e` 为基线。阶段 2.1 完成了盘点，运行时代码保持原样。[例外清单](../defaults/impure-static-allowlist.json)逐项列出文件、类、字段、责任方、保留原因及移除条件。类级记录的编号对应[后续任务](OPTIMIZATION_BACKLOG.md)，混合类按具名成员登记。迁移时先固定对外行为，完成相应条件后删除该条。
-
-## 机检范围与迁移进度
-
-下表保留阶段 2.1 的初始分组。2.2 已从清单移除 `BundleCodec`、`PluginLoader`、`RegistrySourcesShared` 和 `PluginStackAssembler`，2.3 移除 28 个，2.4 移除 `BootstrapTexts` 和 10 个可变字段。2.5 再移除 3 个类；2026-12-25 又迁出 `WorkerEntryUrl`、`FileReadLimit`、`SafePort` 三个入口，当时剩余 **13 个 I/O 候选类、0 个可变字段**。2.7 新增混合类检查，另核对 **0 个混合静态 I/O 例外**（2026-12-25 累计迁出 37 个类的 47 个成员为实例方法；本批续迁 7 类 8 成员，保留 5 个同签名静态薄入口委托实例）。[仓库契约](../tests/contract/impureStaticCheck.test.ts)同时核对遗漏、过时记录和候选数量，允许完成迁移后同步删除对应记录。
-
-| 接续任务 | I/O 候选类 | 可变字段 | 处理决定 |
-| --- | ---: | ---: | --- |
-| 2.2 插件 | 4 | 0 | 分离读包、加载和目录探测，保留字节解码及清单解析 |
-| 2.3 平台、启动与运行服务 | 44 | 0 | 首次迁移 28 个，后续迁出 16 个，整类例外清零 |
-| 2.4 共享状态 | 1 | 10 | 启动文案同时涉及读文件和缓存，两个条件分别核销 |
-| 2.5 审计与回执 | 3 | 0 | 分离归档写入、时钟及密钥存储，保持签发顺序和同步拒绝 |
-| 合计 | 52 | 10 | 以类或字段为单位，两列有重叠 |
+## 机检范围
 
 `npm run impure:static:check` 扫描 `src` 下的非声明 TS 文件。现有口径把只有静态方法或静态函数属性且没有实例属性的具名类，与**同一文件**的指定 Node I/O 导入或转发关联。另查所有具名类未标 `readonly` 的静态属性，排除箭头函数和函数表达式。通过仅表示候选已登记。
 
-- 原清单的 7 个目录和 15 个文件均已改为精确匹配。版本 2 要求文件、类名一致，字段还要匹配字段名。旧目录规则、空理由、空责任方、空移除条件均拒绝。类改名后原条目过时，新名称单独检查。[契约测试](../tests/contract/impureStaticCheck.test.ts)覆盖这些边界。
+[例外清单](../defaults/impure-static-allowlist.json)的 `owner` 对应[责任模块](CONVERGENCE.md#模块责任与依赖基线)。版本 2 要求文件、类名一致，字段还要匹配字段名。旧目录规则、空理由、空责任方、空移除条件均拒绝。类改名后原条目过时，新名称单独检查。[契约测试](../tests/contract/impureStaticCheck.test.ts)覆盖这些边界。
 
-## 责任归属
-
-`82df68b6` 和 `b6c05dfa` 使用相同的例外清单。按 [ADR-001 的归属规则](../scripts/lib/moduleDependencyMatrix.ts)复核后，清单的 `owner` 统一指[责任模块](CONVERGENCE.md#模块责任与依赖基线)。源码路径、类、具名成员、保留原因及移除条件均保持不变。
-
-- 2026-12-26 迁出四个整类例外。`JsonObjectFile` 与 `JsonlLines` 使用实例读取，保留缺文件和读取异常各自的处理方式。会话摘要由 [JsonlStorage](../src/kernel/adapters/storage/jsonlStorage.ts) 持有独立的 [SessionSummarySidecar](../src/kernel/adapters/storage/sessionSummarySidecar.ts)。[审计窗口读取器](../src/kernel/receipts/auditLog/auditWindowReader.ts) 使用 [JsonlTailScanner](../src/kernel/receipts/auditLog/jsonlTailScanner.ts) 分块扫描，保留残行与文件截断标记。扫描器遇到回调异常仍关闭文件。
-- 后续将 [AsyncChildProcess](../src/kernel/util/asyncChildProcess.ts) 与 [VerifyCommandRunner](../src/kernel/util/verifyCommandRunner.ts) 改为实例。验证命令由实例持有进程和定时器，Windows 终止命令完成后清理等待定时器。平台、信号和启动进程的替身通过构造器注入。
-- [SessionArchiveLayout](../src/kernel/adapters/storage/sessionArchiveLayout.ts) 归存储模块，使用实例的文件操作与时钟。运维与遥测通过[归档入口](../src/kernel/adapters/storage/api/archive.ts)复用同一布局。跨盘移动保持临时文件校验、替换、删除源文件的顺序。
-- [AtomicFileWriter](../src/kernel/util/concurrency/atomicFileWriter.ts) 通过构造器接收文件操作、平台及等待策略。默认实例只读，状态属于单次写入。[插件替换](../tests/coverage/adapters/pluginBundle.test.ts)和[补丁恢复](../tests/unit/coverageGapClosure2.test.ts)的失败测试分别使用独立实例。
-- 2026-12-26 第三批将 [ProcessTreeKiller](../src/kernel/adapters/tool/shell/processTreeKiller.ts) 改成实例，构造时接收平台、信号和命令执行器。默认实例只持有冻结的操作集合。Windows 按句柄异步终止、按 PID 同步终止，POSIX 先终止进程组，失败再尝试单进程。[平台回退测试](../tests/coverage/wave5/tools/shellInvocationAndTreeKiller.coverage.test.ts)使用替身，避免对真实 PID 发信号。
-- 2026-12-28，[例外清单](../defaults/impure-static-allowlist.json)中的整类 I/O、混合类静态 I/O 成员、可变静态字段均为 0。对应检查仍在 `npm run verify` 中执行。
-- 2026-12-25 将最后 7 个混合类 / 8 个静态 I/O 成员迁出：`PathSuggestion` 整类实例化（缓存/时钟/目录读取注入）；`PathBinaryResolver.forEnvironment`、`StagingWorkspace.create`、`WorkflowIsolation.create`、`WorkflowWriteSnapshot.capture`、`EffectJournal.open` 与合作 `LongTaskSandbox.materialize`/`initGit` 迁为实例方法或实例服务；`WorkflowIsolation.create` 改为 `WorkflowIsolationCreator.create` 实例方法；其余 5 个公开静态入口保留同签名薄委托（`PathBinaryResolver.forEnvironment` → `BinaryPathEnvironment`，`StagingWorkspace.create` → `StagingWorkspaceProvisioner`，`WorkflowWriteSnapshot.capture` → `WorkflowWriteSnapshotCapturer`，`EffectJournal.open` → `EffectJournal.load`，`LongTaskSandbox.materialize` → `LongTaskSandbox.build`），逻辑全在显式实例。重放解析仍只在 `EffectJournal` 保有唯一校验口径。复核时按 `file` 确定责任模块，按 `members` 数组长度统计；`ioMembers` 现为空。容器沙箱已复用 [SandboxCommandProbe](../src/kernel/adapters/sandbox/sandboxCommandProbe.ts)，移除 `commandOnPath`，保留服务可用性检查 `probeServer`。
-
-## 2.3 迁移结果
+## 平台与启动服务
 
 - 配置入口每次读取一份环境，校验器只解析传入值。子进程环境按启动时加载的键表筛选。[工作区信任](../src/kernel/config/workspaceTrustResolver.ts)由实例读取配置和授权记录，指纹、别名、授权失败及策略下限沿用原有判据。
 - 启动装配、Chrome、PTY、沙箱命令、原生启动器与 SDK 探测改用可注入实例。Windows 命令定位缓存跟随 CLI worker。快照读写保留读取上限和原子替换；文件工具的读取上限由工具实例的 `FileReadLimit` 检查，LSP 进程适配器同样持有实例。
@@ -39,7 +15,7 @@
 - [出站策略](../src/kernel/security/egressPolicy.ts)逐个检查解析地址，[绑定地址的传输](../src/kernel/security/pinnedFetch.ts)管理每次请求的连接代理。授权回调、超时与令牌写入由授权实例管理。风险权重经内建默认值加载器读取，审批和回执复核共用冻结的权重快照。
 - [工作树操作](../src/kernel/subagent/worktreeOps.ts)复用键控读写锁。同一进程的编排器共享仓库互斥，最后一个操作退出即移除键。目录复制失败也会清理已分配的目录。[实例隔离测试](../tests/unit/runtimeServiceIsolation.test.ts)覆盖不同来源、并行出站判定、复制失败和锁释放。
 
-### 最后四个入口的迁移
+### 隔离与维护入口
 
 | 入口 | 实例职责 | 验证 |
 | --- | --- | --- |
@@ -50,7 +26,7 @@
 
 `@attestkern/kernel/maintenance` 保留已发布的 `ServeInstance` 方法签名，由维护模块负责。内部巡检直接调用实例。只有公开入口按兼容流程退役后才可删除委托。
 
-## 2.4 共享状态
+## 共享状态
 
 | 原字段 | 归属和验证 |
 | --- | --- |
@@ -64,7 +40,7 @@
 
 清单中可变字段归零只覆盖上述扫描口径。以 `readonly` 声明的可变集合仍按下方补查范围单独复核。
 
-## 2.5 审计与回执
+## 审计与回执
 
 | 入口 | 依赖与拒绝语义 | 验收 |
 | --- | --- | --- |
@@ -75,7 +51,7 @@
 
 公开的同步复核入口仍返回原结论类型。`/receipts` 的 `AuditBundles`、`Rfc3161Verifier` 增加可构造的实例入口，`AuditPackVerifier` 的第二个构造参数可选。静态入口委托默认实例。包导出名称不变。
 
-## 2.6 实例隔离与释放
+## 实例隔离与释放
 
 | 状态归属 | 行为与验收 |
 | --- | --- |
@@ -86,7 +62,7 @@
 | [会话回卷](../tests/coverage/wave6/core/agentSessionRuntime.coverage.test.ts) | 同一工厂按存储对象共享登记表。失效回调不能注销替换后的回调，重复注销无副作用。故障仅注入当前存储对应的实例。 |
 | [公平调度](../tests/coverage/wave5/core-util/fairSessionScheduler.coverage.test.ts)与[文件协调](../tests/coverage/wave5/tools/workspaceFileCoordinator.coverage.test.ts) | 保留同一工作区跨运行实例的调度、锁和账本。首个配置在同一池内生效，独立池互不覆盖。主动释放与容量淘汰都跳过在途任务。 |
 
-## 2.7 静态成员的保留理由
+## 静态成员的保留理由
 
 | 保留项 | 判断依据 |
 | --- | --- |
@@ -105,11 +81,11 @@
 
 ## 补查范围与限制
 
-阶段 2.1 按 `tsconfig.json` 创建 TypeScript 程序，检查 3,074 个非声明源文件。沿静态成员引用的导入符号和可解析的调用签名查找文件、网络、进程和线程依赖，另查时间、随机源、模块变量及集合写入。下列结果用于安排复核，**没有加入允许清单**。接口动态分派、回调、反射和别名传递可能遗漏，也不能据此断言某条路径在运行时必然执行。
+间接读写、时钟、随机源和只读集合的内部变更需要人工复核。沿构造参数和调用路径检查状态由谁持有、何时释放，以及多个运行实例能否互相影响。
 
 ### 同时有静态和实例成员的类
 
-阶段 2.1 初查的 37 个混合类按职责列在下表。2.7 使用 TypeScript 符号解析核对运行时导入，历史 7 个类的 8 个静态成员（`ioMembers`）现已全部迁尽或降为薄委托，清单 `ioMembers` 为空；静态只读字段和纯计算不在该清单范围。匹配文件、类和成员名，类内新增成员不能沿用相邻成员的登记。方法、箭头属性、访问器和静态初始化块均检查。导入函数作为默认依赖传递也要复核，类型节点、同名局部参数和 `node:net` 的三个纯 IP 解析器排除。检查限于直接导入绑定和字面量动态导入，无法证明间接调用没有 I/O。
+同时检查类中的实例方法和静态成员。用 TypeScript 符号解析定位运行时导入，再核对间接调用和集合写入。
 
 | 范围 | 复核位置 | 后续判断 |
 | --- | --- | --- |
@@ -148,6 +124,6 @@
 | [Id](../src/kernel/util/id.ts) | 同一进程中的事件工厂共享递增序号，避免同时创建时各自从零开始。[固定时间交错生成](../tests/unit/eventFactoryIds.test.ts)的 200 个标识无重复。此项不承诺跨进程唯一。 |
 | [PluginWorkerCounters](../src/kernel/plugin/worker/pluginWorkerCounters.ts) | [加载器](../src/kernel/plugin/installedPluginLoader.ts)持有本地计数，同一宿主的监督器重启后保留累计。不同加载器不会读到彼此的数值。可选汇总端只接收事件。 |
 
-**插件指标复核**　改动前同一进程内两次导入旧入口，同名插件读数依次为 0、1、2。现在 [计数测试](../tests/coverage/wave2/plugin-media/pluginWorkerMetrics.test.ts)覆盖快照与汇总，[加载器测试](../tests/unit/pluginLoader.test.ts)验证同名插件在两个宿主各计一次、汇总增加两次。[监督器测试](../tests/coverage/wave2/plugin-media/pluginWorkerSupervisor.test.ts)通过模拟子进程验证并行隔离与崩溃重启。
+**插件指标复核**　[计数测试](../tests/coverage/wave2/plugin-media/pluginWorkerMetrics.test.ts)覆盖快照与汇总，[加载器测试](../tests/unit/pluginLoader.test.ts)验证同名插件在两个宿主各计一次、汇总增加两次。[监督器测试](../tests/coverage/wave2/plugin-media/pluginWorkerSupervisor.test.ts)通过模拟子进程验证并行隔离与崩溃重启。
 
-[旧诊断入口](../src/kernel/plugin/worker/pluginWorkerMetrics.ts)仍保留按插件名汇总的进程计数，随 5.5 评估退役。清空旧汇总不改变宿主计数，测试无需重置进程状态。
+[诊断入口](../src/kernel/plugin/worker/pluginWorkerMetrics.ts)按插件名汇总进程计数。清空汇总不改变宿主计数，测试无需重置进程状态。

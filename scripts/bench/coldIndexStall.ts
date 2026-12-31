@@ -9,8 +9,8 @@
  *      （内容签名增量复用让重建免了，但重扫/重哈希本身还是同步重活）；
  *   3. incremental（TTL 到期且单文件变更）：增量重建（变化文件才重灌词项）。
  *
- * 数据裁决口径（回填 history/RESEARCH-2026-11.md §5）：revalidate 停顿占会话单步预算
- * （热稳态 ~1ms/步）多少倍——若 ≥100× 且随文件数线性放大，分片让出值得立项；否则维持不做。
+ * 计算 revalidate 停顿与热稳态单步预算（约 1 ms）的比值。
+ * 若达到 100 倍且随文件数线性增长，再考虑分片让出。
  *
  * 运行：`node scripts/bench/coldIndexStall.ts`（需先 npm run build；零依赖，无 --expose-gc 要求）。
  */

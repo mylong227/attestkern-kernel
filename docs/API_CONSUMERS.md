@@ -30,6 +30,6 @@
 
 [模块手册](modules/README.md#仓内入口引用)给出包名、源码与构建入口的当前引用统计；[模块依赖图](ARCHITECTURE.md)记录入口数 13。
 
-## 扩展演练（不预留公开入口）
+## 三项扩展演练
 
 三项扩展演练的公开路径只保留顶层 SDK 和保留子路径可观察的能力：模型配置直接提供 `ModelPort`，因此不绑定一个私有模型注册表公开导出；工具包只通过宿主传入的 `ToolPort` 安装；问答协议保持顶层任务端口。模型注册与插件管理器的实现保留为内部模块，其行为由[模型注册单元测试](../tests/unit/modelAdapterRegistryInjection.test.ts)与[插件/协议测试](../tests/contract/sdkPackage.test.ts)直接验证。

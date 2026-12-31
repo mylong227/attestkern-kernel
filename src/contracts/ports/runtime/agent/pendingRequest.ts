@@ -3,7 +3,7 @@
  *
  * 回合因等待外部裁决（审批 / 向人提问 / 沙箱提权）而无法继续时，回合以
  * `outcome:'interrupted'` 收尾并登记全部挂起项；宿主可持久化该结果、跨进程、
- * 任意时刻经 {@link ResumeCommand} 注入结论续跑。契约见 history/PLAN-2026-12-A.md §R1。
+ * 任意时刻经 {@link ResumeCommand} 注入结论续跑。
  */
 import type { PendingRequestKind } from './pendingRequestKind.ts';
 

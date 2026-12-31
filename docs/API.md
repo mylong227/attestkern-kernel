@@ -65,7 +65,9 @@ try {
 - `await kernel.forkPoints(id)` 列出可用回合边界。把选中的完整对象传给 `await kernel.forkAt(id, point)`，用返回的 `sessionId` 单独 `resume`。原 `fork(id, prompt)` 仍会发起执行。
 - `turn_verification` 的 v1 载荷新增可选字段 `stopReason`。有实际事件的正常收敛回合也会记录边界。`converged` 只说明该回合已收敛，交付结论仍须核对验证和审查记录。读取旧记录时不能用 `phase: returned` 推断收敛。
 - `kernel.activeTurnId(id)` 取得当前回合编号。`kernel.steer(id, { turnId, messageId, text })` 同步报告接收状态。用 `await receipt.completion` 区分已应用、未消费和写入结果未知。收据只驻留在当前进程。
-- 工作台 SSE 新客户端用 `?view=snapshot`，收到 `snapshot` 先整体替换本地数据，再接收直播。收到 `resync` 需要重新读取。兼容数字游标、订阅边界与示例见[第三批实施记录](../history/P1_BATCH3_RESULTS.md)。
+- 工作台 SSE 使用 `GET /api/sessions/:id/events?view=snapshot`。收到带 `replace: true` 的 `snapshot` 时，先整体替换该会话的本地视图，再接收实时事件。回卷后新旧事件可能使用相同的序号。旧客户端使用 `Last-Event-ID` 或 `?from=` 重连时也要处理替换帧。
+- 收到 `resync` 时停止消费旧连接并重新读取，避免调用 `resume` 重试工具。若 `reason` 为 `snapshot-too-large` 且 `retryable` 为 `false`，改读 `/state`，见[示例客户端](../examples/web/public/app.js)。
+- 独立工作台依靠 `StoragePort.historyToken` 识别存档变化。外部存储未提供标记且绕开宿主写入时，应通知 `hub.historyChanged(id)`。需要读取未落盘事件的宿主应提供权威的 `sessionView`。
 
 #### 协议能力和插件升级
 
@@ -73,7 +75,9 @@ try {
 - 资源读取返回文本或 base64 字节，缺失时返回 `undefined`。提示可返回字符串或消息列表。成功工具结果可经 `toolContent` 映射为文本、图片、音频与嵌入资源。客户端在单个 POST 声明 SSE 并提供 `_meta.progressToken` 时，工具可用 `context.reportProgress?.(progress, total)` 报告进度。无进度时仍使用 JSON。
 - `inputRequired` 与 `prompts.inputRequired` 的重试状态不能跨方法使用。默认拒绝没有签名状态的回答。只为无副作用查询实现 `statelessInputKeys(name)`，仅返回允许的回答键。无状态回答无法决定工具放行。
 - 启用插件后可从 `kernel.config.pluginStack` 取得宿主句柄。`previewUpgrade` 只预检，`upgrade` 需要宿主明确批准，`applyProfile` 返回实际启用和未恢复的插件。`loadInstalled` 仅返回本次新装载项，当前名单用 `names()`。旧宿主可能没有升级方法，调用前先检查。
-- [升级示例、兼容约定与恢复步骤](../history/P1_BATCH4_RESULTS.md)说明如何绑定批准、观察切换结果和处理重启。`plugin.only` 限制启动和后续管理操作的目标。`plugin.requireCompatibility` 设为 `true` 时拒绝缺少兼容声明的插件，默认允许旧声明。裸目录和旧信任记录不能授权宿主内导入。插件 RPC 仅在管理器内登记，SDK 句柄不暴露分发入口。
+- 由宿主展示预览并取得独立批准。调用 `upgrade` 时传入同一来源、预览的 `digest`、批准到期时间 `expiresAt`（Unix 毫秒）和实际获批的 `approvedPermissions`。不能直接把新增权限当成已批准权限。见[宿主调用示例](../tests/contract/pluginUpgradeHost.test.ts)。
+- 重启时先按[升级日志](../src/kernel/plugin/pluginReleaseStore.ts)核对目录、版本和授权。新版健康检查失败时只恢复仍获授权的旧版。遇到证据冲突、无法确认旧实例已停机或旧宿主无法识别权限记录时，保持停用并保留日志。提交后中断只需完成清理，见[恢复用例](../tests/unit/pluginUpgradeRecovery.test.ts)。
+- `plugin.only` 限制启动和后续管理操作的目标。`plugin.requireCompatibility` 设为 `true` 时拒绝缺少兼容声明的插件，默认允许旧声明。裸目录和旧信任记录不能授权宿主内导入。插件 RPC 仅在管理器内登记，SDK 句柄不暴露分发入口。
 
 #### 受控验证与异常恢复
 
@@ -145,7 +149,7 @@ if (child?.changes.state === 'complete' && child.release === 'released') {
 
 上例中的 `reviewer`、`dependentFiles` 和发布逻辑由宿主提供。按依赖顺序列出任务，用工作区相对路径补充受影响的文件。回调应审查实际应用后的版本，返回完整的 [审查结果](../src/contracts/ports/runtime/completionGate/integrationRequest.ts)，绑定本次 `revision`、`coverageId` 和 `patchId`。布尔值无法证明完成审查。运行前启用父级验证计划及结构化结果采集。集成按路径重新审批并从父级验证额度扣减。
 
-读取不到交接时返回 `undefined`。无效输入、版本冲突、重复提交或能力未配置等情况可能抛出 `AttestError`。若收到 `applied: true` 且 `deliverable: false`，父文件已变动，检查 `reason`、`verification`、`recovery` 和最新父事件。保存失败时以实际文件和最后一条可信记录为准，禁止自动重放或覆盖工作区。详见[第二批验收](../history/P1_BATCH2_RESULTS.md)。
+读取不到交接时返回 `undefined`。无效输入、版本冲突、重复提交或能力未配置等情况可能抛出 `AttestError`。若收到 `applied: true` 且 `deliverable: false`，父文件已变动，检查 `reason`、`verification`、`recovery` 和最新父事件。保存失败时以实际文件和最后一条可信记录为准，禁止自动重放或覆盖工作区。若状态为 `pending`，先查父事件、验证账本和当前文件。`recovery` 指向的原候选补丁只能用于核对或重建，不能当作撤销补丁。冲突后改用新基线时须重新审批。
 
 #### 宿主调度
 
@@ -356,7 +360,7 @@ assistant/system 输出，显式 opt-in 的工具/助手来源事实统一标 `u
 `ConformanceBaselineGuard.compare(baseline, observation)` 核对要求集和全部必需计分项。
 实跑还按场景核对检查 ID 及出现次数，避免遗漏成功项。
 `npm run conformance:run` 启动当前内核的真实 MCP Streamable HTTP 端点（也可用 `--url=` 指向外部
-端点），调用精确钉住的 `@modelcontextprotocol/conformance@0.2.0-alpha.12`，按
+端点），使用 [`package.json`](../package.json) 指定版本的 `@modelcontextprotocol/conformance`，按
 `--requirements 2026-07-28` 跑官方冻结 server 要求集；runner 只合并该清单内场景的 `checks.json`，
 把 `not_scored` 扩展/待定场景排除出判分。要求集哈希是官方
 `requirements/2026-07-28.yaml` 的 SHA-256，基线保存在 `defaults/conformance-baseline.json`；
@@ -364,10 +368,19 @@ assistant/system 输出，显式 opt-in 的工具/助手来源事实统一标 `u
 
 `ConformanceProjection.project(...)` 把官方 `checks.json`（`SUCCESS`→通过、`FAILURE`/`WARNING`→失败、
 `INFO`/`SKIPPED` 不计分）投影成观察。未知状态报错，同一 ID 任一次失败即失败。
-`npm run conformance:gate -- <checks.json> <baseline.json>` 复核离线产物。当前基线登记的已知失败
-来自通用内核默认不注入 conformance 专用诊断工具、prompts/resources 可选后端与 completion 端点；
-任一已知失败转通过都会触发 stale-baseline 失败，必须显式更新基线并审阅。续签基线用
-`node scripts/conformanceRun.ts --update-baseline`，输出目录默认临时清理，传 `--output-dir` 可留存原始产物。
+`npm run conformance:gate -- <checks.json> <baseline.json>` 复核离线产物。[当前基线](../defaults/conformance-baseline.json)的 `expectedFailures` 为空。要求集或计分项变化时逐项审阅差异。只有本地运行结果可以通过 `node scripts/conformanceRun.ts --update-baseline` 更新基线。
+
+#### 重建协议兼容表
+
+在同一工作区和临时目录环境下执行以下命令。将 `$output` 设为工程外的输出目录，`$runDirectory` 设为本次命令打印的 `run-…` 子目录完整路径。
+
+```powershell
+npm.cmd run build
+npm.cmd run conformance:run -- --output-dir=$output
+node scripts/protocolReport.ts $runDirectory
+```
+
+[报告生成器](../scripts/protocolReport.ts)核对构建输入、运行证据和基线后覆盖[协议兼容表](PROTOCOL_COMPATIBILITY.md)。输入变化后重新构建。使用外部 `--url` 得到的结果不能用于这份报告。生成报告不会更新基线，原始输出留在工程外。
 
 ### 真实 Rekor 只读条目离线复核（P0-A 验收判据第 2 条，`/receipts`）
 

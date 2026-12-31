@@ -147,8 +147,6 @@ npm run sandbox:canary  # 真实沙箱 canary（无 docker 时明确 SKIP）
 | [公开入口](docs/API_CONSUMERS.md) · [协议兼容](docs/PROTOCOL_COMPATIBILITY.md) | 接口使用与退役记录、协议支持范围 |
 | [性能基线](docs/PERFORMANCE_BASELINE.md) · [优化待办](docs/OPTIMIZATION_BACKLOG.md) | 性能对照、后续工作与验收条件 |
 
-历史记录见[第一阶段修复与验收](history/REMEDIATION_RESULTS.md)、[P1 四批设计与实施](history/p1/README.md)、[alpha.67 发布后审查](history/CR_2026-12-31.md)及[修复说明](history/CR_2026-12-31_FIXES.md)。
-
 ## 与宿主应用的关系
 
 ```text

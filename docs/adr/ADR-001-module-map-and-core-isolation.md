@@ -57,7 +57,7 @@
 
 [环境入口](../../src/kernel/config/kernelEnv.ts)和[子进程环境](../../src/kernel/config/childProcessEnvironment.ts)仍按规则 8 使用唯一环境读取点。扫描时两者组成 `environment`，将[共享配置定义](../../src/kernel/config/schema)计入 `config-schema`。原先将这两组文件与创建完整运行时的组合根合并，会把读取基础配置也算作调用组合根。两组文件仍计入全部图，现额外拒绝它们对装配层和能力模块的任何反向引用，包括类型引用。配置启动代码使用环境入口、配置切片与出站字段定义。其余历史调用继续按文件核对。
 
-工作流和子代理从[子代执行端口](../../src/contracts/ports/subagent/subagentExecutionPorts.ts)取得工厂，只有[组合层](../../src/kernel/composition/subagentRuntimeFactory.ts)接触子代安装清单。工作台的独立宿主向完整宿主提供共用资源，依赖方向不再返回完整宿主。文件图与模块图均检查运行时边、合并类型后的边，文件自引用也会阻止更新快照。迁移结果见[拆环复核](../CONVERGENCE.md#63-拆环复核)。
+工作流和子代理从[子代执行端口](../../src/contracts/ports/subagent/subagentExecutionPorts.ts)取得工厂，只有[组合层](../../src/kernel/composition/subagentRuntimeFactory.ts)接触子代安装清单。工作台的独立宿主向完整宿主提供共用资源，依赖方向不再返回完整宿主。文件图与模块图均检查运行时边、合并类型后的边，文件自引用也会阻止更新快照。当前依赖见[模块依赖矩阵](../ARCHITECTURE.md#模块依赖矩阵)。
 
 ## 仓内模块入口
 
