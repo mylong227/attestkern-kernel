@@ -27,7 +27,7 @@ contracts   src/contracts      端口、类型和错误契约
 `import type` 只计类型边。当前编译设置会保留 `import { type T }` 的空导入，所以它同时计入运行时图。
 文件图和模块图均检查运行时依赖及合并类型后的全部依赖。文件自引用、循环、跨层违规和核心对能力实现的引用必须为零。
 历史引用按文件和类型比对，成环依赖按图及有向模块对比对。任何新增违规都会使检查和快照更新以退出码 1 结束。
-具体归属与移除条件见 [ADR-001](adr/ADR-001-module-map-and-core-isolation.md#阶段-32-的模块检查)。
+具体归属与移除条件见 [ADR-001](adr/ADR-001-module-map-and-core-isolation.md#模块检查)。
 
 ## 1.1 横切入口
 

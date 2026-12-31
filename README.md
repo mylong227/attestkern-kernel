@@ -143,9 +143,7 @@ npm run sandbox:canary  # 真实沙箱 canary（无 docker 时明确 SKIP）
 | [CONVERGENCE](docs/CONVERGENCE.md) | 防漂移预算、结构规则、迁移顺序 |
 | [RELEASE](docs/RELEASE.md) | 版本与发布流程 |
 | [模块手册](docs/modules/README.md) · [架构决策](docs/adr/README.md) | 各模块的职责、入口和设计依据 |
-| [配置归属](docs/CONFIG_OWNERSHIP.md) · [静态服务复核](docs/STATIC_REVIEW.md) | 配置读取路径、共享状态与例外 |
-| [公开入口](docs/API_CONSUMERS.md) · [协议兼容](docs/PROTOCOL_COMPATIBILITY.md) | 接口使用与退役记录、协议支持范围 |
-| [性能基线](docs/PERFORMANCE_BASELINE.md) · [优化待办](docs/OPTIMIZATION_BACKLOG.md) | 性能对照、后续工作与验收条件 |
+| [配置归属](docs/CONFIG_OWNERSHIP.md) | 配置字段、默认值来源与读取路径 |
 
 ## 与宿主应用的关系
 

@@ -5,7 +5,7 @@ description: AttestKernel 项目代码标准（架构边界、依赖注入、配
 
 # AttestKernel 项目代码标准（v1.1，2026-12-19 文档复核）
 
-> **效力**：这是项目级强制标准，是代码评审的拒绝依据；`AGENTS.md` 是它的同步摘要。用户级 `universal-coding-standard` 的通用原则继续适用；同一主题冲突时以本文件为准。规范来自《ARCHITECTURE_OPTIMIZATION_PLAN_2026-12.md》的架构决定，规则本身自包含。模块名称按职责划分。`foundation` 位于 `src/foundation`，`runtime-core` 对应 `src/kernel/core`。配置切片和模块清单已经接入启动层。按[模块手册](../../../docs/modules/README.md)查实际入口，禁止把逻辑名称拼成导入路径或伪造空层。
+> **效力**：这是项目级强制标准，是代码评审的拒绝依据；`AGENTS.md` 是它的同步摘要。用户级 `universal-coding-standard` 的通用原则继续适用；同一主题冲突时以本文件为准。模块名称按职责划分。`foundation` 位于 `src/foundation`，`runtime-core` 对应 `src/kernel/core`。配置切片和模块清单已经接入启动层。按[模块手册](../../../docs/modules/README.md)查实际入口，禁止把逻辑名称拼成导入路径或伪造空层。
 >
 > **适用范围**：`src/**`、`scripts/**`、`tests/**`、`defaults/**` 的结构与配置声明，以及文档内可执行代码示例。**新代码和本次改动必须达标；既有代码的违规是迁移债务，不能作为新增违规的理由。** 修改旧代码时不要顺手大重建；本次触及的职责边界不得继续恶化。
 >
@@ -180,7 +180,7 @@ description: AttestKernel 项目代码标准（架构边界、依赖注入、配
 
 ## 8. 生效方式与当前执行状态
 
-- 本文件位于 `.agents/skills/coding-style/SKILL.md`，`name: coding-style` 是已注册项目 skill；根 `AGENTS.md` 是同步摘要；`defaults/skills/harness-core.json` 的 `attestkern-coding-standard` 随包/skill 语料同步本标准的精简版。三者语义一致；详细案例看本项目架构优化报告/后续 ADR。
+- 本文件位于 `.agents/skills/coding-style/SKILL.md`，`name: coding-style` 是已注册项目 skill；根 `AGENTS.md` 是同步摘要；`defaults/skills/harness-core.json` 的 `attestkern-coding-standard` 随包/skill 语料同步本标准的精简版。三者语义一致；架构决策见 [ADR](../../../docs/adr/README.md)。
 - **现在即生效的规则**（新代码/评审必须执行）：§1–§7。即使某个新架构检查还没写进自动门禁，评审也应按本 skill 拒绝新违规；禁止以“现有 gate 没报”为理由新增核心→实现依赖、静态 I/O 服务、无主配置、内部 wildcard 导出或第二套默认。
 - `arch:check` 检查模块边界、内部路径和含类型的环，`api:check` 核对稳定签名与通配转发，`config:consumer:check` 核对归属和已迁字段读取点，`impure:static:check` 检查静态例外。间接 I/O、只读集合内部写入、宿主实际执行和真实扩展改动范围仍需行为测试与评审。
 

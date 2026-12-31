@@ -1,5 +1,5 @@
 /**
- * 在新进程中采一份单步回合和工作区索引样本。运行方式见 docs/PERFORMANCE_BASELINE.md。
+ * 在新进程中采一份单步回合和工作区索引样本。运行 `node --expose-gc scripts/bench/runtimeSample.ts <dist 绝对路径>`。
  * 从指定构建目录动态加载，避免静态导入提前预热待测 SDK。
  */
 import assert from 'node:assert/strict';

@@ -2,12 +2,12 @@
 
 - 状态：Accepted（2026-12-19）
 - 决策者：架构负责人（审计/安全 owner 复审）
-- 关联：ARCHITECTURE_OPTIMIZATION_PLAN_2026-12.md §14.2 任务10、§8.1、§9.2 可选 ADR-006、§9.5；AGENTS.md §5
+- 关联：[AGENTS.md](../../AGENTS.md) §5
 - 取代：无
 
 ## Context
 
-阶段 3–4 要把 audit-receipts、policy-safety 等从 core 的直接 import 改为端口注入。这里的安全风险最高：现有系统依赖 append-only 事件日志、单 issuer/连续 seq/前哈希链/JCS/签名/锚定字节一致、tool_call/tool_result 配对、压缩确定性、以及审批/沙箱/能力的同步 fail-closed 裁决。若把这些观察者改成异步 fire-and-forget 或可选失败，会在“解耦”名义下引入 fail-open 与顺序漂移。
+core 通过端口调用 audit-receipts 和 policy-safety。这里的安全风险最高：现有系统依赖 append-only 事件日志、单 issuer/连续 seq/前哈希链/JCS/签名/锚定字节一致、tool_call/tool_result 配对、压缩确定性、以及审批/沙箱/能力的同步 fail-closed 裁决。若把这些观察者改成异步 fire-and-forget 或可选失败，会在“解耦”名义下引入 fail-open 与顺序漂移。
 
 ## Decision
 

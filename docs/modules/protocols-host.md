@@ -22,7 +22,7 @@ MCP 用 SDK 客户端连服务端，A2A 通过本机 HTTP 核对任务恢复和�
 
 ## 测试
 
-检查协议输入、事件序列及宿主恢复时的会话互斥。[包外问答协议演练](../API_CONSUMERS.md#三项扩展演练)验证 RPC 方法注册、权限拒绝和卸载回收。
+检查协议输入、事件序列及宿主恢复时的会话互斥。通过包外宿主验证 RPC 方法注册、权限拒绝和卸载回收。
 
 ```sh
 npm test -- tests/contract/a2aProtocolContract.test.ts tests/unit/agUiConformanceVerifier.test.ts tests/contract/hostIntegrationExamples.test.ts tests/contract/sdkPackage.test.ts tests/integration/mcpTasksKernel.test.ts tests/integration/latestProtocolKernel.test.ts tests/contract/aguiServeWiring.test.ts tests/integration/acpStdioKernel.test.ts tests/contract/workbenchBridge.test.ts tests/unit/moduleDependencyMatrix.test.ts

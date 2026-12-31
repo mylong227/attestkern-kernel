@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "note": "静态服务复核见 docs/STATIC_REVIEW.md。每项仅覆盖当前文件中的指定类、具名静态成员或字段。既有混合类按成员登记并列出移除条件，迁移后删除条目。",
+  "note": "静态服务规则见 docs/adr/ADR-003-static-rules-and-state-ownership.md。每项仅覆盖当前文件中的指定类、具名静态成员或字段。既有混合类按成员登记并列出移除条件，迁移后删除条目。",
   "ioClasses": [],
   "ioMembers": [],
   "mutableFields": []

@@ -1,6 +1,6 @@
 # 收敛基线
 
-运行 `npm run drift:check` 查看当前实测值、上限和超限项。风险指标由 `defaults/convergence-budget.json` 管理，只降不升。源码、脚本与文档体量仅供观察，不参与失败判定或预算写回。旧版迁移台账与额度说明见 [ADR-005](adr/ADR-005-gates-tests-and-budget-migration.md)。
+运行 `npm run drift:check` 查看当前实测值、上限和超限项。风险指标由 `defaults/convergence-budget.json` 管理，只降不升。源码、脚本与文档体量仅供观察，不参与失败判定或预算写回。门禁依据见 [ADR-005](adr/ADR-005-gates-tests-and-budget-migration.md)。
 
 ## 结构约束
 
@@ -44,9 +44,9 @@
 | 模块内部实现 | 该模块主责岗位 | [模块手册](modules/README.md)中的不变量、失败路径及模块测试 |
 | 跨模块端口或公开入口 | 提供方与受影响的消费方共同复核。共享契约由端口消费方牵头，通用包入口由架构负责人复核 | 对照调用点、类型和可观察行为，附[接口变更记录](#接口变更记录)及消费者契约 |
 | 审批、权限、签发或必需观察者 | 相关模块另请安全策略或审计维护者复核 | 缺依赖时拒绝、失败传播和执行顺序。涉及回执时核对规范字节与锚定 |
-| 提供方、工具或协议扩展 | 对应能力维护者与安装方 | 按[三项扩展演练](API_CONSUMERS.md#三项扩展演练)核对安装、隔离、拒绝、清理及实际改动范围 |
+| 提供方、工具或协议扩展 | 对应能力维护者与安装方 | 核对安装、隔离、拒绝、清理及实际改动范围 |
 
-架构负责人每次发版前复核[依赖存量](../scripts/module-dependencies.baseline.txt)、[静态例外](STATIC_REVIEW.md)、[配置兼容项](CONFIG_OWNERSHIP.md)及[性能与行为趋势](PERFORMANCE_BASELINE.md)。在发布评审中列出本次清除项、继续保留的理由、责任人及下一次复核或删除条件。
+架构负责人每次发版前复核[依赖存量](../scripts/module-dependencies.baseline.txt)、[静态例外](../defaults/impure-static-allowlist.json)、[配置兼容项](CONFIG_OWNERSHIP.md)及性能与行为变化。在发布评审中列出本次清除项、继续保留的理由、责任人及下一次复核或删除条件。
 
 ## 接口变更记录
 
@@ -69,10 +69,6 @@
 | 测试 | `tests.sourceText`、`tests.v8Ignores`、`tests.v8IgnoreUnindexed` | 源码文本测试、覆盖率豁免及无效索引。每条指令按 [ADR-008](adr/ADR-008-coverage-evidence.md) 复核 |
 | 验证 | `verify.gates`、`verify.checks` | 验证阶段和实际执行的检查 |
 | 可达性 | `reach.indexUnreachableLines` | 从顶层入口不可达的代码，另见[接线说明](WIRING.md) |
-
-## 阶段 6.3 架构验收
-
-复核[模块边界](ARCHITECTURE.md)、[配置归属](CONFIG_OWNERSHIP.md)、[共享状态](STATIC_REVIEW.md#隐藏状态)和[公开接口](API_CONSUMERS.md)。检查模型、工具、协议扩展是否能通过现有端口安装，并用实际功能变更对照[性能基线](PERFORMANCE_BASELINE.md)。[后续工作](OPTIMIZATION_BACKLOG.md#后续工作)列出了尚需补齐的证据。
 
 ## 验收
 

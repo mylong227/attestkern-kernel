@@ -71,7 +71,7 @@ try {
 
 #### 协议能力和插件升级
 
-- [逐方法兼容表](PROTOCOL_COMPATIBILITY.md)分别列出 MCP、ACP、A2A、AG-UI 和工作台的支持条件、错误及对应测试。`AttestKernel.create({ mcpServe })` 和 `McpHttpAssembly.create` 可显式注入 `resources`、`prompts`、`completions`。没有对应后端时发现结果不声明能力，调用返回 `-32601`。
+- 按[生成步骤](#重建协议兼容表)可查看 MCP、ACP、A2A、AG-UI 和工作台的支持条件、错误及对应测试。`AttestKernel.create({ mcpServe })` 和 `McpHttpAssembly.create` 可显式注入 `resources`、`prompts`、`completions`。没有对应后端时发现结果不声明能力，调用返回 `-32601`。
 - 资源读取返回文本或 base64 字节，缺失时返回 `undefined`。提示可返回字符串或消息列表。成功工具结果可经 `toolContent` 映射为文本、图片、音频与嵌入资源。客户端在单个 POST 声明 SSE 并提供 `_meta.progressToken` 时，工具可用 `context.reportProgress?.(progress, total)` 报告进度。无进度时仍使用 JSON。
 - `inputRequired` 与 `prompts.inputRequired` 的重试状态不能跨方法使用。默认拒绝没有签名状态的回答。只为无副作用查询实现 `statelessInputKeys(name)`，仅返回允许的回答键。无状态回答无法决定工具放行。
 - 启用插件后可从 `kernel.config.pluginStack` 取得宿主句柄。`previewUpgrade` 只预检，`upgrade` 需要宿主明确批准，`applyProfile` 返回实际启用和未恢复的插件。`loadInstalled` 仅返回本次新装载项，当前名单用 `names()`。旧宿主可能没有升级方法，调用前先检查。
@@ -380,7 +380,7 @@ npm.cmd run conformance:run -- --output-dir=$output
 node scripts/protocolReport.ts $runDirectory
 ```
 
-[报告生成器](../scripts/protocolReport.ts)核对构建输入、运行证据和基线后覆盖[协议兼容表](PROTOCOL_COMPATIBILITY.md)。输入变化后重新构建。使用外部 `--url` 得到的结果不能用于这份报告。生成报告不会更新基线，原始输出留在工程外。
+[报告生成器](../scripts/protocolReport.ts)核对构建输入、运行证据和基线后，将结果写入 `docs/PROTOCOL_COMPATIBILITY.md`。该报告按需生成。输入变化后重新构建。使用外部 `--url` 得到的结果不能用于这份报告。生成报告不会更新基线，原始输出留在工程外。
 
 ### 真实 Rekor 只读条目离线复核（P0-A 验收判据第 2 条，`/receipts`）
 
