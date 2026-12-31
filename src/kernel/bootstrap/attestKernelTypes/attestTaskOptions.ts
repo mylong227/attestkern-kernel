@@ -8,6 +8,7 @@ import type { AttestKernelInput } from './attestKernelInput.ts';
 export interface AttestTaskOptions extends Pick<AttestKernelInput, 'workspaceRoot' | 'maxSteps'> {
   readonly storage?: 'memory' | 'jsonl' | 'sqlite';
   readonly onEvent?: (event: Readonly<{
+    source: 'live' | 'transient';
     sessionId: string;
     type: SessionEvent['type'] | 'text_delta' | 'stream_reset';
     seq?: number;

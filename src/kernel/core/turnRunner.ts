@@ -73,6 +73,12 @@ export class TurnRunner {
 
   /** 本回合已上报的 token：只读 `StepRunner` 的账本（主请求 / 续写 / 兜底 / 辅助 / 失败调用同源入账，不另加逐步累加；usage 缺失的调用不计，绝不臆造）。 */
   private get spentTokens(): number { return this.stepRunner.measuredTokensOfTurn ?? 0; }
+  private stoppedSteps = 0;
+
+  /** 异常出口与正常结果共用已计量的用量，不从旧事件推算本轮进度。 */
+  public get interruptedProgress(): { readonly steps: number; readonly usageTokens: number } {
+    return { steps: this.stoppedSteps, usageTokens: this.spentTokens };
+  }
 
   /** 步数上限。 */
   private readonly maxSteps: number;
@@ -178,6 +184,7 @@ export class TurnRunner {
     try {
       return await this.completeTurn({ ...context, verificationTurnId: this.recorder.verificationTurnId }, progress, workflow);
     } catch (error) {
+      this.stoppedSteps = progress.steps;
       this.recorder.turnVerification({
         schemaVersion: 1, phase: 'exception', verificationState: 'unverified',
         changes: this.turnDiff?.changes?.(context.sessionId) ?? null,

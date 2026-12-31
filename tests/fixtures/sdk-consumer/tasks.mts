@@ -31,6 +31,10 @@ try {
   const first = await runTask('你好', { sessionId: 'first' });
   assert.equal(first.sessionId, 'first');
   assert.ok(first.finalText);
+  assert.equal(first.status, 'completed');
+  assert.equal(first.deliverable, null);
+  const page = await resume(first.sessionId, { afterSeq: 0 });
+  assert.ok(page.events.length && page.events.every(event => event.source === 'committed'));
   await assert.rejects(runTask('重复使用', { sessionId: first.sessionId }), { code: 'CONFLICT' });
   const signal = new AbortController();
   await assert.rejects(resume('missing', '继续', { signal: signal.signal }), { code: 'NOT_FOUND' });

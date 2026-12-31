@@ -1,6 +1,14 @@
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
-import type { Agent } from '../composition/agent.ts';
+import type { TaskInput } from '../../contracts/ports/runtime/agent/taskInput.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
+import { hostIds } from '../util/id.ts';
+import { RunManifestBuilder } from '../core/runManifestBuilder.ts';
+import type { AttestKernelParts } from './attestKernelTypes/attestKernelParts.ts';
+import type { AttestTaskResult } from './attestKernelTypes/attestTaskResult.ts';
+import { TaskError } from './taskError.ts';
+import { TaskHistory } from './taskHistory.ts';
+import type { TaskResult } from './taskResult.ts';
 import type { AttestKernelTasks } from './attestKernelTasks.ts';
 import type { KernelCertificates } from './kernelCertificates.ts';
 import type { KernelShutdown } from './kernelShutdown.ts';
@@ -20,30 +28,98 @@ export class KernelTaskRunner {
   }
 
   /** 仅把绑定后的操作交给应用，内部实例不作为属性或原型暴露。 */
-  public bind(host: Pick<AttestKernelTasks, 'resumeSuspended' | 'capabilities' | 'close'> & {
-    readonly agent: Pick<Agent, 'runTask' | 'resume'>;
+  public bind(host: Pick<AttestKernelTasks, 'capabilities' | 'close'> & Pick<AttestKernelParts, 'agent' | 'runtime' | 'storage' | 'config'> & {
     cancel(reason: 'user' | 'timeout' | 'shutdown' | undefined, sessionId: string): void;
-  }): AttestKernelTasks {
-    const target = (id: string): string => {
-      if (typeof id !== 'string' || !id.trim()) throw new AttestError(ErrorCode.INVALID_ARGUMENT, '需要明确的会话编号');
-      return id;
+  }, results: TaskResult): AttestKernelTasks {
+    const resume = async (id: string, input: string | { readonly afterSeq: number; readonly limit?: number },
+      options?: Omit<TaskInput, 'prompt'>) => {
+      if (typeof input === 'string') {
+        return this.perform(id, () => host.agent.resume(id, this.input(input, options)), results);
+      }
+      this.target(id);
+      try {
+        this.shutdown.assertOpen();
+        if (options !== undefined) throw new AttestError(ErrorCode.INVALID_ARGUMENT, '重连不能附带执行参数');
+        const cursor = TaskHistory.cursor(input);
+        const history = await host.storage.load(id);
+        const evaluator = host.config.authZenEvaluator;
+        RunManifestBuilder.assertOrganization(history, evaluator?.organization);
+        evaluator?.assertCurrent?.();
+        return TaskHistory.page(id, history, cursor);
+      } catch (cause) {
+        throw new TaskError(cause, id);
+      }
     };
+    let closing: Promise<void> | undefined;
     return Object.freeze<AttestKernelTasks>({
-      runTask: async (prompt, { sessionId, images, files, signal } = {}) => {
-        const id = sessionId === undefined ? undefined : target(sessionId);
-        return this.execute(id, () => host.agent.runTask({ prompt, images, files, signal }, undefined, undefined, id));
+      runTask: async (prompt, options) => {
+        const id = options?.sessionId === undefined ? (host.runtime.host?.ids ?? hostIds).next('sess') : options.sessionId;
+        return this.perform(id, () => host.agent.runTask(this.input(prompt, options), undefined, undefined, id), results);
       },
-      resume: async (id, prompt, { images, files, signal } = {}) =>
-        this.execute(target(id), () => host.agent.resume(id, { prompt, images, files, signal })),
-      resumeSuspended: async (id, commands) => {
-        if (!Array.isArray(commands) || !commands.length) {
+      resume: resume as AttestKernelTasks['resume'],
+      resumeSuspended: (id, commands) => this.perform(id, () => {
+        if (!Array.isArray(commands) || !commands.length || commands.some(command => !Shape.isObject(command))) {
           throw new AttestError(ErrorCode.RESUME_INVALID, '需提供当前挂起请求的决策');
         }
-        return host.resumeSuspended(target(id), commands);
+        return host.agent.resumeSuspended(id, commands);
+      }, results),
+      cancel: (id, options) => {
+        this.target(id);
+        try {
+          this.shutdown.assertOpen();
+          if (options !== undefined && (!Shape.isObject(options) ||
+            (options.reason !== undefined && !['user', 'timeout', 'shutdown'].includes(options.reason)))) {
+            throw new AttestError(ErrorCode.INVALID_ARGUMENT, '无效的取消原因');
+          }
+          host.cancel(options?.reason, id);
+        } catch (cause) {
+          throw new TaskError(cause, id);
+        }
       },
-      cancel: (id, options) => host.cancel(options?.reason, target(id)),
-      capabilities: () => structuredClone(host.capabilities()),
-      close: options => host.close(options),
+      capabilities: () => {
+        try {
+          this.shutdown.assertOpen();
+          return structuredClone(host.capabilities());
+        } catch (cause) {
+          throw new TaskError(cause);
+        }
+      },
+      close: options => {
+        if (closing) return closing;
+        if (options !== undefined && !Shape.isObject(options)) {
+          return Promise.reject(new TaskError(new AttestError(ErrorCode.INVALID_ARGUMENT, '无效的关闭参数')));
+        }
+        closing = host.close(options).catch((cause: unknown) => {
+          if (cause instanceof AttestError && cause.code === ErrorCode.INVALID_ARGUMENT) closing = undefined;
+          throw new TaskError(cause);
+        });
+        return closing;
+      },
     });
+  }
+
+  private target(id: string): void {
+    if (typeof id !== 'string' || !id.trim()) {
+      throw new TaskError(new AttestError(ErrorCode.INVALID_ARGUMENT, '需要明确的会话编号'));
+    }
+  }
+
+  private input(prompt: string, options?: Omit<TaskInput, 'prompt'>): TaskInput {
+    if (typeof prompt !== 'string' || (options !== undefined && !Shape.isObject(options))) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, '需要任务文本和有效的选项');
+    }
+    const { images, files, signal } = options ?? {};
+    return { prompt, images, files, signal };
+  }
+
+  private async perform(id: string, run: () => Promise<AgentResult>, results: TaskResult): Promise<AttestTaskResult> {
+    this.target(id);
+    try {
+      const result = await this.execute(id, run);
+      return await results.project(result);
+    } catch (cause) {
+      if (cause instanceof TaskError && cause.partial?.sessionId === id) return results.project(cause.partial, cause);
+      throw new TaskError(cause, id);
+    }
   }
 }

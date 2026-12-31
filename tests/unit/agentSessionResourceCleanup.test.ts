@@ -14,6 +14,8 @@ import { test, vi } from 'vitest';
 
 import { TurnCompletionGateFactory } from '../../src/kernel/adapters/tool/verify/turnCompletionGateFactory.ts';
 import { ReceiptObservingEventPort } from '../../src/kernel/bootstrap/attestKernelEventPorts/receiptObservingEventPort.ts';
+import { TaskAgent } from '../../src/kernel/bootstrap/taskAgent.ts';
+import { TaskError } from '../../src/kernel/bootstrap/taskError.ts';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { Agent, AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort, type ModelPort, type ToolPort } from '../../src/index.ts';
 /** 最小模型：总是回一句文本。 */
@@ -90,18 +92,30 @@ test('回合计量端口拒绝后不重复入账，释放运行登记并保留�
       workspaceRoot, maxSteps: 2, model, tools, storage: new MemoryStorage(), events: new SilentEventPort(),
     }));
     try {
-      const agent = new Agent({
+      const metered = {
         ...runtime,
         contextCacheReadout: {
           record: () => { records++; throw failure; },
           latest: () => undefined,
           totals: () => undefined,
         },
-      });
+      };
+      const agent = new Agent(metered);
       await assert.rejects(agent.runTask('first', undefined, undefined, 'readout'), error => error === failure);
       assert.equal(records, 1);
       assert.deepEqual(agent.runningSessionIds(), []);
       assert.deepEqual(agent.reservedSessionIds(), []);
+      const task = new TaskAgent(metered);
+      await assert.rejects(task.runTask('second', undefined, undefined, 'readout-task'), error => {
+        assert.ok(error instanceof TaskError && error.cause === failure);
+        assert.equal(error.partial?.sessionId, 'readout-task');
+        assert.equal(error.partial?.finalText, 'done');
+        assert.equal(error.partial?.persisted, true);
+        return true;
+      });
+      assert.equal(records, 2);
+      assert.deepEqual(task.runningSessionIds(), []);
+      assert.deepEqual(task.reservedSessionIds(), []);
     } finally {
       await runtime.dispose?.();
     }

@@ -607,6 +607,7 @@ export class Agent implements AgentPort {
     const { sessionId, eventLog, turn } = input;
     const { recorder } = turn;
     let outcome: TurnOutcome | undefined;
+    let failure: { readonly cause: unknown } | undefined;
     let persistedAt = 0;
     let persistenceError: string | undefined;
     let opened: ReturnType<AgentSessionRuntime['open']> | undefined;
@@ -634,7 +635,8 @@ export class Agent implements AgentPort {
       }
       // 执行失败也要记已完成步骤的用量。正常返回后若计量端口自身抛错，不能再交付一次。
       if (runner !== undefined && outcome === undefined) this.recordTurnReadouts(runner);
-      throw error;
+      if (!opened || !this.bindings.turnFailure) throw error;
+      failure = { cause: error };
     } finally {
       session?.endTurn();
       const finish = await this.finalizer.finalize({ sessionId, recorder, eventLog, opened });
@@ -650,6 +652,21 @@ export class Agent implements AgentPort {
     if (persistenceError === undefined && input.eventLog.size() !== persistedAt) {
       persistenceError = await this.sessions.save(input.sessionId, input.eventLog.all(), persistedAt);
     }
+    if (failure && this.bindings.turnFailure) {
+      const pendingEffects = turn.effectJournal?.pending(sessionId);
+      const progress = runner?.interruptedProgress;
+      const saved = {
+        persisted: persistenceError === undefined,
+        ...(persistenceError !== undefined && { persistenceError }),
+      };
+      const partial = outcome ? AgentResultMapper.resultOf(sessionId, outcome, eventLog.all(), {
+        persisted: saved.persisted, ...(persistenceError !== undefined && { error: persistenceError }),
+      }) : {
+        ...saved, sessionId, events: eventLog.all(), steps: progress?.steps ?? 0, usageTokens: progress?.usageTokens,
+      };
+      throw this.bindings.turnFailure(failure.cause, pendingEffects?.length ? { ...partial, pendingEffects } : partial);
+    }
+    if (!outcome) throw new AttestError(ErrorCode.INTERNAL_ERROR, '回合没有返回结果');
     return { outcome, persistenceError };
   }
 

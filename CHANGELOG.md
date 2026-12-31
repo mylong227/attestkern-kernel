@@ -1,5 +1,11 @@
 ## Unreleased
 
+### SDK-03 统一任务结果
+
+- 任务实例三个执行入口返回 `status`、`reasons`、`deliverable`、`persistence` 和 `usage`。按优先级区分待对账、待审批、取消、失败和完成。进入回合后的执行异常可直接从结果处理，入场错误保留拒绝语义。
+- `resume(id, { afterSeq })` 补读已提交事件。任务入口的 `events` 仅展示元数据，默认序列化省略历史和待办令牌。需要跨重启等待审批的可信宿主请单独安全保存恢复令牌。原完整实例的 `AgentResult` 保持不变。
+- 包入口和根导出名称不变。新增错误码 `CANCELLED`。接入细节见 [API](docs/API.md#用任务结果决定下一步)。
+
 ### SDK-02 任务配置
 
 - `AttestKernel.create('mock', { storage: 'sqlite' })` 或 `create({ storage: 'jsonl' })` 可以在同一工作区重启续接。默认仍使用内存。持久后端不可用时创建失败。

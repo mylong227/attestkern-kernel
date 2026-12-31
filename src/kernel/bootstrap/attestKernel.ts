@@ -36,6 +36,8 @@ import type { AttestKernelTasks } from './attestKernelTasks.ts';
 import type { AttestTaskOptions } from './attestKernelTypes/attestTaskOptions.ts';
 import type { AttestTaskSettings } from './attestKernelTypes/attestTaskSettings.ts';
 import { TaskSetup } from './taskSetup.ts';
+import { TaskError } from './taskError.ts';
+import { TaskResult } from './taskResult.ts';
 import type { AttestKernelMcpHandle } from './attestKernelTypes/attestKernelMcpHandle.ts';
 import type { AttestKernelMcpServeHandle } from './attestKernelTypes/attestKernelMcpServeHandle.ts';
 import type { AttestKernelParts } from './attestKernelTypes/attestKernelParts.ts';
@@ -105,6 +107,7 @@ export class AttestKernel {
   private readonly shutdown: KernelShutdown;
   private readonly certificates: KernelCertificates;
   private readonly tasks: KernelTaskRunner;
+  private readonly revision: WorkspaceRevision;
   /** 内核哨兵（M55，惰性单例）：随内核构造一次，uptimeMs = 内核存活时长。 */
   private sentinel: KernelSentinel | undefined;
 
@@ -134,12 +137,13 @@ export class AttestKernel {
     this.forkAt = (...args) => { this.shutdown.assertOpen(); return this.agent.forkAt(...args); };
     this.activeTurnId = (...args) => { this.shutdown.assertOpen(); return this.agent.activeTurnId(...args); };
     this.steer = (...args) => { this.shutdown.assertOpen(); return this.agent.steer(...args); };
+    this.revision = new WorkspaceRevision(options?.timeoutMs ?? SelfVerifyPolicy.DEFAULT_TIMEOUT_MS);
     this.verification = new VerificationPlanRunner(this.workspaceRoot, this.storage, {
       runtime: this.runtime,
       scope: this.config,
       checks: this.activeChecks, guardOpen: () => this.shutdown.assertOpen(),
       busy: id => this.agent.runningSessionIds().includes(id) || this.agent.reservedSessionIds().includes(id),
-      revision: new WorkspaceRevision(options?.timeoutMs ?? SelfVerifyPolicy.DEFAULT_TIMEOUT_MS),
+      revision: this.revision,
       runner: options?.enabled ? this.runtime.verificationRunner : undefined,
       policy: SelfVerifyPolicy.from({
         ...(options?.maxRunsPerSession !== undefined && { maxRunsPerSession: options.maxRunsPerSession }),
@@ -613,13 +617,22 @@ export class AttestKernel {
     options?: AttestTaskOptions,
   ): Promise<AttestKernel | AttestKernelTasks> {
     if (typeof input === 'string' || TaskSetup.matches(input)) {
-      const setup = new TaskSetup(input, options);
-      return attestKernelAssembler.assemble(setup, parts => {
-        const kernel = new AttestKernel(parts);
-        return kernel.tasks.bind(kernel);
-      });
+      try {
+        const setup = new TaskSetup(input, options);
+        return await attestKernelAssembler.assemble(setup, parts => {
+          const kernel = new AttestKernel(parts);
+          return kernel.tasks.bind(kernel, new TaskResult({
+            requireAudit: setup.requireAudit,
+            mock: parts.model.name === 'mock' || kernel.capabilities().readiness?.model === 'mock',
+            plan: paths => kernel.planVerification(paths),
+            revision: () => kernel.revision.observe(kernel.workspaceRoot),
+          }));
+        });
+      } catch (cause) {
+        throw new TaskError(cause);
+      }
     }
-    if (options !== undefined) throw new AttestError(ErrorCode.INVALID_ARGUMENT, '仅模型字符串支持第二个参数');
+    if (options !== undefined) throw new TaskError(new AttestError(ErrorCode.INVALID_ARGUMENT, '仅模型字符串支持第二个参数'));
     return attestKernelAssembler.assemble(input, (parts) => new AttestKernel(parts));
   }
 }

@@ -49,6 +49,7 @@ export const ErrorCode = {
   STORAGE_CORRUPT: 'STORAGE_CORRUPT',
   /** 操作超时（可按超时语义重试/降级）。 */
   TIMEOUT: 'TIMEOUT',
+  CANCELLED: 'CANCELLED',
   /** 回合挂起等待外部裁决（审批/提问/提权）——不是错误完成态，是 interrupt/resume 控制流信号。 */
   TURN_SUSPENDED: 'TURN_SUSPENDED',
   /** 回合未写入历史，须显式选择已保存的版本或新建会话。 */

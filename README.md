@@ -33,11 +33,13 @@ import { AttestKernel } from '@attestkern/kernel';
 const kernel = await AttestKernel.create('mock');
 try {
   const result = await kernel.runTask('你好');
-  console.log(kernel.capabilities().readiness?.model, result.finalText);
+  console.log(result.status, result.finalText);
 } finally {
   await kernel.close();
 }
 ```
+
+先看 `status` 决定展示答案、等待审批还是核对未决操作。工程变更还要看 `deliverable`，普通问答该值为 `null`。详见[结果与断线重连](docs/API.md#用任务结果决定下一步)。
 
 `mock` 只用于离线检查安装和调用流程。接入真实模型时，在宿主环境设置 `DEEPSEEK_API_KEY`，将创建行换为 `const kernel = await AttestKernel.create('deepseek');`。缺少密钥会在创建时提示变量名。首次请求可能计费。
 

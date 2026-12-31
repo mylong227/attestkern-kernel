@@ -167,9 +167,9 @@ R1–R5 的执行路径与边界：
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
 | entry | 13 | 698 | 0 | 151 |
-| contracts | 848 | 18,817 | 31 | 0 |
+| contracts | 848 | 18,818 | 31 | 0 |
 | foundation | 71 | 4,263 | 18 | 0 |
-| kernel | 2160 | 172,972 | 2508 | 947 |
+| kernel | 2166 | 173,395 | 2519 | 957 |
 | protocols | 256 | 17,149 | 166 | 104 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -185,7 +185,7 @@ R1–R5 的执行路径与边界：
 | 来源 | 依赖目标（运行时 / 类型） |
 | --- | --- |
 | audit-receipts | context-memory (1 / 1) · contracts (17 / 265) · foundation (69 / 0) · kernel-util (23 / 0) · policy-safety (7 / 1) |
-| composition | audit-receipts (27 / 13) · config-schema (19 / 4) · context-memory (26 / 2) · contracts (95 / 359) · environment (16 / 0) · evaluation-ops (5 / 1) · extensions-autonomy (37 / 5) · foundation (44 / 2) · kernel-util (61 / 1) · model-access (11 / 4) · persistence (12 / 0) · policy-safety (28 / 1) · protocols-host (11 / 6) · runtime-core (54 / 15) · tools (117 / 18) |
+| composition | audit-receipts (27 / 13) · config-schema (19 / 4) · context-memory (26 / 2) · contracts (98 / 367) · environment (16 / 0) · evaluation-ops (5 / 1) · extensions-autonomy (37 / 5) · foundation (51 / 2) · kernel-util (62 / 1) · model-access (11 / 4) · persistence (12 / 0) · policy-safety (28 / 1) · protocols-host (11 / 6) · runtime-core (55 / 15) · tools (117 / 18) |
 | config-schema | contracts (1 / 4) |
 | context-memory | contracts (22 / 143) · environment (4 / 0) · foundation (35 / 6) · kernel-util (38 / 0) · runtime-core (18 / 3) |
 | contracts | — |
@@ -199,7 +199,7 @@ R1–R5 的执行路径与边界：
 | persistence | contracts (16 / 56) · foundation (19 / 0) · kernel-util (25 / 0) · runtime-core (1 / 2) |
 | policy-safety | config-schema (1 / 0) · contracts (41 / 225) · environment (10 / 0) · foundation (27 / 0) · kernel-util (25 / 1) · runtime-core (7 / 1) |
 | protocols-host | audit-receipts (1 / 0) · contracts (83 / 297) · environment (1 / 0) · foundation (41 / 0) · kernel-util (4 / 0) · policy-safety (1 / 0) |
-| runtime-core | contracts (69 / 384) · foundation (70 / 8) |
+| runtime-core | contracts (69 / 385) · foundation (70 / 8) |
 | tools | context-memory (7 / 0) · contracts (85 / 456) · environment (16 / 0) · foundation (77 / 1) · kernel-util (118 / 4) · policy-safety (3 / 2) · protocols-host (2 / 0) · runtime-core (5 / 0) |
 
 - 含组合层和工具层，运行时有 0 个多模块强连通分量。
@@ -213,10 +213,10 @@ R1–R5 的执行路径与边界：
 
 | 模块 | 入边 |
 | ---- | ---- |
-| `src/contracts/errors/attestError.ts` | 274 |
+| `src/contracts/errors/attestError.ts` | 277 |
 | `src/foundation/errorMessage.ts` | 147 |
 | `src/kernel/util/api/logging.ts` | 103 |
-| `src/foundation/shape/shape.ts` | 100 |
+| `src/foundation/shape/shape.ts` | 102 |
 | `src/contracts/ports/tool/toolNames.ts` | 93 |
 | `src/contracts/ports/config/envName.ts` | 52 |
 | `src/kernel/util/api/toolMessages.ts` | 52 |

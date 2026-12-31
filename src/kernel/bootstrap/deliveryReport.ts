@@ -11,6 +11,13 @@ export class DeliveryReport {
     readonly verification?: boolean;
     readonly review?: boolean;
     readonly plan?: VerificationPlan;
+    /** 仅任务入口提供现场约束。旧报告仍解释当时的事实。 */
+    readonly task?: {
+      readonly requireAudit: boolean;
+      readonly mock: boolean;
+      readonly revision?: string;
+      readonly failure?: string;
+    };
   } = {}) {
     const { verification, review } = result;
     const { plan } = requirements;
@@ -18,8 +25,29 @@ export class DeliveryReport {
       verification: plan !== undefined || requirements.verification === true,
       review: requirements.review === true,
     }, true);
-    if (plan !== undefined && !reasons.length && !DeliveryReport.matchesPlan(verification, plan)) {
+    if (plan !== undefined && (!reasons.length || requirements.task) && !DeliveryReport.matchesPlan(verification, plan)
+      && !reasons.some(item => item.reason === 'verification-required')) {
       reasons.push({ code: 10, reason: 'verification-required' });
+    }
+    const task = requirements.task;
+    if (task) {
+      if (result.pendingEffects?.length) reasons.push({ code: 40, reason: 'pending-effects' });
+      if (task.failure) reasons.push({ code: 40, reason: task.failure });
+      if (result.stopReason && result.stopReason !== 'converged') reasons.push({ code: 40, reason: result.stopReason });
+      if (task.requireAudit && (result.certificateIssued !== true || result.certificateError !== undefined)) {
+        reasons.push({ code: 50, reason: 'audit-unconfirmed' });
+      }
+      if (requirements.verification) {
+        if (task.mock) reasons.push({ code: 10, reason: 'mock-model' });
+        if (!plan) reasons.push({ code: 10, reason: 'plan-unconfirmed' });
+        if (verification?.state === 'passed' && (!review?.coverageId || review.coverageId !== verification.coverageId)
+          && !reasons.some(item => item.reason === 'review-required')) {
+          reasons.push({ code: 10, reason: 'review-required' });
+        }
+        if (verification?.state === 'passed' && (!task.revision || task.revision !== verification.revision)) {
+          reasons.push({ code: 10, reason: 'verification-stale' });
+        }
+      }
     }
     const exitCode = reasons[0]?.code ?? 0;
     return {

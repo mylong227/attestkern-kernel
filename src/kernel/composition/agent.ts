@@ -43,6 +43,11 @@ export class Agent implements AgentPort {
   private readonly authorizeRestore: (sessionId: string, label: string, paths?: readonly string[]) => Promise<void>;
   private readonly openEffects: (sessionId: string) => EffectJournal;
 
+  /** 旧宿主保留原始异常。仅任务入口需要将失败与本轮保存的事实绑定。 */
+  protected get turnFailure(): ((error: unknown, partial: AgentResult) => Error) | undefined {
+    return undefined;
+  }
+
   public constructor(runtime: AttestRuntime, skills?: SkillRegistryPort) {
     const environment = runtime.envSnapshot ?? Object.freeze({ ...(runtime.host?.env.current() ?? {}) });
     const flags = RuntimeFlags.resolve(runtime.flags);
@@ -123,9 +128,11 @@ export class Agent implements AgentPort {
     });
     const root = sections.workspace.workspaceRoot;
     this.openEffects = sessionId => new EffectJournal(EffectJournal.pathFor(root, sessionId)).load();
+    const turnFailure = this.turnFailure;
     this.loop = new AgentLoop(runtime, {
       log: runtime.host?.log ?? hostLogger,
       ids: runtime.host?.ids ?? hostIds,
+      ...(turnFailure && { turnFailure }),
       environment,
       workspace: WorkspaceIdentity.normalize(root),
       injector,

@@ -2,7 +2,7 @@ import type { EventPort } from '../../../contracts/ports/runtime/eventPort.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { ToolInputSink } from '../../../contracts/ports/tool/toolInputSink.ts';
 import { SecretRedactor } from '../../../foundation/secretRedactor.ts';
-import { Shape } from '../../../foundation/shape/shape.ts';
+import { TaskHistory } from '../taskHistory.ts';
 import { log } from '../../util/logger.ts';
 import type { AttestTaskOptions } from '../attestKernelTypes/attestTaskOptions.ts';
 
@@ -20,11 +20,7 @@ export class TaskProgress implements EventPort, ToolInputSink {
     const { type, seq, sessionId } = event;
     if (type === 'assistant') this.finishLine(sessionId);
     if (type === 'user') this.fragments.delete(sessionId);
-    const content = type === 'assistant' && Shape.isObject(event.payload) ? event.payload['content'] : undefined;
-    this.send({
-      type, sessionId, ...(seq !== undefined && { seq }),
-      ...(typeof content === 'string' && { text: SecretRedactor.redactText(content) }),
-    });
+    this.send({ source: 'live', ...TaskHistory.summary(event), ...(seq !== undefined && { seq }) });
   }
 
   public onToolInput(): void {
@@ -33,7 +29,7 @@ export class TaskProgress implements EventPort, ToolInputSink {
 
   public onStreamReset(sessionId: string): void {
     this.fragments.delete(sessionId);
-    this.send({ type: 'stream_reset', sessionId });
+    this.send({ source: 'transient', type: 'stream_reset', sessionId });
   }
 
   /** 以完整行作为打码边界，避免把跨分片的密钥拆开后分别放行。超长行整体隐藏。 */
@@ -57,7 +53,7 @@ export class TaskProgress implements EventPort, ToolInputSink {
     const text = this.fragments.get(sessionId);
     this.fragments.delete(sessionId);
     if (text !== undefined) this.send({
-      type: 'text_delta', sessionId, text: text === null ? SecretRedactor.MASK : SecretRedactor.redactText(text),
+      source: 'transient', type: 'text_delta', sessionId, text: text === null ? SecretRedactor.MASK : SecretRedactor.redactText(text),
     });
   }
 

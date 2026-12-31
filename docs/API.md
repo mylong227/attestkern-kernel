@@ -39,12 +39,41 @@ try {
 | --- | --- |
 | `runTask(text, { sessionId, images, files, signal })` | 第二个参数可省略。不传编号则自动生成，从结果取 `sessionId`。用已有编号新建会报 `CONFLICT` |
 | `resume(id, text, { images, files, signal })` | 第三个参数可省略。新入口要求有历史，找不到会报 `NOT_FOUND`，同一会话正忙会报 `SESSION_BUSY` |
+| `resume(id, { afterSeq, limit })` | 只读已提交事件页，不执行新回合。首次传 `afterSeq: 0`，后续带上返回的 `nextSeq`。可选的 `limit` 为 1 至 128，默认 128 |
 | `resumeSuspended(id, commands)` | 仅收到 `interrupted` 和 `pendingRequests` 后提交对应决策。空列表、请求不匹配或决策不完整会报 `RESUME_INVALID` |
 | `cancel(id, { reason })` | 必须指定非空编号。第二个参数可省略，原因默认为 `user`，还可填 `timeout` 或 `shutdown`。自动编号的任务可在运行前传入 `AbortController.signal`，用 `controller.abort()` 取消 |
 | `capabilities()` | 读取状态快照。`readiness.model` 为 `mock` 或 `configured-unprobed`，不会触发收费请求 |
 | `close()` | 在 `finally` 调用。重复调用共享同一个关闭结果，关闭后再执行会报 `NOT_READY` |
 
-取消可能在入场时抛出 `CancelledError`，执行期间也可能以 `AbortError` 或 `result.aborted` 结束。收到取消或挂起时不要把已产生的文本当作任务成功。旧实例的 `cancel(reason, sessionId)` 仍按原参数顺序工作。
+#### 用任务结果决定下一步
+
+任务实例的 `runTask`、文本续跑和审批恢复都返回同一种只读结果。先查看 `status`，再查看有序的 `reasons`。下面按优先级从高到低排列，多个条件同时出现时仍保留次要原因。
+
+| status | 宿主动作 |
+| --- | --- |
+| `needs_reconciliation` | 保存 `pendingEffects` 的调用编号和摘要，向原执行方核实。禁止自动重发 |
+| `waiting` | 查看 `pendingRequests`。确认已保存后，由受信宿主保管 `requestId` 和 `resumeToken`，一次提交全部决定。旧令牌、策略失效或重复提交会被拒绝 |
+| `cancelled` | 展示取消原因，保留已执行部分。取消不回滚文件或外部操作 |
+| `failed` | 查看 `error.code`、`error.nextAction` 和 `reasons`。保存失败、强制签证未确认、预算耗尽或必要验证失败时，即使有文本也不能当成成功 |
+| `completed` | 展示答案。工程结果还要单独检查 `deliverable` |
+
+普通问答返回 `deliverable: null`。工程任务只有在本轮工作树版本、验证计划、检查和审查证据一致，且保存和必要审计均通过时才可能为 `true`。模拟模型不能取得真实交付资格。它只说明出结果时核对的版本，后续修改必须重新验证。开启强制审计还须等待 `close()` 成功。
+
+`persistence` 表示选定后端的提交结论，取 `committed`、`failed`、`unknown`。`usage.tokens` 为本轮内核记账值，缺失为 `null`。默认序列化不带全量历史、工具参数、审批目标、恢复令牌和底层异常链。任务结果的兼容字段 `events` 只保留冻结的事件元数据。需要原始受控事件的既有宿主继续使用完整实例。
+
+创建失败、参数错误、会话占用、关闭后执行及进入回合前的取消会拒绝调用。捕获后直接读取 `code`、`message`、`retryable`、`nextAction` 和已知的 `sessionId`。保留的 `cause` 只供本地诊断，不应转发给客户端。进入回合后发生取消或执行错误时，结果保留本次保存结论及待对账项。旧实例仍按 `cancel(reason, sessionId)` 调用。
+
+#### 断线时补读事件
+
+在原实例或连接到相同存储范围的新实例上调用。传入最后已处理的提交序号，先消费整页再保存游标。每次调用只读取当时的存档，未提交事件不会回放。无可读记录时返回 `NOT_FOUND`。旧存档中缺少序号的记录不参与游标分页。
+
+```js
+const page = await kernel.resume(sessionId, { afterSeq: savedSeq });
+for (const event of page.events) await display(event);
+await saveCursor(sessionId, page.nextSeq);
+```
+
+`page.hasMore` 为真时继续取下一页。分页的 `source` 为 `committed`。`onEvent` 中 `live` 表示现场事件，`transient` 表示临时文本或流重置，两者都不能推进持久化游标。已显示的现场事件可按会话和序号与回放去重。
 
 #### 保存会话并在下次启动续接
 
@@ -54,7 +83,7 @@ import { AttestKernel } from '@attestkern/kernel';
 const open = () => AttestKernel.create({ storage: 'sqlite' });
 const first = await open();
 const result = await first.runTask('你好').finally(() => first.close());
-if (result.persisted && !result.interrupted) {
+if (result.status === 'completed') {
   const next = await open();
   try {
     console.log((await next.resume(result.sessionId, '继续')).finalText);
