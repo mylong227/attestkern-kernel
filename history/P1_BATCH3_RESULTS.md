@@ -1,6 +1,6 @@
 # P1 第三批实施记录 · 会话与恢复
 
-[设计与验收清单](p1/03-session-recovery.md) · [SDK](API.md) · [四批索引](p1/README.md)
+[设计与验收清单](p1/03-session-recovery.md) · [SDK](../docs/API.md) · [四批索引](p1/README.md)
 
 从 `develop` 的 `0ef45808` 开始。宿主先区分用户要查看、继续执行、创建分支还是修改工作区。断线恢复只需要视图。要改变历史或文件时，先展示影响范围，再让用户明确选择。
 

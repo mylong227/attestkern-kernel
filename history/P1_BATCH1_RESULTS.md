@@ -1,6 +1,6 @@
 # 第一批实施与验收记录
 
-[原需求和判据](p1/01-delivery-model-context.md) · [宿主接入与兼容表](API.md#受控验证与异常恢复) · [配置归属](CONFIG_OWNERSHIP.md)
+[原需求和判据](p1/01-delivery-model-context.md) · [宿主接入与兼容表](../docs/API.md#受控验证与异常恢复) · [配置归属](../docs/CONFIG_OWNERSHIP.md)
 
 范围为 `develop` 上 `76c96c82` 之后的 R04、R31、R30、R24。下文把本地实验、受控故障和部署方仍需保证的条件分开记录。测试模型、计费单价、审批及报告提供方均受控。文件写入、事件存储、两目录的 Node 测试命令和恢复逻辑走真实实现。
 

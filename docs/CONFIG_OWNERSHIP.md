@@ -431,15 +431,15 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 
 | 相对路径 | 归属 | 默认值 | JSON 声明的环境键 | 核对位置 |
 | --- | --- | --- | --- | --- |
-| `http.headersTimeoutMs` | 宿主 | 30000 | `ATTESTKERN_HTTP_HEADERS_TIMEOUT_MS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[包外契约](#内核限额契约) |
-| `http.requestTimeoutMs` | 宿主 | 60000 | `ATTESTKERN_HTTP_REQUEST_TIMEOUT_MS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[包外契约](#内核限额契约) |
+| `http.headersTimeoutMs` | 宿主 | 30000 | `ATTESTKERN_HTTP_HEADERS_TIMEOUT_MS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[限额测试](#内核限额契约) |
+| `http.requestTimeoutMs` | 宿主 | 60000 | `ATTESTKERN_HTTP_REQUEST_TIMEOUT_MS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[限额测试](#内核限额契约) |
 | `http.maxConnections` | 宿主 | 2048 | `ATTESTKERN_HTTP_MAX_CONNECTIONS` | [mcpHttpServer](../src/protocols/mcp/mcpHttpServer.ts) |
-| `http.maxBodyBytes` | 宿主 | 8388608 | `ATTESTKERN_HTTP_MAX_BODY_BYTES` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[包外契约](#内核限额契约) |
-| `http.staticCacheMaxEntries` | 宿主 | 64 | `ATTESTKERN_HTTP_STATIC_CACHE_MAX_ENTRIES` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[包外契约](#内核限额契约) |
-| `http.staticCacheMaxBytes` | 宿主 | 67108864 | `ATTESTKERN_HTTP_STATIC_CACHE_MAX_BYTES` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[包外契约](#内核限额契约) |
-| `preview.headersTimeoutMs` | 宿主 | 15000 | `ATTESTKERN_PREVIEW_HEADERS_TIMEOUT_MS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[包外契约](#内核限额契约) |
-| `preview.requestTimeoutMs` | 宿主 | 30000 | `ATTESTKERN_PREVIEW_REQUEST_TIMEOUT_MS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[包外契约](#内核限额契约) |
-| `preview.maxConnections` | 宿主 | 64 | `ATTESTKERN_PREVIEW_MAX_CONNECTIONS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[包外契约](#内核限额契约) |
+| `http.maxBodyBytes` | 宿主 | 8388608 | `ATTESTKERN_HTTP_MAX_BODY_BYTES` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[限额测试](#内核限额契约) |
+| `http.staticCacheMaxEntries` | 宿主 | 64 | `ATTESTKERN_HTTP_STATIC_CACHE_MAX_ENTRIES` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[限额测试](#内核限额契约) |
+| `http.staticCacheMaxBytes` | 宿主 | 67108864 | `ATTESTKERN_HTTP_STATIC_CACHE_MAX_BYTES` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[限额测试](#内核限额契约) |
+| `preview.headersTimeoutMs` | 宿主 | 15000 | `ATTESTKERN_PREVIEW_HEADERS_TIMEOUT_MS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[限额测试](#内核限额契约) |
+| `preview.requestTimeoutMs` | 宿主 | 30000 | `ATTESTKERN_PREVIEW_REQUEST_TIMEOUT_MS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[限额测试](#内核限额契约) |
+| `preview.maxConnections` | 宿主 | 64 | `ATTESTKERN_PREVIEW_MAX_CONNECTIONS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[限额测试](#内核限额契约) |
 | `media.processConcurrency` | 工具 | 4 | — | [mediaStackAssembler](../src/kernel/config/mediaStackAssembler.ts) |
 | `tools.webFetchTimeoutMs` | 工具 | 30000 | `ATTESTKERN_WEB_FETCH_TIMEOUT_MS` | [webFetchTool](../src/kernel/adapters/tool/web/webFetchTool.ts) |
 | `tools.webFetchMaxBytes` | 工具 | 200000 | `ATTESTKERN_WEB_FETCH_MAX_BYTES` | [webFetchTool](../src/kernel/adapters/tool/web/webFetchTool.ts) |
@@ -555,9 +555,10 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 
 ## 内核限额契约
 
-内核交给调用方的是显式配置。只有在调用 `runtimeLimits.resolve(config.limits, env)` 后，未配置的键才会补入环境值和默认值。需要固定启动策略时，调用方应保留这次解析的结果。
+[启动快照](../src/kernel/composition/configSnapshotComposer.ts)按字段解析 `limits`。显式配置优先，其次是环境变量，最后使用[默认值](../defaults/limits.json)。
 
-- [启动快照](../tests/unit/config/configSnapshotComposer.test.ts)逐项检查非默认环境值和上下越界拒绝。[包外契约](../tests/fixtures/sdk-consumer/hostLimits.mjs)由[独立进程](../tests/contract/sdkPackage.test.ts)按包名加载构建产物。HTTP 的请求头超时、请求超时、请求体字节上限、静态缓存条数和字节上限，以及预览的两项超时和连接上限共 8 项，均验证了显式配置的只读副本、逐键环境覆盖、显式值优先、最小值和最大值可用、上下越界被拒绝。
+- [启动快照测试](../tests/unit/config/configSnapshotComposer.test.ts)逐项检查 HTTP 的两项超时、请求体大小、静态缓存条数与字节数，以及预览的两项超时和连接数。这 8 项都覆盖了环境变量生效和越界拒绝。测试还用 HTTP 请求体大小和预览连接数验证显式配置优先。
+- [包外契约测试](../tests/contract/sdkPackage.test.ts)在独立进程中运行[配置用例](../tests/fixtures/sdk-consumer/config.mjs)，验证 SDK 拒绝越界的 HTTP 连接数、请求体大小和预览连接数。
 - [HTTP 连接数](../src/protocols/mcp/mcpHttpServer.ts)另有内核消费者，不计入上述 8 项。这些契约只验证内核交给调用方的值和错误，未验证服务端的真实超时、请求拒绝、缓存逐出或预览连接控制。
 
 ## 保留范围与移除条件

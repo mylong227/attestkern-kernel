@@ -1,6 +1,6 @@
 # P1 第四批实施记录 · 协议与插件
 
-[需求与验收清单](p1/04-protocols-plugins.md) · [逐方法兼容表与 39 项历史差异复核](PROTOCOL_COMPATIBILITY.md) · [SDK](API.md)
+[需求与验收清单](p1/04-protocols-plugins.md) · [逐方法兼容表与 39 项历史差异复核](../docs/PROTOCOL_COMPATIBILITY.md) · [SDK](../docs/API.md)
 
 ## R44 · 如何判断一个方法能否使用
 
@@ -16,7 +16,7 @@
 
 ### 怎样重跑及核对
 
-在同一工作区、同一临时目录环境下执行。下例中的 `$output` 指向工程外的专用缓存目录。每次 CLI 创建独立的 `run-…` 子目录，最后一步使用本次控制台输出的完整路径。重新生成表格会覆盖 [兼容表](PROTOCOL_COMPATIBILITY.md)，基线不随之修改。
+在同一工作区、同一临时目录环境下执行。下例中的 `$output` 指向工程外的专用缓存目录。每次 CLI 创建独立的 `run-…` 子目录，最后一步使用本次控制台输出的完整路径。重新生成表格会覆盖 [兼容表](../docs/PROTOCOL_COMPATIBILITY.md)，基线不随之修改。
 
 ```powershell
 npm.cmd run build
@@ -98,7 +98,7 @@ if (stack?.previewUpgrade && stack.upgrade) {
 | 编号 | 可重复检查 |
 |---|---|
 | R44-1、R44-4 | [公开端点与取消](../tests/contract/protocolEvidence.test.ts)、[ACP 双向流](../tests/integration/acpStdioKernel.test.ts)、[AG-UI 工具配对](../tests/unit/agUiConformanceVerifier.test.ts)、[工作台重连](../tests/contract/workbenchRecovery.test.ts) |
-| R44-2、R44-3、R44-5 | [逐方法与原始索引](PROTOCOL_COMPATIBILITY.md)、[逐项归因判据](../scripts/protocolFailures.ts)、[计分及基线守卫](../tests/unit/conformanceBaselineGuard.test.ts) |
+| R44-2、R44-3、R44-5 | [逐方法与原始索引](../docs/PROTOCOL_COMPATIBILITY.md)、[逐项归因判据](../scripts/protocolFailures.ts)、[计分及基线守卫](../tests/unit/conformanceBaselineGuard.test.ts) |
 | R45-1、R45-2、R45-4 | [批准、替换、组合失败与重试](../tests/unit/pluginUpgrade.test.ts)、[同名隔离与严格兼容](../tests/unit/pluginUpgradeIsolation.test.ts)、[拒绝路径](../tests/unit/pluginUpgradeGuards.test.ts) |
 | R45-3、R45-5 | [恢复阶段、锁、超时与撤权](../tests/unit/pluginUpgradeRecovery.test.ts)、[加载、清理和并发](../tests/unit/pluginUpgradeLifecycle.test.ts)、[首装与信任锁](../tests/unit/pluginReleaseIntegrity.test.ts) |
 | R45-6 | [宿主升级与重启](../tests/contract/pluginUpgradeHost.test.ts)、[工具与 RPC 归属](../tests/unit/pluginUpgrade.test.ts)、[真实 Worker 与离线包](../tests/integration/pluginWorkerUpgrade.test.ts) |

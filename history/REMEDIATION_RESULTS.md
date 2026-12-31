@@ -1,6 +1,6 @@
 # AttestKernel 问题修复和验收记录
 
-本次针对 [修复手册](REMEDIATION_PLAN.md) 的 F01 至 F12 与 G01。比较基准为 `develop` 上的 `b402a482`。R01 至 R50 是原始需求索引，其中包含长期度量和宿主能力，本记录只对对应任务卡给出结论。旧手册中的复现数据保留，当前接入方式见 [API](API.md) 与 [运维指南](OPERATIONS.md)。
+本次针对 [修复手册](REMEDIATION_PLAN.md) 的 F01 至 F12 与 G01。比较基准为 `develop` 上的 `b402a482`。R01 至 R50 是原始需求索引，其中包含长期度量和宿主能力，本记录只对对应任务卡给出结论。旧手册中的复现数据保留，当前接入方式见 [API](../docs/API.md) 与 [运维指南](../docs/OPERATIONS.md)。
 
 ## 修复对照
 

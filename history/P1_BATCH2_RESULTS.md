@@ -1,6 +1,6 @@
 # P1 第二批实施与验收记录
 
-[需求与 14 个验收点](p1/02-delegation-policy.md) · [宿主接入](API.md#子任务交接与父级验收) · [下一批](p1/03-session-recovery.md)
+[需求与 14 个验收点](p1/02-delegation-policy.md) · [宿主接入](../docs/API.md#子任务交接与父级验收) · [下一批](p1/03-session-recovery.md)
 
 开发基线为 `develop` 上的 `64df04b1`。本批的交付判断只有一个入口。普通子任务和 SDK 隔离工作流都先交回可核对的候选。父会话空闲后，受信宿主调用 `kernel.verification.integrate`，重新授权、应用、验证并审查。只在返回 `deliverable === true` 时声明父版本可交付。子任务结束、补丁应用、组合验证和最终交付是四件不同的事。
 

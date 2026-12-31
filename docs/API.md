@@ -65,7 +65,7 @@ try {
 - `await kernel.forkPoints(id)` 列出可用回合边界。把选中的完整对象传给 `await kernel.forkAt(id, point)`，用返回的 `sessionId` 单独 `resume`。原 `fork(id, prompt)` 仍会发起执行。
 - `turn_verification` 的 v1 载荷新增可选字段 `stopReason`。有实际事件的正常收敛回合也会记录边界。`converged` 只说明该回合已收敛，交付结论仍须核对验证和审查记录。读取旧记录时不能用 `phase: returned` 推断收敛。
 - `kernel.activeTurnId(id)` 取得当前回合编号。`kernel.steer(id, { turnId, messageId, text })` 同步报告接收状态。用 `await receipt.completion` 区分已应用、未消费和写入结果未知。收据只驻留在当前进程。
-- 工作台 SSE 新客户端用 `?view=snapshot`，收到 `snapshot` 先整体替换本地数据，再接收直播。收到 `resync` 需要重新读取。兼容数字游标、订阅边界与示例见[第三批实施记录](P1_BATCH3_RESULTS.md)。
+- 工作台 SSE 新客户端用 `?view=snapshot`，收到 `snapshot` 先整体替换本地数据，再接收直播。收到 `resync` 需要重新读取。兼容数字游标、订阅边界与示例见[第三批实施记录](../history/P1_BATCH3_RESULTS.md)。
 
 #### 协议能力和插件升级
 
@@ -73,7 +73,7 @@ try {
 - 资源读取返回文本或 base64 字节，缺失时返回 `undefined`。提示可返回字符串或消息列表。成功工具结果可经 `toolContent` 映射为文本、图片、音频与嵌入资源。客户端在单个 POST 声明 SSE 并提供 `_meta.progressToken` 时，工具可用 `context.reportProgress?.(progress, total)` 报告进度。无进度时仍使用 JSON。
 - `inputRequired` 与 `prompts.inputRequired` 的重试状态不能跨方法使用。默认拒绝没有签名状态的回答。只为无副作用查询实现 `statelessInputKeys(name)`，仅返回允许的回答键。无状态回答无法决定工具放行。
 - 启用插件后可从 `kernel.config.pluginStack` 取得宿主句柄。`previewUpgrade` 只预检，`upgrade` 需要宿主明确批准，`applyProfile` 返回实际启用和未恢复的插件。`loadInstalled` 仅返回本次新装载项，当前名单用 `names()`。旧宿主可能没有升级方法，调用前先检查。
-- [升级示例、兼容约定与恢复步骤](P1_BATCH4_RESULTS.md)说明如何绑定批准、观察切换结果和处理重启。`plugin.only` 限制启动和后续管理操作的目标。`plugin.requireCompatibility` 设为 `true` 时拒绝缺少兼容声明的插件，默认允许旧声明。裸目录和旧信任记录不能授权宿主内导入。插件 RPC 仅在管理器内登记，SDK 句柄不暴露分发入口。
+- [升级示例、兼容约定与恢复步骤](../history/P1_BATCH4_RESULTS.md)说明如何绑定批准、观察切换结果和处理重启。`plugin.only` 限制启动和后续管理操作的目标。`plugin.requireCompatibility` 设为 `true` 时拒绝缺少兼容声明的插件，默认允许旧声明。裸目录和旧信任记录不能授权宿主内导入。插件 RPC 仅在管理器内登记，SDK 句柄不暴露分发入口。
 
 #### 受控验证与异常恢复
 
@@ -145,7 +145,7 @@ if (child?.changes.state === 'complete' && child.release === 'released') {
 
 上例中的 `reviewer`、`dependentFiles` 和发布逻辑由宿主提供。按依赖顺序列出任务，用工作区相对路径补充受影响的文件。回调应审查实际应用后的版本，返回完整的 [审查结果](../src/contracts/ports/runtime/completionGate/integrationRequest.ts)，绑定本次 `revision`、`coverageId` 和 `patchId`。布尔值无法证明完成审查。运行前启用父级验证计划及结构化结果采集。集成按路径重新审批并从父级验证额度扣减。
 
-读取不到交接时返回 `undefined`。无效输入、版本冲突、重复提交或能力未配置等情况可能抛出 `AttestError`。若收到 `applied: true` 且 `deliverable: false`，父文件已变动，检查 `reason`、`verification`、`recovery` 和最新父事件。保存失败时以实际文件和最后一条可信记录为准，禁止自动重放或覆盖工作区。详见[第二批验收](P1_BATCH2_RESULTS.md)。
+读取不到交接时返回 `undefined`。无效输入、版本冲突、重复提交或能力未配置等情况可能抛出 `AttestError`。若收到 `applied: true` 且 `deliverable: false`，父文件已变动，检查 `reason`、`verification`、`recovery` 和最新父事件。保存失败时以实际文件和最后一条可信记录为准，禁止自动重放或覆盖工作区。详见[第二批验收](../history/P1_BATCH2_RESULTS.md)。
 
 #### 宿主调度
 
