@@ -4,7 +4,6 @@ import { ENV } from '../../contracts/ports/config/envName.ts';
 import { ConfigSnapshotComposer } from '../composition/configSnapshotComposer.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import { ConfigError } from '../../contracts/errors/configError.ts';
-import { MOCK_ADAPTER_ID } from '../adapters/model/install/routing.ts';
 import { ConfigSliceFieldGuard } from '../config/configError/configSliceFieldGuard.ts';
 import { turnLimitsSlice } from '../config/slices/turnLimitsSlice.ts';
 import { ConfigValidation } from '../config/configError/configValidation.ts';
@@ -142,23 +141,6 @@ const fields = {
 
 /** JavaScript 宿主输入只接受 AttestConfig 自身声明的可写字段。 */
 export class AttestConfigInput {
-  /** 快捷入口只接收两个宿主选项，值仍由原启动配置链校验。 */
-  public fromShortcut(model: string, options: Pick<AttestKernelInput, 'workspaceRoot' | 'maxSteps'> = {}): AttestKernelInput {
-    if (!Shape.isObject(options) || ![Object.prototype, null].includes(Object.getPrototypeOf(options))) {
-      throw new ConfigError('快捷入口需要普通选项对象');
-    }
-    for (const key of Reflect.ownKeys(options)) {
-      if (key !== 'workspaceRoot' && key !== 'maxSteps') throw new ConfigError(`快捷入口含未知选项 "${String(key)}"`);
-    }
-    if (options.workspaceRoot !== undefined && !nonBlank(options.workspaceRoot)) {
-      throw new ConfigError('workspaceRoot 必须是非空字符串');
-    }
-    return {
-      model: model.trim() === MOCK_ADAPTER_ID ? undefined : model,
-      workspaceRoot: options.workspaceRoot, maxSteps: options.maxSteps,
-    };
-  }
-
   public resolve(input: AttestKernelInput, env: Readonly<NodeJS.ProcessEnv>) {
     const keys = {
       workspaceRoot: true, model: true, providerPresets: true, storage: true, approvals: true,

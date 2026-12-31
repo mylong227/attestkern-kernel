@@ -13,18 +13,18 @@ export class KernelShutdown {
   private certificateFailed = false;
 
   public noteCertificate(verified: boolean): void {
-    this.certificateFailed = !verified;
+    this.certificateFailed = !verified || (this.parts.requireAudit === true && this.certificateFailed);
   }
   private routines: { stop(): Promise<void> } | undefined;
   private shutdownState: 'open' | 'closing' | 'complete' | 'partial' = 'open';
   private readonly shutdownSteps: Partial<Record<
-    'drain' | 'routines' | 'a2a' | 'mcp' | 'mcp_serve' | 'plugins' | 'lsp' | 'receipts' | 'events' | 'workbench',
+    'drain' | 'routines' | 'a2a' | 'mcp' | 'mcp_serve' | 'plugins' | 'lsp' | 'receipts' | 'events' | 'workbench' | 'storage',
     'complete' | 'failed' | 'timeout' | 'unconfirmed' | 'not-configured'
   >> = {};
 
   public constructor(
     private readonly parts: Pick<AttestKernelParts, 'agent' | 'events' | 'workbench' | 'mcp' | 'mcpServe'
-      | 'config' | 'runtime' | 'receipts'>,
+      | 'config' | 'runtime' | 'receipts' | 'closeStorage' | 'requireAudit'>,
     private readonly a2aHost: A2aHost,
     private readonly active: {
       readonly checks: ReadonlyMap<string, AbortController>;
@@ -147,12 +147,16 @@ export class KernelShutdown {
       await step('events', events instanceof TeeEventPort || events instanceof ReceiptObservingEventPort
         ? () => events.flush(true) : events.flush?.bind(events));
       await step('workbench', this.parts.workbench && (() => this.parts.workbench!.server.close()));
+      if (this.parts.closeStorage) await step('storage', this.parts.closeStorage);
     } finally {
       clearTimeout(timer);
       this.shutdownState = Object.values(this.shutdownSteps).every(item => item === 'complete' || item === 'not-configured')
         ? 'complete' : 'partial';
     }
-    if (options.requireAudit && !this.shutdownReport().auditConfirmed) {
+    if (this.parts.closeStorage && this.shutdownSteps.storage !== 'complete') {
+      throw new AttestError(ErrorCode.NOT_READY, '未能确认会话存储关闭', { cause: new AggregateError(failures) });
+    }
+    if ((options.requireAudit || this.parts.requireAudit) && !this.shutdownReport().auditConfirmed) {
       throw new AttestError(ErrorCode.VERIFICATION_FAILED, '强制审计收口尚未确认，请核对原会话', {
         cause: new AggregateError(failures),
       });

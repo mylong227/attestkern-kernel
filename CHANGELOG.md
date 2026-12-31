@@ -1,5 +1,11 @@
 ## Unreleased
 
+### SDK-02 任务配置
+
+- `AttestKernel.create('mock', { storage: 'sqlite' })` 或 `create({ storage: 'jsonl' })` 可以在同一工作区重启续接。默认仍使用内存。持久后端不可用时创建失败。
+- 任务入口新增 `onEvent`、`onApproval`、`policy`、`features`、`integrations`。带这些专用字段的对象和字符串调用都返回六项任务操作。原有无参、对象及端口注入调用继续返回完整实例，包根导出名称不变。
+- 存储自有资源由内核关停，宿主实现由宿主关停。任务入口的 `policy.costBudgetUsd` 拒绝非正数，旧配置的历史约定不变。详见 [API](docs/API.md)。
+
 ### SDK-01 兼容单入口
 
 - 新增 `AttestKernel.create('mock')` 和厂商快捷串，可选工作目录与步数上限。返回六项任务操作，方法支持解构，类型由创建调用推导。没有新增包根符号或子路径。

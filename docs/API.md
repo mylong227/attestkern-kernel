@@ -18,7 +18,7 @@ node examples/headless.mjs    # 手动挑端口接线
 
 #### 日常任务
 
-当前源码新增字符串入口，应用只导入 `AttestKernel`。旧包可使用下一节的对象入口。下例会在同一实例内续接，关闭后默认内存历史随实例释放。
+应用只导入 `AttestKernel`。下例会在同一实例内续接，关闭后默认内存历史随实例释放。旧包可使用下方的完整宿主配置。
 
 ```js
 import { AttestKernel } from '@attestkern/kernel';
@@ -33,7 +33,7 @@ try {
 }
 ```
 
-`create('mock')` 用模拟模型检查接线。`create('deepseek')` 从环境读取 `DEEPSEEK_API_KEY`，缺失时报 `NOT_CONFIGURED`。`create('ollama:qwen3:8b')` 需要本机已有可用服务和模型。只有实际请求才能确认连通性。第二个参数仅支持 `{ workspaceRoot, maxSteps }`，工作区默认是当前目录，未知选项会报 `CONFIG_ERROR`。
+`create('mock')` 用模拟模型检查接线。`create('deepseek')` 从环境读取 `DEEPSEEK_API_KEY`，缺失时报 `NOT_CONFIGURED`。`create('ollama:qwen3:8b')` 需要本机已有可用服务和模型。只有实际请求才能确认连通性。第二个参数为可选的任务配置。工作区默认是当前目录，未知选项会报 `CONFIG_ERROR`。
 
 | 操作 | 用法和边界 |
 | --- | --- |
@@ -44,7 +44,44 @@ try {
 | `capabilities()` | 读取状态快照。`readiness.model` 为 `mock` 或 `configured-unprobed`，不会触发收费请求 |
 | `close()` | 在 `finally` 调用。重复调用共享同一个关闭结果，关闭后再执行会报 `NOT_READY` |
 
-取消可能在入场时抛出 `CancelledError`，执行期间也可能以 `AbortError` 或 `result.aborted` 结束。收到取消或挂起时不要把已产生的文本当作任务成功。需要跨重启续接、配置审批或注入存储时使用对象入口。旧实例的 `cancel(reason, sessionId)` 仍按原参数顺序工作。
+取消可能在入场时抛出 `CancelledError`，执行期间也可能以 `AbortError` 或 `result.aborted` 结束。收到取消或挂起时不要把已产生的文本当作任务成功。旧实例的 `cancel(reason, sessionId)` 仍按原参数顺序工作。
+
+#### 保存会话并在下次启动续接
+
+```js
+import { AttestKernel } from '@attestkern/kernel';
+
+const open = () => AttestKernel.create({ storage: 'sqlite' });
+const first = await open();
+const result = await first.runTask('你好').finally(() => first.close());
+if (result.persisted && !result.interrupted) {
+  const next = await open();
+  try {
+    console.log((await next.resume(result.sessionId, '继续')).finalText);
+  } finally {
+    await next.close();
+  }
+}
+```
+
+实际应用需要在进程外保存会话编号和存储选择。`memory` 只保存在实例内，`jsonl` 写入事件文件，`sqlite` 写入 `events.db`。用户级 `sessions` 目录由 `ATTESTKERN_HOME` 或默认用户目录决定，子目录名取工作区真实路径与租户标识的组合摘要。必须使用相同用户目录、工作区、租户和后端才能续接。更换后端不会自动迁移数据。显式持久化打开失败会拒绝创建。执行后的 `persisted` 表示本次向所选后端提交成功，内存提交不保证重启恢复。为 `false` 时检查 `persistenceError`。
+
+#### 任务选项与兼容边界
+
+字符串模型使用第二个参数。对象写法包含字符串 `storage`、`onEvent`、`onApproval`、`policy`、`features` 或 `integrations` 中至少一项时返回同一组任务操作，省略 `model` 使用模拟模型。只含旧字段的对象仍返回完整实例。旧 `config`、`approvals` 等字段不可与任务选项混用。
+
+| 选项 | 行为 |
+| --- | --- |
+| `workspaceRoot`、`maxSteps` | 工作区应由宿主确定。步数沿用旧含义，包括 0。顶层与 `policy.maxSteps` 不可同时设置 |
+| `onEvent(event)` | 收到 `sessionId`、`type` 和可用的 `seq`。`text_delta` 按完整行打码后投递，末行随助手消息送达。`assistant.text` 是打码后的完整正文，显示时替换临时文本，`stream_reset` 表示丢弃临时文本。通知不传原始载荷、工具参数、推理和审批令牌 |
+| `onApproval(request)` | 可信宿主读取本次请求的副本，返回 `'allow'`、`'deny'` 或 `'suspend'`，支持异步。缺省拒绝。异常、非法返回值以及无法绑定调用编号的挂起均拒绝。策略与沙箱继续生效 |
+| `policy` | `maxSteps`、`turnTokenBudget`、正数 `costBudgetUsd`、`minimumIsolation` 复用原限额及隔离配置。`approvalSuspend` 控制现有审批等待超时后是否挂起，未设置时沿用启动配置。`requireAudit: true` 启用持久签名回执和执行证书，关闭时无法确认则抛错，不能在 close 时取消强制要求 |
+| `features` | `receipts` 可用布尔值或 `{ persist, certificates }`。回执落盘与会话落盘独立。`longTermMemory: true` 开启已有工作区长期记忆持久化。`selfVerify` 取原验证策略。`workbench`、`mcpServe` 仅在明确启用时启动监听 |
+| `integrations` | 已有模型或存储端口分别放入 `model`、`storage`，不得同时指定快捷值。`providerPresets`、`extraTools`、`mcpServers` 复用原声明。`authZenPolicy` 只允许 `decisionPort`、`expectedPolicyHash` 和可选组织绑定，不能指定只观察模式或放宽故障处置。宿主注入的存储由宿主关停 |
+
+`onEvent` 按发生顺序调用。异步处理的完成顺序由应用负责，内核不等业务回调结束。超过 128 个未完成通知时丢弃后续通知并记录告警，单行增量超过 16,384 个字符整体隐藏。进度只适用于展示，强制审计应使用回执。挂起后按 `pendingRequests` 逐项准备 `{ requestId, resumeToken, action }`，由可信宿主调用 `resumeSuspended`，不能把令牌发给模型。
+
+服务端必须从已认证身份选择独立工作区，再传入 `integrations.tenantId`。只传租户名未指定工作区会被拒绝。租户标识仅对内核托管的会话存储分区。不能用它隔离同一目录内的源文件、回执、长期记忆或外部存储。不要把未受信的请求体直接传给 `create`。
 
 #### 已有宿主与自定义配置
 

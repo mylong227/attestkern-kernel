@@ -53,7 +53,7 @@ export class SqliteStorage implements StoragePort {
    * 构造存储适配器：惰性加载 node:sqlite、打开数据库并确保 events 表存在。
    * @param filePath SQLite 数据库文件路径。
    */
-  public constructor(filePath: string) {
+  public constructor(filePath: string, mode?: 'managed') {
     const DatabaseSyncImpl = SqliteStorage.loadDatabaseSync();
     this.location = filePath;
     if (filePath !== ':memory:') {
@@ -61,9 +61,25 @@ export class SqliteStorage implements StoragePort {
       this.reserveCreation = lease.reserveCreation.bind(lease);
     }
     this.db = new DatabaseSyncImpl(filePath);
-    this.db.exec(
-      'CREATE TABLE IF NOT EXISTS events (session_id TEXT, seq INTEGER, data TEXT, PRIMARY KEY (session_id, seq))',
-    );
+    try {
+      if (mode === 'managed') this.checkSchema();
+      this.db.exec(
+        'CREATE TABLE IF NOT EXISTS events (session_id TEXT, seq INTEGER, data TEXT, PRIMARY KEY (session_id, seq))',
+      );
+    } catch (error) {
+      this.db.close();
+      throw error;
+    }
+  }
+
+  /** 新入口只接管当前会话表。旧宿主自行管理的库仍遵循原构造契约。 */
+  private checkSchema(): void {
+    const version = this.db.prepare('PRAGMA user_version').get()?.['user_version'];
+    const columns = this.db.prepare('PRAGMA table_info(events)').all();
+    if (version !== 0 || (columns.length && (
+      columns.length !== 3 || columns[0]?.['name'] !== 'session_id' || columns[0]?.['pk'] !== 1 ||
+      columns[1]?.['name'] !== 'seq' || columns[1]?.['pk'] !== 2 || columns[2]?.['name'] !== 'data'
+    ))) throw new AttestError(ErrorCode.STORAGE_CORRUPT, 'SQLite 会话库版本或表结构不兼容');
   }
 
   /**

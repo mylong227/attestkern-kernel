@@ -15,4 +15,15 @@ await assert.rejects(AttestKernel.create('deepseek'), { code: 'NOT_CONFIGURED', 
 for (const invalid of [null, [], { model: 'mock' }, { workspacRoot: '.' }, { approvals: {} }]) {
   await assert.rejects(AttestKernel.create('mock', invalid), { code: 'CONFIG_ERROR' });
 }
+for (const invalid of [
+  { storage: 'unknown' }, { storage: null }, { onApproval: true }, { onEvent: 'log' },
+  { policy: { costBudgetUsd: 0 } }, { policy: { maxSteps: 3 }, maxSteps: 3 },
+  { policy: { requireAudit: true }, features: { receipts: { persist: false } } },
+  { policy: { auditRecords: false } }, { features: { unknown: true } },
+  { integrations: { tenantId: 'tenant' } }, { integrations: { storage: {} } },
+  { integrations: { providerPresets: 'invalid' } }, { integrations: { mcpServers: false } },
+  { storage: 'memory', integrations: { storage: { name: 'host', load: async () => [], save: async () => {} } } },
+]) {
+  await assert.rejects(AttestKernel.create('mock', invalid), { code: 'CONFIG_ERROR' });
+}
 process.stdout.write(JSON.stringify({ passed: true }));

@@ -10,6 +10,9 @@ import { McpHttpAssembly } from '../../protocols/mcpBridge/mcpHttpAssembly.ts';
 import { McpServersBridge } from '../../protocols/mcpBridge/mcpServersBridge.ts';
 import { MockModel } from '../adapters/model/mockModel.ts';
 import { MemoryStorage } from '../adapters/storage/memoryStorage.ts';
+import { sessionStorageInstaller } from '../adapters/storage/install/session.ts';
+import { AttestHome } from '../util/attestHome.ts';
+import { TaskSetup } from './taskSetup.ts';
 import { JsonlRuntimeTelemetry } from '../governance/telemetry/jsonlRuntimeTelemetry.ts';
 import { Runtime } from '../composition/runtime.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
@@ -66,23 +69,41 @@ export class AttestKernelAssembler {
    * @returns 已就绪的内核句柄。
    */
   public async assemble<T>(
-    input: AttestKernelInput,
+    input: AttestKernelInput | TaskSetup,
     construct: (parts: AttestKernelParts) => T,
   ): Promise<T> {
     const env = KernelEnv.capture();
-    return KernelEnv.withSnapshot(env, () => this.assembleCaptured(input, construct));
+    return KernelEnv.withSnapshot(env, () => input instanceof TaskSetup
+      ? this.assembleTasks(input, construct) : this.assembleCaptured(input, construct));
+  }
+
+  private async assembleTasks<T>(setup: TaskSetup, construct: (parts: AttestKernelParts) => T): Promise<T> {
+    const { input, storage, tenantId, requireAudit } = setup;
+    let owned: StoragePort | undefined;
+    const open = (workspaceRoot: string): StoragePort | undefined => {
+      if (storage !== 'jsonl' && storage !== 'sqlite') return undefined;
+      owned = sessionStorageInstaller.forWorkspace(storage, AttestHome.sessionsDir(undefined, KernelEnv.current()), { workspaceRoot, tenantId });
+      return owned;
+    };
+    try {
+      return await this.assembleCaptured(input, parts =>
+        construct({ ...parts, requireAudit, closeStorage: owned?.close?.bind(owned) }), { setup, open });
+    } catch (error) {
+      try {
+        owned?.close?.();
+      } catch {
+        log.warn('sdk.storage.cleanup_failed', { storage });
+      }
+      throw error;
+    }
   }
 
   /** 首次异步操作前固定配置。非法配置不会创建回执、工作台或遥测资源。 */
-  private prepare(input: AttestKernelInput) {
+  private prepare(input: AttestKernelInput, open?: (root: string) => StoragePort | undefined) {
     const { configPart, maxSteps, sources } = new AttestConfigInput().resolve(input, KernelEnv.current());
     const workspaceRoot = resolve(
       input.workspaceRoot ?? configPart.workspaceRoot ?? this.cwd(),
     );
-    const storage =
-      input.storage ??
-      configPart.storage ??
-      new MemoryStorage();
     // M115：`model` 接受字符串快捷（'厂商id' / '厂商id:模型名'）——经 ModelShortcutResolver
     // 复用预设数据与适配器注册表单一真源解析；`providerPresets` 覆盖与 `attestkern.json` 同形。
     const rawModel = input.model ?? configPart.model;
@@ -90,6 +111,7 @@ export class AttestKernelAssembler {
       typeof rawModel === 'string'
         ? ModelShortcutResolver.resolve(rawModel, configPart.providerPresets)
         : (rawModel ?? this.defaultModel());
+    const storage = input.storage ?? configPart.storage ?? open?.(workspaceRoot) ?? new MemoryStorage();
     const snapshot = ConfigSnapshotComposer.compose({
       ...configPart, workspaceRoot, maxSteps, model, storage,
       // P0 AAT：一次接入缺省开启执行前审计决策记录；显式 `auditRecords:false` 可关。
@@ -122,8 +144,10 @@ export class AttestKernelAssembler {
   private async assembleCaptured<T>(
     input: AttestKernelInput,
     construct: (parts: AttestKernelParts) => T,
+    taskInput?: { readonly setup: TaskSetup; readonly open: (root: string) => StoragePort | undefined },
   ): Promise<T> {
-    const { snapshot, maxSteps, sources, workspaceRoot, storage, model, installTelemetry } = this.prepare(input);
+    const { snapshot, maxSteps, sources, workspaceRoot, storage, model, installTelemetry } = this.prepare(input, taskInput?.open);
+    const task = taskInput?.setup;
     const configPart = snapshot.legacy;
 
     // ---- 回执链（先建：事件观察者要挂它） ----
@@ -183,8 +207,13 @@ export class AttestKernelAssembler {
 
       // 只允许输出已验证的标量及其来源，禁止序列化端口、环境或原始配置。
       log.info('config.resolved', {
-        sources,
+        sources: task ? {
+          ...sources, storage: task.storage !== undefined || input.storage !== undefined ? 'host' : 'default',
+          approvals: input.approvals === undefined ? 'default' : 'host',
+          workspaceRoot: task.input.workspaceRoot === undefined ? 'default' : 'host',
+        } : sources,
         effective: {
+          ...(task && { storage: task.storage ?? (input.storage ? 'external' : 'memory'), requireAudit: task.requireAudit }),
           maxSteps, ctaMode: config.ctaMode, auditRecords: config.auditRecords,
           effectJournal: config.effectJournal, intentPolicy: runtime.intentPolicyMode,
         },

@@ -41,7 +41,15 @@ try {
 
 `mock` 只用于离线检查安装和调用流程。接入真实模型时，在宿主环境设置 `DEEPSEEK_API_KEY`，将创建行换为 `const kernel = await AttestKernel.create('deepseek');`。缺少密钥会在创建时提示变量名。首次请求可能计费。
 
-字符串入口只提供 `runTask`、`resume`、`resumeSuspended`、`cancel`、`capabilities`、`close`。会话默认保存在本实例内。已有 `create()` 和 `create({ ... })` 继续返回完整实例，持久化、回执落盘和工作台等高级配置见 [API 示例](docs/API.md#11-通过-attestkernelcreate-接入)。
+默认会话只保存在本实例内。想在关闭后继续对话，创建时选一种存储即可。
+
+```js
+const kernel = await AttestKernel.create('mock', { storage: 'sqlite' });
+```
+
+保存第一次执行返回的 `sessionId`。下次用相同工作目录和存储创建内核，调用 `kernel.resume(sessionId, '请继续')`。也可将 `sqlite` 换为 `jsonl`。
+
+任务入口只提供 `runTask`、`resume`、`resumeSuspended`、`cancel`、`capabilities`、`close`。已有 `create()` 和旧配置对象继续返回完整实例。审批、进度和重启续跑见 [API 示例](docs/API.md#11-通过-attestkernelcreate-接入)。
 
 源码开发、示例和 `npm run verify` 使用 Node.js 22.18+ LTS 或 24 LTS。仓库脚本直接执行 TypeScript。
 

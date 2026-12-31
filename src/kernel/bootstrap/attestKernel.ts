@@ -33,7 +33,9 @@ import type { AttestKernelDisclosurePack } from './attestKernelTypes/attestKerne
 import type { AttestKernelDisclosureSelection } from './attestKernelTypes/attestKernelDisclosureSelection.ts';
 import type { AttestKernelInput } from './attestKernelTypes/attestKernelInput.ts';
 import type { AttestKernelTasks } from './attestKernelTasks.ts';
-import { AttestConfigInput } from './attestConfigInput.ts';
+import type { AttestTaskOptions } from './attestKernelTypes/attestTaskOptions.ts';
+import type { AttestTaskSettings } from './attestKernelTypes/attestTaskSettings.ts';
+import { TaskSetup } from './taskSetup.ts';
 import type { AttestKernelMcpHandle } from './attestKernelTypes/attestKernelMcpHandle.ts';
 import type { AttestKernelMcpServeHandle } from './attestKernelTypes/attestKernelMcpServeHandle.ts';
 import type { AttestKernelParts } from './attestKernelTypes/attestKernelParts.ts';
@@ -598,23 +600,26 @@ export class AttestKernel {
   }
 
   // 首签名为旧宿主的内联回调提供上下文类型，末签名保留 Parameters 和 ReturnType 推导。
-  /** 传宿主配置，返回完整实例。 */
-  public static create(input: AttestKernelInput): Promise<AttestKernel>;
-  /** 传 'mock' 离线体验，或传厂商预设，返回六项任务操作。 */
-  public static create(model: string, options?: Pick<AttestKernelInput, 'workspaceRoot' | 'maxSteps'>): Promise<AttestKernelTasks>;
+  /** 传任务选项得到六个操作，旧宿主配置仍返回完整实例。 */
+  public static create<const Input extends AttestTaskSettings | AttestKernelInput>(
+    input: Input,
+  ): Promise<Input extends AttestTaskSettings ? AttestKernelTasks : AttestKernel>;
+  /** 传 'mock' 或厂商预设，返回六项任务操作。 */
+  public static create(model: string, options?: AttestTaskOptions): Promise<AttestKernelTasks>;
   /** 无参或传入宿主配置时保留完整实例及原有调用方式。 */
   public static create(input?: AttestKernelInput): Promise<AttestKernel>;
   public static async create(
-    input: AttestKernelInput | string = {},
-    options?: Pick<AttestKernelInput, 'workspaceRoot' | 'maxSteps'>,
+    input: AttestKernelInput | AttestTaskSettings | string = {},
+    options?: AttestTaskOptions,
   ): Promise<AttestKernel | AttestKernelTasks> {
-    if (typeof input === 'string') {
-      const config = new AttestConfigInput().fromShortcut(input, options);
-      return attestKernelAssembler.assemble(config, parts => {
+    if (typeof input === 'string' || TaskSetup.matches(input)) {
+      const setup = new TaskSetup(input, options);
+      return attestKernelAssembler.assemble(setup, parts => {
         const kernel = new AttestKernel(parts);
         return kernel.tasks.bind(kernel);
       });
     }
+    if (options !== undefined) throw new AttestError(ErrorCode.INVALID_ARGUMENT, '仅模型字符串支持第二个参数');
     return attestKernelAssembler.assemble(input, (parts) => new AttestKernel(parts));
   }
 }

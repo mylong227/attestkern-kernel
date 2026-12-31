@@ -15,6 +15,8 @@ import {
 } from '../context/install/memory.ts';
 import type { MemoryStack } from "./memoryStackAssembler/memoryStack.ts";
 
+export const DEFAULT_LONG_TERM_MEMORY_PATH = '.attestkern/longterm/memory.jsonl';
+
 /**
  * 记忆栈装配（2026-11-04 拆线，盘点 §4.5 / PLAN §9）：
  * 保留**真实存储与检索**（文件记忆 / 加密 / 回合末蒸馏 / repo-map / 便签），
@@ -35,7 +37,7 @@ export class MemoryStackAssembler {
     model: ModelPort | undefined,
   ): MemoryStack {
     const guard = new WorkspaceGuard(partial.workspaceRoot ?? process.cwd());
-    const memoryPath = guard.resolveSafe(partial.longTermMemoryPath ?? '.attestkern/longterm/memory.jsonl');
+    const memoryPath = guard.resolveSafe(partial.longTermMemoryPath ?? DEFAULT_LONG_TERM_MEMORY_PATH);
     const encrypted = partial.longTermMemoryEncryption !== false && partial.longTermMemoryPath !== undefined;
     const keyFile = encrypted ? guard.resolveSafe(partial.longTermMemoryKeyFile ?? '.attestkern/longterm/memory.key') : undefined;
     const cursorPath = partial.longTermMemoryPath === undefined ? undefined : guard.resolveSafe(join(dirname(memoryPath), 'consolidation-cursors.json'));

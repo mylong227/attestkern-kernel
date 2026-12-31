@@ -19,6 +19,9 @@ export interface AttestKernelParts {
   readonly agent: Agent;
   readonly model: ModelPort;
   readonly storage: StoragePort;
+  /** 仅供启动层登记本次创建的存储。外部注入端口由宿主关闭。 */
+  readonly closeStorage?: (() => void) | undefined;
+  readonly requireAudit?: boolean;
   readonly events: EventPort;
   readonly workbench?: AttestKernelWorkbenchHandle | undefined;
   readonly mcp?: AttestKernelMcpHandle | undefined;
