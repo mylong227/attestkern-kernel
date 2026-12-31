@@ -1,5 +1,4 @@
-import { atomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
-import { mkdir, writeFile, readFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { KernelSentinel } from './kernelSentinel.ts';
@@ -14,7 +13,6 @@ import type { StoragePort } from '../../contracts/ports/memory/storage/storagePo
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { SignedExecutionCertificate } from '../../contracts/ports/receipts/executionCertificate/signedExecutionCertificate.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { ReceiptSigner } from '../receipts/receiptChain.ts';
 import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
 import type { KernelHealthReport } from '../../contracts/ports/composition/kernelHealth/kernelHealthReport.ts';
@@ -43,8 +41,7 @@ import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResul
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
 import type { Agent } from '../composition/agent.ts';
 import { ExecutionCertificates } from '../receipts/executionCertificate/executionCertificates.ts';
-import { EventMerkle } from '../receipts/eventMerkle.ts';
-import { AsyncFileLock } from '../util/concurrency/asyncFileLock.ts';
+import { KernelCertificates } from './kernelCertificates.ts';
 import { AatExporter } from '../receipts/aatExporter.ts';
 import { ConformalAatVerifier } from '../receipts/conformalAatVerifier.ts';
 import type { AatReliabilitySummary } from '../../contracts/ports/receipts/aat/aatReliabilitySummary.ts';
@@ -101,7 +98,7 @@ export class AttestKernel {
   public readonly verification: VerificationHost;
   private readonly activeChecks = new Map<string, AbortController>();
   private readonly shutdown: KernelShutdown;
-  private issuingCertificates = 0;
+  private readonly certificates: KernelCertificates;
   /** 内核哨兵（M55，惰性单例）：随内核构造一次，uptimeMs = 内核存活时长。 */
   private sentinel: KernelSentinel | undefined;
 
@@ -116,8 +113,12 @@ export class AttestKernel {
     this.storage = parts.storage;
     const options = this.config.selfVerify;
     this.shutdown = new KernelShutdown(parts, this.a2aHost, {
-      checks: this.activeChecks, certificates: () => this.issuingCertificates,
+      checks: this.activeChecks, certificates: () => this.certificates.pending,
     });
+    this.certificates = new KernelCertificates({
+      runtime: parts.runtime, storage: parts.storage, receipts: parts.receipts,
+      certificatesDir: parts.certificatesDir, certificateSigner: parts.certificateSigner,
+    }, this.shutdown);
     this.rollback = (...args) => { this.shutdown.assertOpen(); return this.agent.rollback(...args); };
     this.previewFiles = (...args) => { this.shutdown.assertOpen(); return this.agent.previewFiles(...args); };
     this.restoreFiles = (...args) => { this.shutdown.assertOpen(); return this.agent.restoreFiles(...args); };
@@ -211,7 +212,7 @@ export class AttestKernel {
   ): Promise<AgentResult> {
     this.shutdown.assertOpen();
     if (sessionId && this.activeChecks.has(sessionId)) throw new AttestError(ErrorCode.SESSION_BUSY, '会话正在验证');
-    return this.issueCertificate(await this.agent.runTask(prompt, images, files, sessionId));
+    return this.certificates.issueCertificate(await this.agent.runTask(prompt, images, files, sessionId));
   }
 
   /** 续跑既有会话（委托 `Agent.resume`；开启证书时自动签发）。 */
@@ -223,7 +224,7 @@ export class AttestKernel {
   ): Promise<AgentResult> {
     this.shutdown.assertOpen();
     if (this.activeChecks.has(sessionId)) throw new AttestError(ErrorCode.SESSION_BUSY, '会话正在验证');
-    return this.issueCertificate(await this.agent.resume(sessionId, prompt, images, files));
+    return this.certificates.issueCertificate(await this.agent.resume(sessionId, prompt, images, files));
   }
 
   /**
@@ -242,7 +243,7 @@ export class AttestKernel {
   ): Promise<AgentResult> {
     this.shutdown.assertOpen();
     if (this.activeChecks.has(sessionId)) throw new AttestError(ErrorCode.SESSION_BUSY, '会话正在验证');
-    return this.issueCertificate(await this.agent.resumeSuspended(sessionId, commands));
+    return this.certificates.issueCertificate(await this.agent.resumeSuspended(sessionId, commands));
   }
 
   /** 分叉会话（委托 `Agent.fork`；开启证书时自动签发）。 */
@@ -253,7 +254,7 @@ export class AttestKernel {
     files?: readonly FileAttachment[],
   ): Promise<AgentResult> {
     this.shutdown.assertOpen();
-    return this.issueCertificate(await this.agent.fork(sourceSessionId, prompt, images, files));
+    return this.certificates.issueCertificate(await this.agent.fork(sourceSessionId, prompt, images, files));
   }
 
   /** 取消在跑回合（缺省全部会话）。 */
@@ -301,31 +302,7 @@ export class AttestKernel {
     // 2026-11-07 审计 P1-17：导出前先把回执队列落链——否则证书的链尾绑定与导出瞬间
     // 的实际链尾可能不同（队列里的在途回执尚未入链），离线复核会假红。
     await this.receipts?.flush();
-    return await this.signCertificateOf(events, sessionId);
-  }
-
-  /**
-   * 用**调用方已取得的事件快照**签发证书（不在内部重读事件流）。
-   *
-   * 导出路径必须复用同一次快照：先读 events 再调 `certificate(sessionId)` 会二次读取，
-   * 在跑会话两次长度不同 ⇒ 包内事件与证书 eventCount/eventRoot 不匹配（自产包被自己判红）。
-   * @param events 事件快照。
-   * @param sessionId 会话 id。
-   * @returns 已签名证书。
-   */
-  private async signCertificateOf(
-    events: readonly SessionEvent[],
-    sessionId: string,
-    issuedAt?: string,
-  ): Promise<SignedExecutionCertificate> {
-    return await AttestKernelSupport.signCertificate(
-      events,
-      sessionId,
-      this.certificateSigner,
-      this.receipts,
-      this.runtime.tools.list(),
-      issuedAt,
-    );
+    return await this.certificates.signCertificateOf(events, sessionId);
   }
 
   /**
@@ -374,7 +351,7 @@ export class AttestKernel {
       // 证书绑定的是**全局链当前尾**（issuer 单链跨会话共享）；不要按会话过滤回执——
       // 过滤会破坏 previousReceiptHash 连续性，也会让「链尾前缀」对不上。
       // 用上面同一次 events 快照签发：二次 eventsOf 会让在跑会话的包与证书长度不一致。
-      const signedCertificate = await this.signCertificateOf(events, sessionId, exportedAt);
+      const signedCertificate = await this.certificates.signCertificateOf(events, sessionId, exportedAt);
       runs.push({ events, certificate: signedCertificate.certificate });
     }
     return this.auditWriter.write({
@@ -559,58 +536,6 @@ export class AttestKernel {
     });
     await writeFile(digestPath, `${digest}\n`, { encoding: 'utf8', mode: 0o600 });
     return { directory: target, packPath, trustPath, digestPath, digest, signed };
-  }
-
-  /** 只签已提交的这轮历史，锁内读取附件外置后的实际版本。 */
-  private async issueCertificate(result: AgentResult): Promise<AgentResult> {
-    const dir = this.certificatesDir;
-    if (!dir) return result;
-    if (result.persisted !== true) {
-      this.shutdown.noteCertificate(false);
-      return result;
-    }
-    const { sessionId, events } = result;
-    const path = join(dir, AttestKernelSupport.certificateName(sessionId));
-    let verified = false;
-    const issue = async (): Promise<void> => {
-      const expected = this.storage.persistedView ? await this.storage.persistedView(sessionId, events) : events;
-      const committedRoot = EventMerkle.build(expected).root;
-      const stored = await this.storage.load(sessionId);
-      if (!stored.length || stored.length !== events.length || EventMerkle.build(stored).root !== committedRoot) {
-        throw new AttestError(ErrorCode.CONFLICT, '会话提交版本已变化，未签发证书');
-      }
-      await this.receipts?.flush();
-      const receipt = this.receipts?.chain.summary();
-      const signed = await this.signCertificateOf(stored, sessionId);
-      const trustStore = this.receipts?.trustStore();
-      if (receipt && trustStore && Object.hasOwn(trustStore, signed.signature.kid)) {
-        const verdict = ExecutionCertificates.verify(stored, signed, { trustStore, receipt });
-        if (!verdict.ok || !verdict.signatureChecked) {
-          throw new AttestError(ErrorCode.VERIFICATION_FAILED, '自动签证核验未通过');
-        }
-        verified = true;
-      }
-      const previous = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
-        if (error.code !== 'ENOENT') throw error;
-        return undefined;
-      });
-      if (previous !== undefined && JSON.parse(previous)?.certificate?.sessionId !== sessionId) {
-        throw new AttestError(ErrorCode.CONFLICT, '旧证书属于其他会话，请先归档');
-      }
-      await atomicFileWriter.write(path, JSON.stringify(signed, null, 2) + '\n', { mode: 0o600, durable: true });
-    };
-    this.issuingCertificates++;
-    try {
-      if (this.storage.withSessionLock) await this.storage.withSessionLock(sessionId, issue);
-      else await AsyncFileLock.run(path, issue);
-      this.shutdown.noteCertificate(verified);
-      return verified ? { ...result, certificateIssued: true } : result;
-    } catch (error) {
-      this.shutdown.noteCertificate(false);
-      return { ...result, certificateError: AttestKernelSupport.messageOf(error) };
-    } finally {
-      this.issuingCertificates--;
-    }
   }
 
   /** 当前能力清单（每次调用重新取数，不缓存过期状态）。 */
