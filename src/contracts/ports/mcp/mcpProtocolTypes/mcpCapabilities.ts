@@ -5,6 +5,7 @@
  * 子能力 + 官方扩展协商位 `extensions`）。
  */
 export interface McpCapabilities {
+  readonly completions?: Readonly<Record<string, never>>;
   /** 工具能力；`listChanged` 表示服务端会发 `notifications/tools/list_changed`。 */
   readonly tools?: { readonly listChanged?: boolean };
   /** 资源能力；`subscribe`/`listChanged` 对应 `subscriptions/listen` 的两类资源通知。 */

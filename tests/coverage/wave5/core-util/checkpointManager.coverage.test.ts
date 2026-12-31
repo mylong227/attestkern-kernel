@@ -13,7 +13,7 @@
  * 全部夹具走 `MemoryStorage` + 以 `attestkern-cov-r-` 前缀的临时 stateDir，不碰真实 home。
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
@@ -172,11 +172,76 @@ test('rollback：索引里的异形 payload 被丢弃（不参与选择）', asy
   await assert.rejects(manager.rollback('s'), /无可用检查点/u);
 });
 
+test('检查点大小写别名必须在写文件前拒绝，原标签仍可预览', async () => {
+  const stateDir = stateDirOf();
+  const manager = new CheckpointManager(new MemoryStorage(), {
+    stateDir, workspaceRoot: stateDir, snapshotter: snapshotterOf(),
+  });
+  await manager.snapshot('s', 'Release');
+  await assert.rejects(manager.snapshot('s', 'release'), { code: ErrorCode.CONFLICT });
+  assert.equal((await manager.preview('s', 'Release')).label, 'Release');
+  assert.deepEqual(readdirSync(join(stateDir, 's')), ['Release.files.json']);
+});
+
+test('仅大小写不同的会话目录不能覆盖其他会话的文件快照', async () => {
+  const stateDir = stateDirOf();
+  let content = 'first';
+  const manager = new CheckpointManager(new MemoryStorage(), {
+    stateDir, workspaceRoot: stateDir, snapshotter: {
+      ...snapshotterOf(), capture: async root => ({ root, entries: [{ relPath: 'note', content }] }),
+    },
+  });
+  await manager.snapshot('source', 'save');
+  const sharesDirectory = existsSync(join(stateDir, 'Source'));
+  content = 'second';
+  const other = await manager.snapshot('Source', 'save');
+  assert.equal(other.hasFileSnapshot, !sharesDirectory);
+  assert.equal((await manager.preview('source', 'save')).label, 'save');
+});
+
+test('同毫秒发布及时间回退后仍按发布顺序回滚，重启后也能选中最新的同名覆盖', async () => {
+  const storage = new MemoryStorage();
+  const stateDir = stateDirOf();
+  let stamp = '2026-12-31T00:00:10.000Z';
+  const manager = new CheckpointManager(storage, { stateDir, now: () => stamp });
+  const history = [eventOf('first', 's'), eventOf('second', 's')];
+  await storage.save('s', history.slice(0, 1));
+  await manager.snapshot('s', 'a');
+  await storage.save('s', history);
+  await manager.snapshot('s', 'b');
+  assert.equal((await manager.rollback('s')).label, 'b');
+  assert.deepEqual(await storage.load('s'), history);
+  stamp = '2026-12-31T00:00:00.000Z';
+  await manager.snapshot('s', 'a');
+  const restart = new CheckpointManager(storage, { stateDir });
+  assert.equal((await restart.preview('s')).label, 'a');
+  assert.equal((await restart.rollback('s')).label, 'a');
+});
+
+test('回拨时钟不会淘汰刚发布的快照，随后捕获失败也保留最后一个文件版本', async () => {
+  const storage = new MemoryStorage();
+  const stateDir = stateDirOf();
+  let tick = 10000;
+  const options = { stateDir, workspaceRoot: stateDir, maxFileSnapshots: 1, now: () => new Date(tick--).toISOString() };
+  const manager = new CheckpointManager(storage, { ...options, snapshotter: snapshotterOf() });
+  await manager.snapshot('s', 'first');
+  await manager.snapshot('s', 'last');
+  assert.equal((await manager.preview('s')).label, 'last');
+  const degraded = new CheckpointManager(storage, { ...options, snapshotter: {
+    ...snapshotterOf(), capture: async () => { throw new AttestError(ErrorCode.CONFLICT, 'capture failed'); },
+  } });
+  assert.equal((await degraded.snapshot('s', 'partial')).hasFileSnapshot, false);
+  assert.equal((await manager.preview('s', 'last')).label, 'last');
+  assert.deepEqual(readdirSync(join(stateDir, 's')), ['last.files.json']);
+  assert.deepEqual((await manager.list('s')).map(entry => entry.label).sort(), ['last', 'partial']);
+});
+
 test('prune：文件快照个数超上限 ⇒ 淘汰最旧（事件载荷保留）', async () => {
   const storage = new MemoryStorage();
   const stateDir = stateDirOf();
   const manager = new CheckpointManager(storage, {
     stateDir,
+    workspaceRoot: stateDir,
     snapshotter: snapshotterOf(),
     maxFileSnapshots: 2,
   });
@@ -210,13 +275,15 @@ test('prune：无文件快照的条目跳过删除（纯事件检查点不受保
   await plain.snapshot('s', 'plain');
   const withFiles = new CheckpointManager(storage, {
     stateDir,
+    workspaceRoot: stateDir,
     snapshotter: snapshotterOf(),
     maxFileSnapshots: 1,
   });
   await withFiles.snapshot('s', 'cp1');
   await withFiles.snapshot('s', 'cp2');
   const labels = (await withFiles.list('s')).map((entry) => entry.label);
-  assert.deepEqual(labels, ['cp2'], 'plain 被淘汰但没有文件可删，cp1 随后按个数上限淘汰');
+  assert.deepEqual(labels, ['plain', 'cp2'], '纯事件记录不占文件名额，只有 cp1 被淘汰');
+  assert.deepEqual(readdirSync(join(stateDir, 's')), ['cp2.files.json']);
 });
 
 test('prune：快照文件缺失（stat 失败）按 0 字节计入，不阻断淘汰', async () => {

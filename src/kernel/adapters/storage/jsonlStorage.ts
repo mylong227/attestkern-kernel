@@ -202,8 +202,7 @@ export class JsonlStorage implements StoragePort {
     if (!Number.isSafeInteger(fromCount) || fromCount < 0 || events.length < fromCount) {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'JSONL 追加的前缀条数无效');
     }
-    const tail = events.slice(fromCount);
-    const text = tail.length === 0 ? '' : await this.serialize(sessionId, tail);
+    const tail = await this.persistedView(sessionId, events.slice(fromCount));
     await this.withWriteLock(sessionId, async (file, guard) => {
       // 追加前**锁内**自愈撕裂尾行（2026-12-12 CR5 P1）：上一次追加崩溃/短写留下的无换行
       // 残行若不自愈，前缀校验会把它当历史解析（STORAGE_CORRUPT）或粘在新事件前形成坏行，
@@ -224,11 +223,8 @@ export class JsonlStorage implements StoragePort {
         const read = (): Promise<string> => handle.readFile('utf8');
         const { effectiveFrom, hash } = await this.resolveAppendFrom(sessionId, before, read, fromCount, events);
         // 自愈可能保住了上一次追加的若干**完整**行：此时从实际落盘条数继续，绝不重写已落盘历史。
-        const pending = effectiveFrom === fromCount
-          ? text
-          : effectiveFrom >= events.length
-            ? ''
-            : await this.serialize(sessionId, events.slice(effectiveFrom));
+        const lines = SessionEventValidator.encodeAppend(events.slice(0, effectiveFrom), tail.slice(effectiveFrom - fromCount));
+        const pending = lines.length ? lines.join('\n') + '\n' : '';
         if (pending !== '') {
           guard();
           const result = await handle.write(pending, null, 'utf8');

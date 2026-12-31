@@ -711,7 +711,7 @@
   },
   {
     "file": "src/kernel/adapters/storage/sqliteStorage.ts",
-    "line": 190,
+    "line": 191,
     "directive": "/* v8 ignore next 2 */",
     "target": "if ((existing?.n ?? 0) !== fromCount || events.length < fromCount) {\n      throw new AttestError(ErrorCode.INTERNAL_ERROR, `sqlite 追加前缀不符（库内=${existing?.n ?? 0}，声明=${fromCount}）`);",
     "owner": "src/kernel/adapters/storage",
@@ -2671,7 +2671,7 @@
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 182,
+    "line": 183,
     "directive": "/* v8 ignore next 1 */",
     "target": "url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`);",
     "owner": "src/protocols/mcp",
@@ -2681,7 +2681,7 @@
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 240,
+    "line": 241,
     "directive": "/* v8 ignore next 5 */",
     "target": "}\n      if (!response.writableEnded) {\n        response.end();\n      }\n    }",
     "owner": "src/protocols/mcp",
@@ -2691,7 +2691,7 @@
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 298,
+    "line": 299,
     "directive": "/* v8 ignore next 1 */",
     "target": "const operation = 'method' in message ? String(message.method) : 'response';",
     "owner": "src/protocols/mcp",
@@ -2701,7 +2701,7 @@
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 380,
+    "line": 397,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (typeof params !== 'object' || params === null || Array.isArray(params)) return message;",
     "owner": "src/protocols/mcp",
@@ -2711,7 +2711,7 @@
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 448,
+    "line": 465,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (finished) return;",
     "owner": "src/protocols/mcp",
@@ -2721,7 +2721,7 @@
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 540,
+    "line": 557,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (reply === undefined) return undefined;",
     "owner": "src/protocols/mcp",
@@ -2731,7 +2731,7 @@
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 555,
+    "line": 572,
     "directive": "/* v8 ignore next 1 */",
     "target": "return response ?? replies[0];",
     "owner": "src/protocols/mcp",
@@ -2741,7 +2741,7 @@
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 613,
+    "line": 630,
     "directive": "/* v8 ignore next 2 */",
     "target": "if (error === undefined) resolve();\n        else reject(error);",
     "owner": "src/protocols/mcp",
@@ -2761,7 +2761,7 @@
   },
   {
     "file": "src/protocols/mcp/mcpServer.ts",
-    "line": 336,
+    "line": 338,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (typeof result !== 'object' || result === null || Array.isArray(result)) return result;",
     "owner": "src/protocols/mcp",

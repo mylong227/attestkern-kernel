@@ -1,4 +1,6 @@
 import type { McpPromptDescriptor } from "../mcpProtocolTypes.ts";
+import type { McpInputRequiredPort } from '../mcpInputRequiredPort.ts';
+import type { McpServerContent } from './mcpServerContent.ts';
 
 /**
  * @beta
@@ -7,5 +9,9 @@ import type { McpPromptDescriptor } from "../mcpProtocolTypes.ts";
 export interface PromptPort {
   readonly name: string;
   list(): Promise<readonly McpPromptDescriptor[]>;
-  get(name: string, args: Record<string, unknown>): Promise<string>;
+  readonly inputRequired?: McpInputRequiredPort;
+  get(name: string, args: Record<string, unknown>): Promise<string | readonly {
+    readonly role: 'user' | 'assistant';
+    readonly content: McpServerContent;
+  }[]>;
 }

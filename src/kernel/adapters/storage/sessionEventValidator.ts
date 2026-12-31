@@ -80,16 +80,39 @@ export class SessionEventValidator {
     return Jcs.serialize({ ...event, payload: { ...payload, files } });
   }
 
-  public static assertSequence(events: readonly SessionEvent[]): void {
+  /** 校验将要写入的实际 JSON 表示，防止序列化丢失必填字段。旧前缀不重复编码。 */
+  public static encodeAppend(prefix: readonly SessionEvent[], tail: readonly SessionEvent[]): readonly string[] {
+    try {
+      const lines = tail.map(event => JSON.stringify(event));
+      this.assertAppend(prefix, lines.map(line => JSON.parse(line)));
+      return lines;
+    } catch (cause) {
+      if (cause instanceof AttestError) throw cause;
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, '追加的会话事件无法序列化', { cause });
+    }
+  }
+
+  /** 新事件必须能重读，序号和唯一标识同时覆盖跨批次与批次内的冲突。 */
+  public static assertAppend(prefix: readonly SessionEvent[], tail: readonly unknown[]): void {
+    if (!tail.every(this.isEvent) || tail.some(event => event.payload === undefined)) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, '追加的会话事件结构无效');
+    }
+    this.assertSequence([...prefix, ...tail], ErrorCode.INVALID_ARGUMENT);
+  }
+
+  public static assertSequence(
+    events: readonly SessionEvent[],
+    code: typeof ErrorCode.STORAGE_CORRUPT | typeof ErrorCode.INVALID_ARGUMENT = ErrorCode.STORAGE_CORRUPT,
+  ): void {
     const ids = new Set<string>();
     const sequences = new Map<string, number>();
     for (const event of events) {
-      if (ids.has(event.id)) throw new AttestError(ErrorCode.STORAGE_CORRUPT, '会话存档含重复事件标识');
+      if (ids.has(event.id)) throw new AttestError(code, '会话存档含重复事件标识');
       ids.add(event.id);
       if (event.seq === undefined) continue;
       const previous = sequences.get(event.sessionId);
       if (previous !== undefined && event.seq !== previous + 1) {
-        throw new AttestError(ErrorCode.STORAGE_CORRUPT, '会话存档事件序号不连续');
+        throw new AttestError(code, '会话存档事件序号不连续');
       }
       sequences.set(event.sessionId, event.seq);
     }

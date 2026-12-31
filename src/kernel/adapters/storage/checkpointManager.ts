@@ -166,6 +166,11 @@ export class CheckpointManager implements CheckpointManagerPort {
 
   private async publishSnapshot(sessionId: string, label: string): Promise<CheckpointMeta> {
     const currentIndex = await this.loadIndex(sessionId, true);
+    // 快照先于事件写入。必须在捕获前排除大小写别名，否则后端报冲突时旧文件已被覆盖。
+    const folded = label.toLowerCase();
+    if (currentIndex.some(item => item.label !== label && item.label.toLowerCase() === folded)) {
+      throw new AttestError(ErrorCode.CONFLICT, '检查点标签与已有标签仅大小写不同，请复用原名或更换标签');
+    }
     if (
       currentIndex.length >= CheckpointManager.MAX_LABELS_PER_SESSION &&
       !currentIndex.some((entry) => entry.label === label)
@@ -198,13 +203,16 @@ export class CheckpointManager implements CheckpointManagerPort {
       ...(fileDigest === undefined ? {} : { fileDigest }),
     };
     await this.storage.save(key, stored);
+    // 索引的数组顺序即发布顺序，同名替换移到末尾。系统时间可能重复或回拨。
     const next = currentIndex.filter((m) => m.label !== label).concat(meta);
-    const kept = await this.pruneFileSnapshots(sessionId, next);
+    const kept = meta.hasFileSnapshot ? await this.pruneFileSnapshots(sessionId, next) : next;
     await this.saveIndex(sessionId, kept);
     for (const item of currentIndex) {
       if (!item.hasFileSnapshot || kept.includes(item)) continue;
       try {
-        await rm(this.fileSnapshotPath(sessionId, item.label, this.stateDir, item.alternate), { force: true });
+        const path = this.fileSnapshotPath(sessionId, item.label, this.stateDir, item.alternate);
+        snapshotFileIo.assertLocation(path);
+        await rm(path, { force: true });
       } catch (error) {
         log.warn('checkpoint.prune.file_failed', { sessionId, label: item.label, error: ErrorMessage.of(error) });
       }
@@ -238,40 +246,32 @@ export class CheckpointManager implements CheckpointManagerPort {
   /**
    * 按「每会话文件快照个数 + 总字节」淘汰最旧的文件快照。
    *
-   * 为什么只在有 `snapshotter` 时生效：自动检查点（无 snapshotter、纯事件）也会调用
-   * `snapshot()`；若它来清理文件，会把用户显式打的文件快照一并删掉。这里只让显式检查点
-   * 路径承担保留策略，自动检查点只写自己的事件索引。
-   *
-   * 淘汰的是**文件快照**与索引项；事件载荷（`checkpoint:<sid>:<label>`）留在存储里
-   * （StoragePort 没有 delete 通道），体量小，不影响正确性。文件删除失败只告警并保留索引，
-   * 下次再试，不静默丢历史。
+   * 只有新文件快照落盘后才计算淘汰范围。纯事件记录受会话标签总数限制，不消耗文件名额。
+   * 先提交保留项的索引，再删除淘汰的文件。存储端口没有删除通道，事件载荷仍保留。
    * @param sessionId 会话 ID。
    * @param meta 待写入的完整索引。
-   * @returns 保留的索引（已按时间升序）。
+   * @returns 保持原发布顺序的索引。
    */
   private async pruneFileSnapshots(
     sessionId: string,
     meta: readonly CheckpointMeta[],
   ): Promise<CheckpointMeta[]> {
-    if (this.snapshotter === undefined || meta.length === 0) {
-      return [...meta];
-    }
-    const kept = [...meta].sort(CheckpointCatalog.compareTimestampAsc);
-    const sizes = new Map<string, number>();
+    const files = meta.filter(item => item.hasFileSnapshot);
+    const sizes: number[] = [];
     let total = 0;
-    for (const item of kept) {
-      const size = item.hasFileSnapshot
-        ? await stat(this.fileSnapshotPath(sessionId, item.label, this.stateDir, item.alternate)).then(info => info.size, () => 0)
-        : 0;
-      sizes.set(item.label, size);
+    for (const item of files) {
+      const size = await stat(this.fileSnapshotPath(sessionId, item.label, this.stateDir, item.alternate))
+        .then(info => info.size, () => 0);
+      sizes.push(size);
       total += size;
     }
-    // 同时满足数量与字节预算，至少保留最新的一份。
-    while (kept.length > this.maxFileSnapshots || (total > this.maxFileSnapshotBytes && kept.length > 1)) {
-      const oldest = kept.shift()!;
-      total -= sizes.get(oldest.label)!;
+    let first = 0;
+    while (files.length - first > 1 &&
+        (files.length - first > this.maxFileSnapshots || total > this.maxFileSnapshotBytes)) {
+      total -= sizes[first++]!;
     }
-    return kept;
+    const removed = new Set(files.slice(0, first));
+    return meta.filter(item => !removed.has(item));
   }
 
   /**
@@ -318,7 +318,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     const index = await this.loadIndex(sessionId, strict);
     if (!index.length) throw new AttestError(ErrorCode.NOT_FOUND, '无可用检查点');
     const target = label === undefined
-      ? index.reduce((latest, item) => item.ts > latest.ts ? item : latest)
+      ? index.at(-1)
       : index.find((m) => m.label === label);
     if (!target) throw new AttestError(ErrorCode.NOT_FOUND, `无可用检查点: ${String(label)}`);
     const key = CheckpointCatalog.checkpointKey(sessionId, target.label, target.alternate);

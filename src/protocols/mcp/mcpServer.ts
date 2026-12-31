@@ -68,9 +68,9 @@ export class McpServer {
    * @param message 入站 JSON-RPC 消息。
    * @returns 无返回值。
    */
-  public async handle(message: RpcMessage): Promise<void> {
+  public async handle(message: RpcMessage, stream?: Pick<McpServerOptions['context'], 'signal' | 'reportProgress'>): Promise<void> {
     if (jsonRpc.isRequest(message)) {
-      await this.handleRequest(message);
+      await this.handleRequest(message, stream);
       return;
     }
     if (jsonRpc.isCall(message)) {
@@ -152,10 +152,10 @@ export class McpServer {
    * @param request 请求。
    * @returns 无返回值。
    */
-  private async handleRequest(request: RpcRequest): Promise<void> {
+  private async handleRequest(request: RpcRequest, stream?: Pick<McpServerOptions['context'], 'signal' | 'reportProgress'>): Promise<void> {
     let context: ParsedMcpRequestContext;
     try {
-      context = McpRequestContext.parse(request.params ?? {});
+      context = { ...McpRequestContext.parse(request.params ?? {}), signal: stream?.signal, reportProgress: stream?.reportProgress };
     } catch (error) {
       this.replyError(request, error);
       return;
@@ -178,8 +178,10 @@ export class McpServer {
     // 在途 tools/call 登记：请求级信号由 `notifications/cancelled` 触发（p25-4）。
     const inflight =
       request.method === McpProtocol.METHOD_TOOLS_CALL ? this.beginCall(request.id, context) : undefined;
-    const callContext =
-      inflight === undefined ? context : { ...context, signal: inflight.controller.signal };
+    const callContext = inflight === undefined ? context : {
+      ...context, signal: context.signal
+        ? AbortSignal.any([context.signal, inflight.controller.signal]) : inflight.controller.signal,
+    };
     try {
       if (request.method === McpProtocol.METHOD_SUBSCRIPTIONS_LISTEN) {
         this.subscriptions.listen(request.params ?? {}, callContext, request.id);

@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { SessionFileCodec } from './sessionFileCodec.ts';
+import { SessionEventValidator } from './sessionEventValidator.ts';
 import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { AsyncOperationQueue } from './asyncOperationQueue.ts';
@@ -62,7 +63,9 @@ export class MemoryStorage implements StoragePort {
         throw new AttestError(ErrorCode.VERIFICATION_FAILED,
           `memory 追加前置校验失败（桶内=${bucket.length}，声明=${fromCount}）`);
       }
-      for (const event of structuredClone(events.slice(fromCount))) bucket.push(event);
+      const tail = structuredClone(events.slice(fromCount));
+      SessionEventValidator.assertAppend(bucket, tail);
+      for (const event of tail) bucket.push(event);
       this.buckets.set(sessionId, { events: bucket, token: Symbol() });
     });
   }

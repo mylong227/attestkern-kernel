@@ -63,6 +63,11 @@ export class GeminiModel implements ModelPort {
   public get billingModel(): string {
     return this.model.replace(/^models\//u, '');
   }
+
+  /** 用户可以直接为完整资源名配置单价，审查模型也要保留这一键。 */
+  public get billingResource(): string {
+    return this.model;
+  }
   /** 请求空闲超时装配器（与 OpenAI / Anthropic / Responses / llama.cpp 共用同一份语义）。 */
   private readonly guard: ModelRequestGuard;
   /** 端点漏发 functionCall.id 时的合成 id 分配器（M51 单一真源，实例级单调）。 */

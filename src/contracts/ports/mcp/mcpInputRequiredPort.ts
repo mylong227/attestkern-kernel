@@ -21,6 +21,12 @@ export interface McpInputRequiredPort {
   readonly name: string;
 
   /**
+   * 只为无状态、无副作用的查询显式声明可接受的回答键。缺省必须有签名状态。
+   * 无状态回答只能产生直接响应、拒绝或新问题，不能授权工具执行。
+   */
+  statelessInputKeys?(name: string): readonly string[] | undefined;
+
+  /**
    * 评估一次工具调用是否需要额外输入。
    * @param context 调用、能力与重试回答。
    * @returns 裁决（allow / deny / respond / input_required）。

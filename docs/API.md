@@ -69,7 +69,9 @@ try {
 
 #### 协议能力和插件升级
 
-- [逐方法兼容表](PROTOCOL_COMPATIBILITY.md)分别列出 MCP、ACP、A2A、AG-UI 和工作台的支持条件、错误及对应测试。`McpHttpAssembly.create` 可显式注入 `resources`、`prompts`。没有对应后端时发现结果不声明能力，调用返回 `-32601`。
+- [逐方法兼容表](PROTOCOL_COMPATIBILITY.md)分别列出 MCP、ACP、A2A、AG-UI 和工作台的支持条件、错误及对应测试。`AttestKernel.create({ mcpServe })` 和 `McpHttpAssembly.create` 可显式注入 `resources`、`prompts`、`completions`。没有对应后端时发现结果不声明能力，调用返回 `-32601`。
+- 资源读取返回文本或 base64 字节，缺失时返回 `undefined`。提示可返回字符串或消息列表。成功工具结果可经 `toolContent` 映射为文本、图片、音频与嵌入资源。客户端在单个 POST 声明 SSE 并提供 `_meta.progressToken` 时，工具可用 `context.reportProgress?.(progress, total)` 报告进度。无进度时仍使用 JSON。
+- `inputRequired` 与 `prompts.inputRequired` 的重试状态不能跨方法使用。默认拒绝没有签名状态的回答。只为无副作用查询实现 `statelessInputKeys(name)`，仅返回允许的回答键。无状态回答无法决定工具放行。
 - 启用插件后可从 `kernel.config.pluginStack` 取得宿主句柄。`previewUpgrade` 只预检，`upgrade` 需要宿主明确批准，`applyProfile` 返回实际启用和未恢复的插件。`loadInstalled` 仅返回本次新装载项，当前名单用 `names()`。旧宿主可能没有升级方法，调用前先检查。
 - [升级示例、兼容约定与恢复步骤](P1_BATCH4_RESULTS.md)说明如何绑定批准、观察切换结果和处理重启。`plugin.only` 限制启动和后续管理操作的目标。`plugin.requireCompatibility` 设为 `true` 时拒绝缺少兼容声明的插件，默认允许旧声明。裸目录和旧信任记录不能授权宿主内导入。插件 RPC 仅在管理器内登记，SDK 句柄不暴露分发入口。
 

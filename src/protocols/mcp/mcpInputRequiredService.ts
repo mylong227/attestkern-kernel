@@ -38,7 +38,11 @@ export class McpInputRequiredService {
    * @param options 服务端选项（取 `inputRequired` / `context` / 状态密钥与 TTL）。
    * @param serverInfo 对外上报的服务端信息。
    */
-  public constructor(options: McpServerOptions, serverInfo: McpServerInfo) {
+  public constructor(
+    options: McpServerOptions,
+    serverInfo: McpServerInfo,
+    private readonly method: string = McpProtocol.METHOD_TOOLS_CALL,
+  ) {
     this.options = options;
     this.serverInfo = serverInfo;
     this.requestState = new McpRequestStateCodec(
@@ -72,16 +76,18 @@ export class McpInputRequiredService {
       if (typeof stateRaw !== 'string') {
         throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, `requestState 必须是字符串`);
       }
-      const opened = this.requestState.open(stateRaw, McpProtocol.METHOD_TOOLS_CALL, digest);
+      const opened = this.requestState.open(stateRaw, this.method, digest);
       if (!opened.ok) throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, opened.reason);
       attempt = 1;
       responses = this.inputResponsesOf(params['inputResponses']);
       state = this.recordOf(opened.data);
     } else if (params['inputResponses'] !== undefined) {
-      throw new McpError(
-        McpProtocol.ERROR_INVALID_PARAMS,
-        `重试携带 inputResponses 但缺少 requestState（fail-closed）`,
-      );
+      const keys = context.modern && port.statelessInputKeys?.(call.name);
+      if (!keys || keys.length === 0) {
+        throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, '重试携带 inputResponses 但缺少 requestState（fail-closed）');
+      }
+      const raw = this.inputResponsesOf(params['inputResponses']);
+      responses = Object.fromEntries(Object.entries(raw).filter(([key]) => keys.includes(key)));
     }
     const decision = await port.evaluate({
       call,
@@ -92,6 +98,9 @@ export class McpInputRequiredService {
       ...(responses !== undefined ? { inputResponses: responses } : {}),
       ...(state !== undefined ? { state } : {}),
     });
+    if (responses !== undefined && stateRaw === undefined && decision.kind === 'allow') {
+      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, '无状态回答不得授权工具执行');
+    }
     if (decision.kind !== 'input_required') return decision;
     if (!context.modern) {
       return {
@@ -115,7 +124,7 @@ export class McpInputRequiredService {
   ): unknown {
     const digest = this.stateDigestOf(call);
     const requestState = this.requestState.seal(
-      McpProtocol.METHOD_TOOLS_CALL,
+      this.method,
       digest,
       decision.state ?? null,
     );

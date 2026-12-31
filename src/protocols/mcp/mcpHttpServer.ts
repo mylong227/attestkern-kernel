@@ -40,6 +40,7 @@ import type { NormalizedHttpConfig } from './mcpHttpSupport/normalizedHttpConfig
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpServer } from './mcpServer.ts';
 import { McpSseResponseTransport } from './mcpSseResponseTransport.ts';
+import { McpProgressStream } from './mcpProgressStream.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { McpHttpServerOptions } from "./mcpHttpServer/mcpHttpServerOptions.ts";
 
@@ -340,6 +341,22 @@ export class McpHttpServer {
       await this.handleListen(response, first);
       return;
     }
+    if (!body.batch && first && 'method' in first && 'id' in first && first.method === McpProtocol.METHOD_TOOLS_CALL &&
+        McpHttp.acceptsMediaType(accept, 'text/event-stream')) {
+      const token = McpProgressStream.tokenOf(first.params?.['_meta']);
+      if (token !== undefined) {
+        const stream = new McpProgressStream(response, token);
+        try {
+          const reply = await this.dispatchOne(first, stream);
+          if (stream.finish(reply)) return;
+          if (reply) this.respondJson(response, McpHttp.statusOfRpcMessage(reply), reply);
+          else response.writeHead(202).end();
+          return;
+        } finally {
+          stream.close();
+        }
+      }
+    }
     const replies = await this.dispatchAll(messages);
     if (replies.length === 0) {
       response.statusCode = 202;
@@ -516,7 +533,7 @@ export class McpHttpServer {
    * @param message 入站消息。
    * @returns 响应消息（id 已还原为客户端原始 id）；通知为 undefined。
    */
-  private async dispatchOne(message: RpcMessage): Promise<RpcMessage | undefined> {
+  private async dispatchOne(message: RpcMessage, progress?: McpProgressStream): Promise<RpcMessage | undefined> {
     if (!('method' in message) || !('id' in message)) {
       await this.mcp.handle(message);
       return undefined;
@@ -530,7 +547,7 @@ export class McpHttpServer {
       if (parsed !== undefined) replies.push(parsed);
     });
     try {
-      await this.mcp.handle({ ...message, id: serverKey });
+      await this.mcp.handle({ ...message, id: serverKey }, progress);
     } finally {
       this.transport.unregisterStream(serverKey);
     }

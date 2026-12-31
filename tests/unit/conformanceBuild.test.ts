@@ -10,7 +10,8 @@ test('R44 编译前后输入漂移、旧产物和同长度替换均不能生成�
   try {
     for (const dir of ['src', 'scripts', 'dist', 'defaults']) await mkdir(join(root, dir));
     const write = (file: string, data: string) => writeFile(join(root, file), data);
-    for (const file of ['tsconfig.json', 'package.json', 'src/index.ts', 'scripts/build.ts', 'dist/index.js', 'dist/eval.js']) {
+    for (const file of ['tsconfig.json', 'package.json', 'src/index.ts', 'scripts/build.ts', 'dist/index.js', 'dist/eval.js',
+      'scripts/conformanceRun.ts', 'scripts/conformanceHost.ts', 'scripts/conformanceEvidence.ts']) {
       await write(file, 'aa');
     }
     const proof = new ConformanceBuild(root);
@@ -20,6 +21,9 @@ test('R44 编译前后输入漂移、旧产物和同长度替换均不能生成�
     assert.throws(() => proof.record(before), /构建期间/u);
     proof.record(proof.inputs());
     assert.equal(proof.verify().node, process.version);
+    await write('scripts/conformanceHost.ts', 'bb');
+    assert.throws(() => proof.verify(), /构建记录/u);
+    await write('scripts/conformanceHost.ts', 'aa');
     await write('dist/eval.js', 'bb');
     assert.throws(() => proof.verify(), /构建记录/u);
     await write('dist/eval.js', 'aa');

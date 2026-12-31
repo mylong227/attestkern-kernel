@@ -1,4 +1,8 @@
 import type { ToolGatePort } from '../runtime/toolGatePort.ts';
+import type { ToolCall } from '../tool/tool/toolCall.ts';
+import type { ToolResult } from '../tool/tool/toolResult.ts';
+import type { McpCompletionPort } from './mcpServerOptions/mcpCompletionPort.ts';
+import type { McpServerContent } from './mcpServerOptions/mcpServerContent.ts';
 import type { HostFacade } from '../host/hostFacade.ts';
 import type { Transport } from '../server/transport.ts';
 import type { SkillRegistryPort } from '../skill/skillRegistryPort.ts';
@@ -46,6 +50,9 @@ export interface McpServerOptions {
   readonly resources?: ResourcePort | undefined;
   /** 可选提示模板后端：注入后服务端应答 prompts/*。 */
   readonly prompts?: PromptPort | undefined;
+  readonly completions?: McpCompletionPort | undefined;
+  /** 只投影已过门禁且成功的工具结果。未返回内容块时沿用文本输出。 */
+  readonly toolContent?: ((call: ToolCall, result: ToolResult) => readonly McpServerContent[] | undefined) | undefined;
   /**
    * 可选技能后端（MCP Skills 扩展 `io.modelcontextprotocol/skills`）：注入后应答
    * `skills/list` / `skills/get` 并在 `server/discover` 声明扩展；缺省不声明（不伪造能力）。

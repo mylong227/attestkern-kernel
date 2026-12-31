@@ -19,6 +19,7 @@ import { RetryingModel } from '../../src/kernel/adapters/model/retryingModel.ts'
 import { Ucb1Bandit } from '../../src/kernel/adapters/model/ucb1Bandit.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
+import { ConfigBuilder } from '../../src/kernel/config/configBuilder.ts';
 import { ConfigValidation } from '../../src/kernel/config/configError/configValidation.ts';
 
 const input: ModelRequest = { messages: [{ role: 'user', content: 'hello' }], tools: [], maxOutputTokens: 10 };
@@ -43,6 +44,63 @@ test('Gemini 经预算装饰仍按真实型号定价，派发前请求错误不�
   assert.ok(budget.snapshot().spentUsd > 0);
   assert.equal(budget.snapshot().pendingUsage?.length ?? 0, 0);
   assert.doesNotThrow(() => budget.ensureWithin('different'));
+});
+
+test('Gemini 路由资源名匹配实际计费型号，保留显式资源名定价', async () => {
+  const original = globalThis.fetch;
+  const model = 'models/gemini-2.5-pro';
+  const builder = new ConfigBuilder();
+  const route = { strategy: 'round-robin' as const, entries: [
+    { adapter: 'gemini' as const, model, apiKey: 'offline', baseUrl: 'https://example.invalid/v1beta' },
+  ] };
+  globalThis.fetch = async () => Response.json({
+    candidates: [{ content: { parts: [{ text: 'ok' }], role: 'model' }, finishReason: 'STOP' }],
+    usageMetadata: { promptTokenCount: 4, candidatesTokenCount: 2, totalTokenCount: 6 },
+  });
+  try {
+    for (const custom of [undefined, { [model]: priced }]) {
+      const budget = new CostBudget(100, RoutePricing.mergeRoutePricing(custom));
+      const router = builder.buildRouter(route, undefined, undefined, budget);
+      assert.equal((await router.generate(input)).text, 'ok');
+      const reference = new CostBudget(100, RoutePricing.mergeRoutePricing(custom));
+      reference.record(custom ? model : 'gemini-2.5-pro', { promptTokens: 4, completionTokens: 2, totalTokens: 6 });
+      assert.equal(budget.snapshot().spentUsd, reference.snapshot().spentUsd);
+      const direct = new CostBudget(100, RoutePricing.mergeRoutePricing(custom));
+      const reviewer = new BudgetedModel(new GeminiModel(route.entries[0]!), direct);
+      await reviewer.generate(input);
+      assert.equal(direct.snapshot().spentUsd, reference.snapshot().spentUsd);
+      assert.equal(direct.snapshot().pendingUsage?.length ?? 0, 0);
+      assert.equal(budget.snapshot().pendingUsage?.length ?? 0, 0);
+      assert.doesNotThrow(() => budget.ensureWithin(model));
+    }
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('非法模型请求头在派发前被拒绝，不泄露凭据、不挂账，实际传输错误仍挂账', async () => {
+  const original = globalThis.fetch;
+  const budget = new CostBudget(100, RoutePricing.mergeRoutePricing());
+  const model = (apiKey: string) => new BudgetedModel(new GeminiModel({
+    apiKey, model: 'gemini-2.5-pro', baseUrl: 'https://example.invalid/v1beta', timeoutMs: 0,
+  }), budget, 10);
+  let sent = 0;
+  globalThis.fetch = async () => { sent++; throw new TypeError('network unavailable'); };
+  try {
+    for (const credential of ['bad-测试', 'bad-\nkey']) {
+      await assert.rejects(model(credential).generate(input), {
+        code: 'INVALID_ARGUMENT', attempts: 0, message: '模型请求头无效',
+      });
+    }
+    assert.equal(sent, 0);
+    assert.equal(budget.snapshot().remainingUsd, 100);
+    assert.equal(budget.snapshot().pendingUsage?.length ?? 0, 0);
+    await assert.rejects(model('offline').generate(input), /network unavailable/u);
+    assert.equal(sent, 1);
+    assert.equal(budget.snapshot().pendingUsage?.length, 1);
+  } finally {
+    globalThis.fetch = original;
+  }
 });
 
 test('R30-1：失败后跳过未证实能力，工具及格式和输出上限共同参与窗口判定', async () => {

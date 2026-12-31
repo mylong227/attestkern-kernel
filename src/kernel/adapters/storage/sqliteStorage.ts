@@ -169,8 +169,9 @@ export class SqliteStorage implements StoragePort {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       this.assertPrefix(sessionId, events, fromCount);
-      for (let index = fromCount; index < events.length; index += 1) {
-        insert.run(sessionId, index, JSON.stringify(events[index]));
+      const lines = SessionEventValidator.encodeAppend(events.slice(0, fromCount), events.slice(fromCount));
+      for (const [offset, line] of lines.entries()) {
+        insert.run(sessionId, fromCount + offset, line);
       }
       this.db.exec('COMMIT');
     } catch (error) {

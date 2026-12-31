@@ -59,6 +59,8 @@ export class McpHttpAssembly {
         gate: runtime.gate,
         resources: assembly.resources,
         prompts: assembly.prompts,
+        completions: assembly.completions,
+        toolContent: assembly.toolContent,
         ...(toolObserver !== undefined ? { toolObserver } : {}),
         ...(assembly.inputRequired !== undefined
           ? { inputRequired: assembly.inputRequired }

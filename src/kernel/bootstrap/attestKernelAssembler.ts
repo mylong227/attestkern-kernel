@@ -386,6 +386,11 @@ export class AttestKernelAssembler {
     const platform = ConfigSections.of(input.runtime.config, 'platform');
     const server = McpHttpAssembly.create(input.runtime, {
       workspaceRoot: input.workspaceRoot,
+      resources: options.resources,
+      prompts: options.prompts,
+      completions: options.completions,
+      inputRequired: options.inputRequired,
+      toolContent: options.toolContent,
       http: {
         host: options.host ?? '127.0.0.1',
         port: options.port ?? 0,

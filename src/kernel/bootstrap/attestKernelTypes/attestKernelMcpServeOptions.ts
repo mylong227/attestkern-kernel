@@ -1,6 +1,9 @@
 
 /** MCP **服务端**发布选项（让外部 MCP 客户端调本内核；缺省关闭）。 */
-export interface AttestKernelMcpServeOptions {
+export interface AttestKernelMcpServeOptions extends Pick<
+  import('../../../contracts/ports/mcp/mcpServerOptions.ts').McpServerOptions,
+  'resources' | 'prompts' | 'inputRequired' | 'completions' | 'toolContent'
+> {
   readonly authorize?: import('../../../contracts/ports/security/httpOperationAuthorizer.ts').HttpOperationAuthorizer | undefined;
   /** 绑定地址（缺省 `127.0.0.1`；非回环绑定必须给 token，fail-closed）。 */
   readonly host?: string | undefined;

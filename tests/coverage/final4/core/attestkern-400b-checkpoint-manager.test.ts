@@ -69,7 +69,7 @@ test('workspaceRoot 也缺省 ⇒ 回滚日志路径回落到 process.cwd()', as
   }
 });
 
-test('同时间戳检查点：list 升序与 rollback 取最近都稳定', async () => {
+test('时间戳交错时列表按时间排序，默认回滚按发布顺序，显式标签仍可选时间最大的项', async () => {
   const stateDir = await mkdtemp(join(tmpdir(), 'attestkern-400b-ckpt-same-ts-'));
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
@@ -94,7 +94,10 @@ test('同时间戳检查点：list 升序与 rollback 取最近都稳定', async
       ['ck-a', 'ck-b', 'ck-d', 'ck-e', 'ck-c'],
     );
     vi.useRealTimers();
-    const target = await manager.rollback('sess-400b');
+    // ck-c 显示时间最大，ck-e 才是时钟回拨后真正最后发布的检查点。
+    assert.equal((await manager.preview('sess-400b')).label, 'ck-e');
+    assert.equal((await manager.rollback('sess-400b')).label, 'ck-e');
+    const target = await manager.rollback('sess-400b', 'ck-c');
     assert.equal(target.label, 'ck-c');
   } finally {
     vi.useRealTimers();

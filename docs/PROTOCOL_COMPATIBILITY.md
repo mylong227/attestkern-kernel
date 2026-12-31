@@ -4,11 +4,12 @@
 
 ## 本次运行
 
-- 基础提交 f4d5102fb4daf0b2b2635d09bf3349a1a0967262。包含该提交之后待提交的工作树改动，以输入与运行产物摘要区分。
-- Node v24.22.1，npm/11.19.1，本机运行器 @modelcontextprotocol/conformance 0.2.0。原基线说明保留首次生成版本 0.2.0-alpha.12。
+- 基础提交 1a6f9221960ab996b695c592c2e3d7ae869c221e。包含该提交之后待提交的工作树改动，以输入与运行产物摘要区分。
+- Node v24.22.1，npm/11.19.1，本机运行器 @modelcontextprotocol/conformance 0.2.0。本轮保留原计分项并纳入新增条件检查。
 - 要求集 2026-07-28，SHA-256 ae2f4f6210fd729e2e318edd5bbfa31a43cee0bc608e48052fa26dbf1d939b57。
-- 构建输入 SHA-256 e32dc6f78706a79cf0d4cf374987b5a3761fc62e37c0a1cf4e2c2aa8bf2e712c，运行产物 SHA-256 09cb0a53680c5b2a6ed2d894ba25b662113d556d83a97439896571c476d72851。
-- 本地 mcpServe 开启，receipts 与 workbench 关闭。server/discover 能力键 extensions、tools。场景超时 30000 ms。官方 CLI 退出码 1，仓库基线核对通过。
+- 构建输入 SHA-256 7e4f130fded6e5c8a228130780cbce9f1c6bc079667fbc10a7a78800f65e326e，运行产物 SHA-256 783564449795805db8a12e0aba731931597a87336dc856374828a14c8297d4cb。
+- 本地 mcpServe 开启，receipts 与 workbench 关闭。server/discover 能力键 completions、extensions、prompts、resources、tools。场景超时 30000 ms。官方 CLI 退出码 0，仓库基线核对通过。
+- 运行器显式安装[内存样例](../scripts/conformanceHost.ts)，只授权这些测试工具。默认宿主仍按实际接入的端口声明能力，未注册测试工具。
 
 ## 逐方法兼容表
 
@@ -41,11 +42,17 @@
 | MCP 2026-07-28 | 服务端 RPC | tasks/update | 条件支持 | 任务端口及客户端扩展声明 | 任务快照或更新确认，缺能力 -32021 | 任务取消走 tasks/cancel | [处理器](../src/protocols/mcp/mcpMethodService.ts) | [通过 · tasks/*](../tests/coverage/wave2/protocols-derive/mcpMethodService.coverage.test.ts) |
 | MCP 2026-07-28 | 服务端 HTTP | tasks/cancel | 明确不支持 | 默认无后端 | 无此扩展，-32601 | 无取消，一次应答 | [处理器](../src/protocols/mcp/mcpMethodService.ts) | [通过 · enabled=false](../tests/contract/protocolEvidence.test.ts) |
 | MCP 2026-07-28 | 服务端 RPC | tasks/cancel | 条件支持 | 任务端口及客户端扩展声明 | 任务快照或更新确认，缺能力 -32021 | 任务取消走 tasks/cancel | [处理器](../src/protocols/mcp/mcpMethodService.ts) | [通过 · tasks/*](../tests/coverage/wave2/protocols-derive/mcpMethodService.coverage.test.ts) |
+| MCP 2026-07-28 | 服务端 RPC | completion/complete | 条件支持 | 接入补全端口 | 提示或资源参数候选，非法参数 -32602 | 无取消，一次应答 | [处理器](../src/protocols/mcp/mcpCompletionService.ts) | [通过 · completion/complete 按声明](../tests/coverage/wave2/protocols-derive/mcpMethodService.coverage.test.ts) |
+| MCP 2026-07-28 | 服务端 HTTP | completion/complete | 明确不支持 | 未接入补全端口 | -32601 | 无取消，一次应答 | [处理器](../src/protocols/mcp/mcpMethodService.ts) | [通过 · completion/complete 按声明](../tests/coverage/wave2/protocols-derive/mcpMethodService.coverage.test.ts) |
+| MCP 2026-07-28 | 服务端 RPC | resources/read | 条件支持 | 资源端口返回二进制 | base64 内容或带 URI 的缺失错误 | 无取消，一次应答 | [处理器](../src/protocols/mcp/mcpMethodService.ts) | [通过 · 资源区分二进制](../tests/coverage/wave2/protocols-derive/mcpMethodService.coverage.test.ts) |
+| MCP 2026-07-28 | 服务端 RPC | prompts/get | 条件支持 | 提示端口返回消息列表 | 文本、图片、音频或嵌入资源 | 无取消，一次应答 | [处理器](../src/protocols/mcp/mcpMethodService.ts) | [通过 · 资源区分二进制](../tests/coverage/wave2/protocols-derive/mcpMethodService.coverage.test.ts) |
+| MCP 2026-07-28 | 服务端 RPC | prompts/get | 条件支持 | 提示端口需要补充输入 | 请求状态绑定方法和参数 | 每轮一次响应 | [处理器](../src/protocols/mcp/mcpMethodService.ts) | [通过 · 提示重试绑定方法](../tests/coverage/wave2/protocols-derive/mcpMethodService.coverage.test.ts) |
+| MCP 2026-07-28 | 服务端 RPC | tools/call | 条件支持 | 成功的工具结果有内容映射 | 校验富内容，过滤私有字段 | 无取消，一次应答 | [处理器](../src/protocols/mcp/mcpMethodService.ts) | [通过 · 资源区分二进制](../tests/coverage/wave2/protocols-derive/mcpMethodService.coverage.test.ts) |
+| MCP 2026-07-28 | 服务端 HTTP/SSE | tools/call | 条件支持 | SSE Accept、令牌和进度回调 | 进度通知与最终结果共用请求流 | 断连取消本次调用 | [处理器](../src/protocols/mcp/mcpHttpServer.ts) | [通过 · 工具进度在同一 POST](../tests/coverage/wave2/protocols-derive/mcpHttpServer.coverage.test.ts) |
 | MCP 2026-07-28 | 服务端 HTTP | initialize | 明确不支持 | 无现代处理器 | -32601 | 无取消，一次应答 | [处理器](../src/protocols/mcp/mcpMethodService.ts) | [通过 · enabled=false](../tests/contract/protocolEvidence.test.ts) |
 | MCP 2026-07-28 | 服务端 HTTP | ping | 明确不支持 | 无现代处理器 | -32601 | 无取消，一次应答 | [处理器](../src/protocols/mcp/mcpMethodService.ts) | [通过 · enabled=false](../tests/contract/protocolEvidence.test.ts) |
 | MCP 2026-07-28 | 服务端 HTTP | resources/subscribe | 明确不支持 | 无现代处理器 | -32601 | 无取消，一次应答 | [处理器](../src/protocols/mcp/mcpMethodService.ts) | [通过 · enabled=false](../tests/contract/protocolEvidence.test.ts) |
 | MCP 2026-07-28 | 服务端 HTTP | resources/unsubscribe | 明确不支持 | 无现代处理器 | -32601 | 无取消，一次应答 | [处理器](../src/protocols/mcp/mcpMethodService.ts) | [通过 · enabled=false](../tests/contract/protocolEvidence.test.ts) |
-| MCP 2026-07-28 | 服务端 HTTP | completion/complete | 明确不支持 | 无现代处理器 | -32601 | 无取消，一次应答 | [处理器](../src/protocols/mcp/mcpMethodService.ts) | [通过 · enabled=false](../tests/contract/protocolEvidence.test.ts) |
 | MCP 2026-07-28 | 服务端 HTTP/SSE | subscriptions/listen | 条件支持 | SSE Accept 和过滤器 | ack 后按条件通知，重复 ID 为 409 | 取消或断连关闭 | [处理器](../src/protocols/mcp/mcpHttpServer.ts) | [通过 · subscriptions/listen：要求](../tests/coverage/wave2/protocols-derive/mcpHttpServer.coverage.test.ts) |
 | MCP 2026-07-28 | 服务端接收 RPC | notifications/cancelled | 条件支持 | 在途请求且归属匹配 | 中止执行，不回业务结果 | 无响应通知 | [处理器](../src/protocols/mcp/mcpServer.ts) | [通过 · 归属一致的取消](../tests/coverage/final4/protocols/attestkern-400a-mcpServer.test.ts) |
 | MCP 2026-07-28 | 服务端发出 RPC | notifications/subscriptions/acknowledged | 条件支持 | 订阅匹配且有事件源 | 通知，不匹配不投递 | 取消后停止 | [处理器](../src/protocols/mcp/mcpSubscriptionHub.ts) | [通过 · register：先发](../tests/coverage/protocols/mcp/mcpSubscriptionHub.test.ts) |
@@ -130,124 +137,132 @@
 | Workbench R16 | 宿主 SSE | question | 已验证支持 | 提问仍未回答 | 临时通知，不占持久序号 | 断连仅停止订阅 | [处理器](../src/kernel/workbench/workbenchServer.ts) | [通过 · 旧客户端首次回放期间提问](../tests/contract/workbenchRecovery.test.ts) |
 | Workbench R16 | 宿主 SSE | events | 已验证支持 | 已授权连接 | 顺序投递，不向其他连接重播 | 断连仅停止订阅 | [处理器](../src/kernel/workbench/workbenchServer.ts) | [通过 · 取消订阅后到达的活动](../tests/contract/workbenchRecovery.test.ts) |
 
-以协议、方向、方法及后端条件为键共 113 行。已验证支持 21，条件支持 55，明确不支持 24，未验证 13。
+以协议、方向、方法及后端条件为键共 119 行。已验证支持 21，条件支持 61，明确不支持 24，未验证 13。
 
 ## 冻结的 MCP 场景
 
-只计要求文件 server 清单的 37 个场景。113 条原始记录中 SUCCESS 71，FAILURE 34，WARNING 5，INFO 1，SKIPPED 2。排除 INFO 与 SKIPPED，同一 ID 的任一次失败或警告均覆盖成功。独立计分 75 项，其中成功 36，已知失败 39。这组数字不能换算为方法支持率。
+只计要求文件 server 清单的 37 个场景。121 条原始记录中 SUCCESS 120，FAILURE 0，WARNING 0，INFO 1，SKIPPED 0。排除 INFO 与 SKIPPED，同一 ID 的任一次失败或警告均覆盖成功。独立计分 85 项，其中成功 85，未通过 0。这组数字不能换算为方法支持率。
 
 ### 逐项归因
 
-位置为场景文件 checks.json 中从 1 开始的序号。缺少诊断工具时，工具注册之外的行为仍待验证。
+下表复核历史差异 39 项。位置为本次 checks.json 中从 1 开始的序号，历史现象仅说明原失败原因。
 
-| 检查 ID | 位置 | 触发请求 | 所需条件 | 期望 | 本次差异 | 决定 |
+| 检查 ID | 位置 | 触发请求 | 所需条件 | 期望 | 历史现象 | 本次结果 |
 |---|---|---|---|---|---|---|
-| completion-complete | completion-complete #1 | completion/complete | 补全处理器 | 返回候选项 | -32601，方法不存在 | 未实现，不声明 |
-| prompts-get-embedded-resource | prompts-get-embedded-resource #1 | prompts/get test_prompt_with_embedded_resource | PromptPort | 含资源的提示消息 | 未声明后端，-32601 | 当前端口只传文本，需扩展内容类型 |
-| prompts-get-simple | prompts-get-simple #1 | prompts/get test_simple_prompt | PromptPort | 简单文本提示 | 未声明后端，-32601 | 仅承诺显式接入的测试范围 |
-| prompts-get-with-args | prompts-get-with-args #1 | prompts/get test_prompt_with_arguments | PromptPort | 按参数替换提示 | 未声明后端，-32601 | 仅承诺显式接入的测试范围 |
-| prompts-get-with-image | prompts-get-with-image #1 | prompts/get test_prompt_with_image | PromptPort | 图片提示 | 未声明后端，-32601 | 当前端口只传文本，需扩展内容类型 |
-| prompts-list | prompts-list #1 | prompts/list | PromptPort | 列出测试提示 | 未声明后端，-32601 | 仅承诺显式接入的测试范围 |
-| resources-list | resources-list #1 | resources/list | ResourcePort | 列出测试资源 | 未声明后端，-32601 | 仅承诺显式接入的测试范围 |
-| resources-read-binary | resources-read-binary #1 | resources/read test://static-binary | ResourcePort | 二进制资源 | 未声明后端，-32601 | 当前端口只传文本，需扩展内容类型 |
-| resources-read-text | resources-read-text #1 | resources/read test://static-text | ResourcePort | 文本资源 | 未声明后端，-32601 | 仅承诺显式接入的测试范围 |
-| resources-templates-read | resources-templates-read #1 | resources/read test://template/123/data | ResourcePort | 解析模板参数 | 未声明后端，-32601 | 仅承诺显式接入的测试范围 |
-| sep-2164-data-uri | sep-2164-resource-not-found #3 | resources/read 未知 URI | 资源查找错误映射 | 错误数据包含所请求的 URI | 无 data.uri | 先被能力检查拒绝，未测到资源缺失分支 |
-| sep-2164-error-code | sep-2164-resource-not-found #2 | resources/read 未知 URI | 资源查找错误映射 | 无此资源时返回 -32602 | -32601 | 先被能力检查拒绝，未测到资源缺失分支 |
-| sep-2322-elicitation-incomplete | input-required-result-basic-elicitation #1 | tools/call test_input_required_result_elicitation | 多轮输入探针 | 请求客户端交互 | 工具不存在 | 未走完整续传，不代替能力校验 |
-| sep-2322-ignore-unexpected-params | input-required-result-ignore-extra-params #1 | tools/call test_input_required_result_elicitation | 多轮输入探针 | 忽略 inputResponses 未知键 | 工具不存在 | 未走完整续传，不代替能力校验 |
-| sep-2322-list-roots-incomplete | input-required-result-basic-list-roots #1 | tools/call test_input_required_result_list_roots | 多轮输入探针 | 请求 roots/list | 工具不存在 | 未走完整续传，不代替能力校验 |
-| sep-2322-missing-response-rerequests | input-required-result-missing-input-response #1 | tools/call test_input_required_result_elicitation | 多轮输入探针 | 缺输入时重新请求 | 返回 RPC 错误，未重新询问 | 未走完整续传，不代替能力校验 |
-| sep-2322-multi-round-r1 | input-required-result-multi-round #1 | tools/call test_input_required_result_multi_round | 多轮输入探针 | 首轮含 requestState 和 inputRequests | 首轮未取得输入与状态 | 未走完整续传，不代替能力校验 |
-| sep-2322-multiple-inputs-incomplete | input-required-result-multiple-input-requests #1 | tools/call test_input_required_result_multiple_inputs | 多轮输入探针 | 同时发不同输入请求 | 工具不存在 | 未走完整续传，不代替能力校验 |
-| sep-2322-non-tool-incomplete | input-required-result-non-tool-request #1 | prompts/get test_input_required_result_prompt | PromptPort | 非工具调用也能采集输入 | 未声明后端，-32601 | 未证实非工具输入流程 |
-| sep-2322-reject-tampered-state | input-required-result-tampered-state #1 | tools/call test_input_required_result_tampered_state | 多轮输入探针 | 拒绝被修改的 requestState | 未取得初始状态 | 未走完整续传，不代替能力校验 |
-| sep-2322-request-state-incomplete | input-required-result-request-state #1 | tools/call test_input_required_result_request_state | 多轮输入探针 | 包含输入与恢复状态 | 工具不存在 | 未走完整续传，不代替能力校验 |
-| sep-2322-respect-client-capabilities | input-required-result-capability-check #1 | tools/call test_input_required_result_capabilities | 多轮输入探针 | 仅请求已声明的客户能力 | 工具不存在 | 未走完整续传，不代替能力校验 |
-| sep-2322-result-type-included | input-required-result-result-type #1 | tools/call test_input_required_result_elicitation | 多轮输入探针 | 带有 resultType | 工具不存在 | 未走完整续传，不代替能力校验 |
-| sep-2322-sampling-incomplete | input-required-result-basic-sampling #1 | tools/call test_input_required_result_sampling | 多轮输入探针 | 发起 sampling/createMessage | 工具不存在 | 未走完整续传，不代替能力校验 |
-| sep-2549-prompts-list-caching-hints | caching #2 | prompts/list | PromptPort | 返回 ttlMs 和 cacheScope | 未声明后端，-32601 | 无法核验缓存字段 |
-| sep-2549-resources-list-caching-hints | caching #3 | resources/list | ResourcePort | 返回 ttlMs 和 cacheScope | 未声明后端，-32601 | 无法核验缓存字段 |
-| sep-2549-resources-templates-list-caching-hints | caching #4 | resources/templates/list | ResourcePort | 返回 ttlMs 和 cacheScope | 未声明后端，-32601 | 无法核验缓存字段 |
-| sep-2575-http-server-no-independent-requests-on-stream | server-stateless #23 | tools/call test_streaming_elicitation | 专用探针 | 请求流无独立 RPC | 未注册诊断工具，调用返回 -32601，无法观测探针行为 | 保留未验证，不能推断协议通过 |
-| sep-2575-missing-capability-http-400 | server-stateless #16 | tools/call test_missing_capability | 专用探针 | -32021 对应 HTTP 400 | 未注册诊断工具，调用返回 -32601，无法观测探针行为 | 保留未验证，不能推断协议通过 |
-| sep-2575-server-no-log-without-loglevel | server-stateless #24 | tools/call test_logging_tool | 专用探针 | 未设日志等级时没有消息 | 未注册诊断工具，调用返回 -32601，无法观测探针行为 | 保留未验证，不能推断协议通过 |
-| sep-2575-server-rejects-undeclared-capability | server-stateless #15 | tools/call test_missing_capability | 专用探针 | 拒绝未声明的能力 | 未注册诊断工具，调用返回 -32601，无法观测探针行为 | 保留未验证，不能推断协议通过 |
-| sep-2575-server-sends-tools-list-changed-on-subscription | server-stateless #29 | subscriptions/listen + tools/call test_trigger_tool_change | 专用探针 | 订阅者收到工具列表更新 | 未注册诊断工具，调用返回 -32601，无法观测探针行为 | 保留未验证，不能推断协议通过 |
-| tools-call-audio | tools-call-audio #1 | tools/call test_audio_content | 专用工具 | 音频内容块 | 工具不存在 | 适配层只生成文本块，未覆盖媒体 |
-| tools-call-embedded-resource | tools-call-embedded-resource #1 | tools/call test_embedded_resource | 专用工具 | 嵌入资源 | 工具不存在 | 适配层只生成文本块，未覆盖媒体 |
-| tools-call-error | tools-call-error #1 | tools/call test_error_handling | 专用工具 | 工具业务错误 | 工具不存在 | 未执行目标工具，保留缺口 |
-| tools-call-image | tools-call-image #1 | tools/call test_image_content | 专用工具 | 图片内容块 | 工具不存在 | 适配层只生成文本块，未覆盖媒体 |
-| tools-call-mixed-content | tools-call-mixed-content #1 | tools/call test_multiple_content_types | 专用工具 | 混合内容块 | 工具不存在 | 适配层只生成文本块，未覆盖媒体 |
-| tools-call-simple-text | tools-call-simple-text #1 | tools/call test_simple_text | 专用工具 | 简单文本 | 工具不存在 | 未执行目标工具，保留缺口 |
-| tools-call-with-progress | tools-call-with-progress #1 | tools/call test_tool_with_progress | 专用工具 | 进度事件 | 工具不存在 | 未执行目标工具，保留缺口 |
+| completion-complete | completion-complete #1 | completion/complete | 补全处理器 | 返回候选项 | -32601，方法不存在 | 通过 |
+| prompts-get-embedded-resource | prompts-get-embedded-resource #1 | prompts/get test_prompt_with_embedded_resource | PromptPort | 含资源的提示消息 | 未声明后端，-32601 | 通过 |
+| prompts-get-simple | prompts-get-simple #1 | prompts/get test_simple_prompt | PromptPort | 简单文本提示 | 未声明后端，-32601 | 通过 |
+| prompts-get-with-args | prompts-get-with-args #1 | prompts/get test_prompt_with_arguments | PromptPort | 按参数替换提示 | 未声明后端，-32601 | 通过 |
+| prompts-get-with-image | prompts-get-with-image #1 | prompts/get test_prompt_with_image | PromptPort | 图片提示 | 未声明后端，-32601 | 通过 |
+| prompts-list | prompts-list #1 | prompts/list | PromptPort | 列出测试提示 | 未声明后端，-32601 | 通过 |
+| resources-list | resources-list #1 | resources/list | ResourcePort | 列出测试资源 | 未声明后端，-32601 | 通过 |
+| resources-read-binary | resources-read-binary #1 | resources/read test://static-binary | ResourcePort | 二进制资源 | 未声明后端，-32601 | 通过 |
+| resources-read-text | resources-read-text #1 | resources/read test://static-text | ResourcePort | 文本资源 | 未声明后端，-32601 | 通过 |
+| resources-templates-read | resources-templates-read #1 | resources/read test://template/123/data | ResourcePort | 解析模板参数 | 未声明后端，-32601 | 通过 |
+| sep-2164-data-uri | sep-2164-resource-not-found #3 | resources/read 未知 URI | 资源查找错误映射 | 错误数据包含所请求的 URI | 无 data.uri | 通过 |
+| sep-2164-error-code | sep-2164-resource-not-found #2 | resources/read 未知 URI | 资源查找错误映射 | 无此资源时返回 -32602 | -32601 | 通过 |
+| sep-2322-elicitation-incomplete | input-required-result-basic-elicitation #1 | tools/call test_input_required_result_elicitation | 多轮输入探针 | 请求客户端交互 | 工具不存在 | 通过 |
+| sep-2322-ignore-unexpected-params | input-required-result-ignore-extra-params #1 | tools/call test_input_required_result_elicitation | 多轮输入探针 | 忽略 inputResponses 未知键 | 工具不存在 | 通过 |
+| sep-2322-list-roots-incomplete | input-required-result-basic-list-roots #1 | tools/call test_input_required_result_list_roots | 多轮输入探针 | 请求 roots/list | 工具不存在 | 通过 |
+| sep-2322-missing-response-rerequests | input-required-result-missing-input-response #1 | tools/call test_input_required_result_elicitation | 多轮输入探针 | 缺输入时重新请求 | 返回 RPC 错误，未重新询问 | 通过 |
+| sep-2322-multi-round-r1 | input-required-result-multi-round #1 | tools/call test_input_required_result_multi_round | 多轮输入探针 | 首轮含 requestState 和 inputRequests | 首轮未取得输入与状态 | 通过 |
+| sep-2322-multiple-inputs-incomplete | input-required-result-multiple-input-requests #1 | tools/call test_input_required_result_multiple_inputs | 多轮输入探针 | 同时发不同输入请求 | 工具不存在 | 通过 |
+| sep-2322-non-tool-incomplete | input-required-result-non-tool-request #1 | prompts/get test_input_required_result_prompt | PromptPort | 非工具调用也能采集输入 | 未声明后端，-32601 | 通过 |
+| sep-2322-reject-tampered-state | input-required-result-tampered-state #1 | tools/call test_input_required_result_tampered_state | 多轮输入探针 | 拒绝被修改的 requestState | 未取得初始状态 | 通过 |
+| sep-2322-request-state-incomplete | input-required-result-request-state #1 | tools/call test_input_required_result_request_state | 多轮输入探针 | 包含输入与恢复状态 | 工具不存在 | 通过 |
+| sep-2322-respect-client-capabilities | input-required-result-capability-check #1 | tools/call test_input_required_result_capabilities | 多轮输入探针 | 仅请求已声明的客户能力 | 工具不存在 | 通过 |
+| sep-2322-result-type-included | input-required-result-result-type #1 | tools/call test_input_required_result_elicitation | 多轮输入探针 | 带有 resultType | 工具不存在 | 通过 |
+| sep-2322-sampling-incomplete | input-required-result-basic-sampling #1 | tools/call test_input_required_result_sampling | 多轮输入探针 | 发起 sampling/createMessage | 工具不存在 | 通过 |
+| sep-2549-prompts-list-caching-hints | caching #2 | prompts/list | PromptPort | 返回 ttlMs 和 cacheScope | 未声明后端，-32601 | 通过 |
+| sep-2549-resources-list-caching-hints | caching #3 | resources/list | ResourcePort | 返回 ttlMs 和 cacheScope | 未声明后端，-32601 | 通过 |
+| sep-2549-resources-templates-list-caching-hints | caching #4 | resources/templates/list | ResourcePort | 返回 ttlMs 和 cacheScope | 未声明后端，-32601 | 通过 |
+| sep-2575-http-server-no-independent-requests-on-stream | server-stateless #23 | tools/call test_streaming_elicitation | 专用探针 | 请求流无独立 RPC | 未注册诊断工具，调用返回 -32601，无法观测探针行为 | 通过 |
+| sep-2575-missing-capability-http-400 | server-stateless #16 | tools/call test_missing_capability | 专用探针 | -32021 对应 HTTP 400 | 未注册诊断工具，调用返回 -32601，无法观测探针行为 | 通过 |
+| sep-2575-server-no-log-without-loglevel | server-stateless #24 | tools/call test_logging_tool | 专用探针 | 未设日志等级时没有消息 | 未注册诊断工具，调用返回 -32601，无法观测探针行为 | 通过 |
+| sep-2575-server-rejects-undeclared-capability | server-stateless #15 | tools/call test_missing_capability | 专用探针 | 拒绝未声明的能力 | 未注册诊断工具，调用返回 -32601，无法观测探针行为 | 通过 |
+| sep-2575-server-sends-tools-list-changed-on-subscription | server-stateless #29 | subscriptions/listen + tools/call test_trigger_tool_change | 专用探针 | 订阅者收到工具列表更新 | 未注册诊断工具，调用返回 -32601，无法观测探针行为 | 通过 |
+| tools-call-audio | tools-call-audio #1 | tools/call test_audio_content | 专用工具 | 音频内容块 | 工具不存在 | 通过 |
+| tools-call-embedded-resource | tools-call-embedded-resource #1 | tools/call test_embedded_resource | 专用工具 | 嵌入资源 | 工具不存在 | 通过 |
+| tools-call-error | tools-call-error #1 | tools/call test_error_handling | 专用工具 | 工具业务错误 | 工具不存在 | 通过 |
+| tools-call-image | tools-call-image #1 | tools/call test_image_content | 专用工具 | 图片内容块 | 工具不存在 | 通过 |
+| tools-call-mixed-content | tools-call-mixed-content #1 | tools/call test_multiple_content_types | 专用工具 | 混合内容块 | 工具不存在 | 通过 |
+| tools-call-simple-text | tools-call-simple-text #1 | tools/call test_simple_text | 专用工具 | 简单文本 | 工具不存在 | 通过 |
+| tools-call-with-progress | tools-call-with-progress #1 | tools/call test_tool_with_progress | 专用工具 | 进度事件 | 工具不存在 | 通过 |
 
 ### 原始记录索引
 
 | 场景 | 序号 | ID | 状态 |
 |---|---:|---|---|
 | caching | 1 | sep-2549-tools-list-caching-hints | SUCCESS |
-| caching | 2 | sep-2549-prompts-list-caching-hints | FAILURE |
-| caching | 3 | sep-2549-resources-list-caching-hints | FAILURE |
-| caching | 4 | sep-2549-resources-templates-list-caching-hints | FAILURE |
-| caching | 5 | sep-2549-resources-read-caching-hints | SKIPPED |
+| caching | 2 | sep-2549-prompts-list-caching-hints | SUCCESS |
+| caching | 3 | sep-2549-resources-list-caching-hints | SUCCESS |
+| caching | 4 | sep-2549-resources-templates-list-caching-hints | SUCCESS |
+| caching | 5 | sep-2549-resources-read-caching-hints | SUCCESS |
 | caching | 6 | sep-2549-ttl-non-negative | SUCCESS |
 | caching | 7 | sep-2549-cache-scope-valid | SUCCESS |
 | caching | 8 | wire-schema-valid | SUCCESS |
-| completion-complete | 1 | completion-complete | FAILURE |
+| completion-complete | 1 | completion-complete | SUCCESS |
 | completion-complete | 2 | wire-schema-valid | SUCCESS |
 | dns-rebinding-protection | 1 | localhost-host-rebinding-rejected | SUCCESS |
 | dns-rebinding-protection | 2 | localhost-host-valid-accepted | SUCCESS |
-| input-required-result-basic-elicitation | 1 | sep-2322-elicitation-incomplete | FAILURE |
-| input-required-result-basic-elicitation | 2 | wire-schema-valid | SUCCESS |
-| input-required-result-basic-list-roots | 1 | sep-2322-list-roots-incomplete | FAILURE |
-| input-required-result-basic-list-roots | 2 | wire-schema-valid | SUCCESS |
-| input-required-result-basic-sampling | 1 | sep-2322-sampling-incomplete | FAILURE |
-| input-required-result-basic-sampling | 2 | wire-schema-valid | SUCCESS |
-| input-required-result-capability-check | 1 | sep-2322-respect-client-capabilities | FAILURE |
+| input-required-result-basic-elicitation | 1 | sep-2322-elicitation-incomplete | SUCCESS |
+| input-required-result-basic-elicitation | 2 | sep-2322-elicitation-complete | SUCCESS |
+| input-required-result-basic-elicitation | 3 | wire-schema-valid | SUCCESS |
+| input-required-result-basic-list-roots | 1 | sep-2322-list-roots-incomplete | SUCCESS |
+| input-required-result-basic-list-roots | 2 | sep-2322-list-roots-complete | SUCCESS |
+| input-required-result-basic-list-roots | 3 | wire-schema-valid | SUCCESS |
+| input-required-result-basic-sampling | 1 | sep-2322-sampling-incomplete | SUCCESS |
+| input-required-result-basic-sampling | 2 | sep-2322-sampling-complete | SUCCESS |
+| input-required-result-basic-sampling | 3 | wire-schema-valid | SUCCESS |
+| input-required-result-capability-check | 1 | sep-2322-respect-client-capabilities | SUCCESS |
 | input-required-result-capability-check | 2 | wire-schema-valid | SUCCESS |
-| input-required-result-ignore-extra-params | 1 | sep-2322-ignore-unexpected-params | WARNING |
+| input-required-result-ignore-extra-params | 1 | sep-2322-ignore-unexpected-params | SUCCESS |
 | input-required-result-ignore-extra-params | 2 | wire-schema-valid | SUCCESS |
-| input-required-result-missing-input-response | 1 | sep-2322-missing-response-rerequests | WARNING |
+| input-required-result-missing-input-response | 1 | sep-2322-missing-response-rerequests | SUCCESS |
 | input-required-result-missing-input-response | 2 | wire-schema-valid | SUCCESS |
-| input-required-result-multi-round | 1 | sep-2322-multi-round-r1 | FAILURE |
-| input-required-result-multi-round | 2 | wire-schema-valid | SUCCESS |
-| input-required-result-multiple-input-requests | 1 | sep-2322-multiple-inputs-incomplete | FAILURE |
-| input-required-result-multiple-input-requests | 2 | wire-schema-valid | SUCCESS |
-| input-required-result-non-tool-request | 1 | sep-2322-non-tool-incomplete | FAILURE |
-| input-required-result-non-tool-request | 2 | wire-schema-valid | SUCCESS |
-| input-required-result-request-state | 1 | sep-2322-request-state-incomplete | FAILURE |
-| input-required-result-request-state | 2 | wire-schema-valid | SUCCESS |
-| input-required-result-result-type | 1 | sep-2322-result-type-included | FAILURE |
+| input-required-result-multi-round | 1 | sep-2322-multi-round-r1 | SUCCESS |
+| input-required-result-multi-round | 2 | sep-2322-multi-round-r2 | SUCCESS |
+| input-required-result-multi-round | 3 | sep-2322-multi-round-r3 | SUCCESS |
+| input-required-result-multi-round | 4 | wire-schema-valid | SUCCESS |
+| input-required-result-multiple-input-requests | 1 | sep-2322-multiple-inputs-incomplete | SUCCESS |
+| input-required-result-multiple-input-requests | 2 | sep-2322-multiple-inputs-complete | SUCCESS |
+| input-required-result-multiple-input-requests | 3 | wire-schema-valid | SUCCESS |
+| input-required-result-non-tool-request | 1 | sep-2322-non-tool-incomplete | SUCCESS |
+| input-required-result-non-tool-request | 2 | sep-2322-non-tool-complete | SUCCESS |
+| input-required-result-non-tool-request | 3 | wire-schema-valid | SUCCESS |
+| input-required-result-request-state | 1 | sep-2322-request-state-incomplete | SUCCESS |
+| input-required-result-request-state | 2 | sep-2322-request-state-complete | SUCCESS |
+| input-required-result-request-state | 3 | wire-schema-valid | SUCCESS |
+| input-required-result-result-type | 1 | sep-2322-result-type-included | SUCCESS |
 | input-required-result-result-type | 2 | wire-schema-valid | SUCCESS |
-| input-required-result-tampered-state | 1 | sep-2322-reject-tampered-state | FAILURE |
+| input-required-result-tampered-state | 1 | sep-2322-reject-tampered-state | SUCCESS |
 | input-required-result-tampered-state | 2 | wire-schema-valid | SUCCESS |
 | input-required-result-unsupported-methods | 1 | sep-2322-not-on-unsupported-requests | SUCCESS |
 | input-required-result-unsupported-methods | 2 | wire-schema-valid | SUCCESS |
 | input-required-result-validate-input | 1 | sep-2322-validate-input-responses | SUCCESS |
 | input-required-result-validate-input | 2 | sep-2322-error-on-protocol-error | SUCCESS |
 | input-required-result-validate-input | 3 | wire-schema-valid | SUCCESS |
-| prompts-get-embedded-resource | 1 | prompts-get-embedded-resource | FAILURE |
+| prompts-get-embedded-resource | 1 | prompts-get-embedded-resource | SUCCESS |
 | prompts-get-embedded-resource | 2 | wire-schema-valid | SUCCESS |
-| prompts-get-simple | 1 | prompts-get-simple | FAILURE |
+| prompts-get-simple | 1 | prompts-get-simple | SUCCESS |
 | prompts-get-simple | 2 | wire-schema-valid | SUCCESS |
-| prompts-get-with-args | 1 | prompts-get-with-args | FAILURE |
+| prompts-get-with-args | 1 | prompts-get-with-args | SUCCESS |
 | prompts-get-with-args | 2 | wire-schema-valid | SUCCESS |
-| prompts-get-with-image | 1 | prompts-get-with-image | FAILURE |
+| prompts-get-with-image | 1 | prompts-get-with-image | SUCCESS |
 | prompts-get-with-image | 2 | wire-schema-valid | SUCCESS |
-| prompts-list | 1 | prompts-list | FAILURE |
+| prompts-list | 1 | prompts-list | SUCCESS |
 | prompts-list | 2 | wire-schema-valid | SUCCESS |
-| resources-list | 1 | resources-list | FAILURE |
+| resources-list | 1 | resources-list | SUCCESS |
 | resources-list | 2 | wire-schema-valid | SUCCESS |
-| resources-read-binary | 1 | resources-read-binary | FAILURE |
+| resources-read-binary | 1 | resources-read-binary | SUCCESS |
 | resources-read-binary | 2 | wire-schema-valid | SUCCESS |
-| resources-read-text | 1 | resources-read-text | FAILURE |
+| resources-read-text | 1 | resources-read-text | SUCCESS |
 | resources-read-text | 2 | wire-schema-valid | SUCCESS |
-| resources-templates-read | 1 | resources-templates-read | FAILURE |
+| resources-templates-read | 1 | resources-templates-read | SUCCESS |
 | resources-templates-read | 2 | wire-schema-valid | SUCCESS |
 | sep-2164-resource-not-found | 1 | sep-2164-no-empty-contents | SUCCESS |
-| sep-2164-resource-not-found | 2 | sep-2164-error-code | WARNING |
-| sep-2164-resource-not-found | 3 | sep-2164-data-uri | WARNING |
+| sep-2164-resource-not-found | 2 | sep-2164-error-code | SUCCESS |
+| sep-2164-resource-not-found | 3 | sep-2164-data-uri | SUCCESS |
 | sep-2164-resource-not-found | 4 | wire-schema-valid | SUCCESS |
 | server-sse-multiple-streams | 1 | server-accepts-multiple-post-streams | SUCCESS |
 | server-sse-multiple-streams | 2 | server-sse-streams-functional | INFO |
@@ -265,35 +280,35 @@
 | server-stateless | 12 | sep-2575-server-unsupported-version-error | SUCCESS |
 | server-stateless | 13 | sep-2575-http-server-unsupported-version-400 | SUCCESS |
 | server-stateless | 14 | sep-2575-http-server-header-mismatch-400 | SUCCESS |
-| server-stateless | 15 | sep-2575-server-rejects-undeclared-capability | FAILURE |
-| server-stateless | 16 | sep-2575-missing-capability-http-400 | FAILURE |
+| server-stateless | 15 | sep-2575-server-rejects-undeclared-capability | SUCCESS |
+| server-stateless | 16 | sep-2575-missing-capability-http-400 | SUCCESS |
 | server-stateless | 17 | sep-2575-http-server-method-not-found-404-initialize | SUCCESS |
 | server-stateless | 18 | sep-2575-http-server-method-not-found-404-ping | SUCCESS |
 | server-stateless | 19 | sep-2575-http-server-method-not-found-404-logging-setlevel | SUCCESS |
 | server-stateless | 20 | sep-2575-http-server-method-not-found-404-resources-subscribe | SUCCESS |
 | server-stateless | 21 | sep-2575-http-server-method-not-found-404-resources-unsubscribe | SUCCESS |
 | server-stateless | 22 | sep-2575-http-server-method-not-found-404 | SUCCESS |
-| server-stateless | 23 | sep-2575-http-server-no-independent-requests-on-stream | FAILURE |
-| server-stateless | 24 | sep-2575-server-no-log-without-loglevel | FAILURE |
+| server-stateless | 23 | sep-2575-http-server-no-independent-requests-on-stream | SUCCESS |
+| server-stateless | 24 | sep-2575-server-no-log-without-loglevel | SUCCESS |
 | server-stateless | 25 | sep-2575-server-sends-subscription-ack | SUCCESS |
 | server-stateless | 26 | sep-2575-server-tags-subscription-id | SUCCESS |
 | server-stateless | 27 | sep-2575-server-honors-notification-filter | SUCCESS |
-| server-stateless | 28 | sep-2575-server-sends-prompts-list-changed-on-subscription | SKIPPED |
-| server-stateless | 29 | sep-2575-server-sends-tools-list-changed-on-subscription | WARNING |
+| server-stateless | 28 | sep-2575-server-sends-prompts-list-changed-on-subscription | SUCCESS |
+| server-stateless | 29 | sep-2575-server-sends-tools-list-changed-on-subscription | SUCCESS |
 | server-stateless | 30 | sep-2575-http-server-error-jsonrpc-id | SUCCESS |
-| tools-call-audio | 1 | tools-call-audio | FAILURE |
+| tools-call-audio | 1 | tools-call-audio | SUCCESS |
 | tools-call-audio | 2 | wire-schema-valid | SUCCESS |
-| tools-call-embedded-resource | 1 | tools-call-embedded-resource | FAILURE |
+| tools-call-embedded-resource | 1 | tools-call-embedded-resource | SUCCESS |
 | tools-call-embedded-resource | 2 | wire-schema-valid | SUCCESS |
-| tools-call-error | 1 | tools-call-error | FAILURE |
+| tools-call-error | 1 | tools-call-error | SUCCESS |
 | tools-call-error | 2 | wire-schema-valid | SUCCESS |
-| tools-call-image | 1 | tools-call-image | FAILURE |
+| tools-call-image | 1 | tools-call-image | SUCCESS |
 | tools-call-image | 2 | wire-schema-valid | SUCCESS |
-| tools-call-mixed-content | 1 | tools-call-mixed-content | FAILURE |
+| tools-call-mixed-content | 1 | tools-call-mixed-content | SUCCESS |
 | tools-call-mixed-content | 2 | wire-schema-valid | SUCCESS |
-| tools-call-simple-text | 1 | tools-call-simple-text | FAILURE |
+| tools-call-simple-text | 1 | tools-call-simple-text | SUCCESS |
 | tools-call-simple-text | 2 | wire-schema-valid | SUCCESS |
-| tools-call-with-progress | 1 | tools-call-with-progress | FAILURE |
+| tools-call-with-progress | 1 | tools-call-with-progress | SUCCESS |
 | tools-call-with-progress | 2 | wire-schema-valid | SUCCESS |
 | tools-list | 1 | tools-list | SUCCESS |
 | tools-list | 2 | tools-name-format | SUCCESS |

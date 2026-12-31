@@ -16,7 +16,10 @@ export class ConformanceBuild {
   }
 
   public inputs(): string {
-    return this.digest(['src', 'defaults'], ['tsconfig.json', 'package.json', 'scripts/build.ts']);
+    return this.digest(['src', 'defaults'], [
+      'tsconfig.json', 'package.json', 'scripts/build.ts',
+      'scripts/conformanceRun.ts', 'scripts/conformanceHost.ts', 'scripts/conformanceEvidence.ts',
+    ]);
   }
 
   public record(before: string): void {

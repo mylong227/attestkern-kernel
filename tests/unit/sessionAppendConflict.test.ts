@@ -101,6 +101,37 @@ test('回滚持锁时并发落盘不互等，排队写入不能恢复已截断�
   }
 }, 3000);
 
+test('追加时校验新增事件与历史衔接，拒绝后仍能读取原历史并继续追加', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'append-validate-'));
+  const db = new SqliteStorage(join(root, 'events.sqlite'));
+  const first = { ...event('a'), seq: 0 };
+  const next = { ...event('b'), seq: 1 };
+  try {
+    for (const store of [new JsonlStorage(root), db, new MemoryStorage()]) {
+      await store.append('session', [first], 0);
+      for (const tail of [
+        [{ ...next, seq: 2 }], [{ ...next, id: first.id }], [next, { ...next, seq: 2 }],
+        [next, { ...event('c'), seq: 3 }], [{ ...next, seq: Number.MAX_SAFE_INTEGER + 1 }],
+        [{ ...next, type: 'turn_verification' as const }], [{ ...next, payload: undefined }],
+      ]) {
+        await assert.rejects(store.append('session', [first, ...tail], 1), { code: 'INVALID_ARGUMENT' });
+        assert.deepEqual(await store.load('session'), [first]);
+      }
+      if (!(store instanceof MemoryStorage)) {
+        const circular: Record<string, object> = {};
+        circular['self'] = circular;
+        await assert.rejects(store.append('session', [first, { ...next, payload: circular }], 1), { code: 'INVALID_ARGUMENT' });
+        assert.deepEqual(await store.load('session'), [first]);
+      }
+      await store.append('session', [first, next], 1);
+      assert.deepEqual(await store.load('session'), [first, next]);
+    }
+  } finally {
+    db.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('a stale JSONL or SQLite writer does not replace a newer session history', async () => {
   const root = await mkdtemp(join(tmpdir(), 'attestkern-append-'));
   const first = event('base');

@@ -40,13 +40,15 @@ export class BudgetedModel implements ModelPort {
   private readonly estimator = new TokenEstimator();
 
   public constructor(
-    private readonly inner: ModelPort & { readonly billingModel?: string },
+    private readonly inner: ModelPort & { readonly billingModel?: string; readonly billingResource?: string },
     private readonly budget: CostBudget,
     /** 预占用的输出 token 上界（缺省 {@link DEFAULT_OUTPUT_TOKEN_CAP}）。 */
     public readonly defaultOutputTokens: number = BudgetedModel.DEFAULT_OUTPUT_TOKEN_CAP,
-    billingModel: string = inner.billingModel ?? inner.name,
+    billingModel: string = inner.billingResource ?? inner.billingModel ?? inner.name,
   ) {
-    this.name = billingModel;
+    // 路由的显式单价优先。资源名未定价时使用适配器解析出的计费型号。
+    this.name = inner.billingModel && budget.priceSourceFor(billingModel) === 'fallback'
+      ? inner.billingModel : billingModel;
   }
 
   /** 旧的单模型 stream 可回退到 generate，路由选择时只认底层真实能力。 */

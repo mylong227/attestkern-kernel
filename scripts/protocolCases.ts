@@ -64,8 +64,22 @@ export class ProtocolCases {
         skills ? '技能列表或详情，非法名称 -32602' : '任务快照或更新确认，缺能力 -32021',
         [service, skills ? 'skills/*' : 'tasks/*'], '条件支持', skills ? reply : '任务取消走 tasks/cancel', adapter, '服务端 RPC');
     }
+    add(m.METHOD_COMPLETION_COMPLETE, '接入补全端口', '提示或资源参数候选，非法参数 -32602',
+      [service, 'completion/complete 按声明'], '条件支持', reply, 'protocols/mcp/mcpCompletionService', '服务端 RPC');
+    add(m.METHOD_COMPLETION_COMPLETE, '未接入补全端口', '-32601', [service, 'completion/complete 按声明'], '明确不支持');
+    add(m.METHOD_RESOURCES_READ, '资源端口返回二进制', 'base64 内容或带 URI 的缺失错误',
+      [service, '资源区分二进制'], '条件支持', reply, adapter, '服务端 RPC');
+    add(m.METHOD_PROMPTS_GET, '提示端口返回消息列表', '文本、图片、音频或嵌入资源',
+      [service, '资源区分二进制'], '条件支持', reply, adapter, '服务端 RPC');
+    add(m.METHOD_PROMPTS_GET, '提示端口需要补充输入', '请求状态绑定方法和参数',
+      [service, '提示重试绑定方法'], '条件支持', '每轮一次响应', adapter, '服务端 RPC');
+    add(m.METHOD_TOOLS_CALL, '成功的工具结果有内容映射', '校验富内容，过滤私有字段',
+      [service, '资源区分二进制'], '条件支持', reply, adapter, '服务端 RPC');
+    add(m.METHOD_TOOLS_CALL, 'SSE Accept、令牌和进度回调', '进度通知与最终结果共用请求流',
+      ['coverage/wave2/protocols-derive/mcpHttpServer.coverage', '工具进度在同一 POST'],
+      '条件支持', '断连取消本次调用', 'protocols/mcp/mcpHttpServer', '服务端 HTTP/SSE');
     for (const name of [m.METHOD_INITIALIZE, m.METHOD_PING, m.METHOD_RESOURCES_SUBSCRIBE,
-      m.METHOD_RESOURCES_UNSUBSCRIBE, 'completion/complete']) {
+      m.METHOD_RESOURCES_UNSUBSCRIBE]) {
       add(name, '无现代处理器', '-32601', absent, '明确不支持');
     }
     add(m.METHOD_SUBSCRIPTIONS_LISTEN, 'SSE Accept 和过滤器', 'ack 后按条件通知，重复 ID 为 409',

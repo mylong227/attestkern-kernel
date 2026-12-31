@@ -1,6 +1,6 @@
-import { lstatSync } from 'node:fs';
+import { lstatSync, realpathSync } from 'node:fs';
 import { mkdir, lstat } from 'node:fs/promises';
-import { dirname, parse, resolve, sep } from 'node:path';
+import { basename, dirname, parse, resolve, sep } from 'node:path';
 import type { FileSnapshot } from '../../../contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
 import { atomicFileWriter, BoundedFileObserver } from '../../util/api/fileAccess.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
@@ -24,6 +24,7 @@ export class SnapshotFileIo {
   /** 先逐段检查，再创建状态目录。禁止通过链接重定向快照、恢复日志和锁。 */
   public assertLocation(path: string): void {
     const absolute = resolve(path);
+    const sessionDir = dirname(absolute);
     let current = parse(absolute).root;
     for (const component of absolute.slice(current.length).split(sep)) {
       current = resolve(current, component);
@@ -31,6 +32,10 @@ export class SnapshotFileIo {
       if (!stat) break;
       if (current === absolute ? !stat.isFile() || stat.nlink !== 1 : !stat.isDirectory()) {
         throw new AttestError(ErrorCode.CONFLICT, '检查点路径包含链接或非普通文件');
+      }
+      // 不同会话各有索引和锁。文件系统若把两种拼写映射到同一目录，必须以磁盘原名为准。
+      if ((current === sessionDir || current === absolute) && basename(realpathSync.native(current)) !== component) {
+        throw new AttestError(ErrorCode.CONFLICT, '检查点会话目录或文件名与磁盘大小写不一致');
       }
     }
   }

@@ -120,6 +120,147 @@ class ServerFixture {
   }
 }
 
+describe('MCP 可选宿主能力', () => {
+  test('completion/complete 按声明处理提示与资源变量，拒绝错误引用和参数', async () => {
+    const method = McpProtocol.METHOD_COMPLETION_COMPLETE;
+    const absent = new ServerFixture();
+    assert.equal(absent.errorCodeOf(await absent.call(method)), -32601);
+    const seen: object[] = [];
+    const server = new ServerFixture({ completions: { complete: async request => {
+      seen.push(request);
+      return { values: ['Paris'], total: 1, hasMore: false };
+    } } });
+    const argument = { name: 'city', value: 'P' };
+    const ref = { type: 'ref/prompt', name: 'trip' };
+    const template = { type: 'ref/resource', uri: 'data://{city}' };
+    const context = { arguments: { country: 'France' } };
+    const reply = await server.call(method, { ref, argument, context });
+    assert.deepEqual((reply['result'] as Record<string, unknown>)['completion'], { values: ['Paris'], total: 1, hasMore: false });
+    await server.call(method, { ref: template, argument });
+    for (const invalid of [
+      {}, { ref: {} }, { ref: { ...ref, name: '' } }, { ref: { ...template, uri: 42 } },
+      { ref }, { ref, argument: {} }, { ref, argument: { ...argument, name: '' } },
+      { ref, argument: { ...argument, value: 2 } }, { ref, argument, context: null },
+      { ref, argument, context: { arguments: { a: 42 } } },
+    ]) assert.equal(server.errorCodeOf(await server.call(method, invalid)), -32602);
+    assert.deepEqual(seen, [{ ref, argument, context }, { ref: template, argument }]);
+  });
+
+  test('补全后端至多返回 100 个字符串，计数与分页类型必须有效', async () => {
+    for (const bad of [
+      { values: 'bad' }, { values: [2] }, { values: Array.from({ length: 101 }, () => 'x') },
+      { values: [], total: 0.1 }, { values: ['a'], total: 0 }, { values: [], hasMore: 0 },
+    ]) {
+      const server = new ServerFixture({ completions: { complete: async () => bad as { values: string[] } } });
+      const reply = await server.call('completion/complete', {
+        ref: { type: 'ref/prompt', name: 'p' }, argument: { name: 'x', value: '' },
+      });
+      assert.equal(server.errorCodeOf(reply), -32603);
+    }
+  });
+
+  test('资源区分二进制和缺失，提示和工具内容过滤宿主私有字段', async () => {
+    const uri = 'fixture://image';
+    const image = { type: 'image', mimeType: 'image/png', data: 'AQ==' } as const;
+    const blob = { uri, mimeType: image.mimeType, blob: image.data };
+    const audio = { ...image, type: 'audio', mimeType: 'audio/wav' } as const;
+    const text = { type: 'text', text: 'ok' } as const;
+    const resource = { type: 'resource', resource: { uri, text: 'embedded' } } as const;
+    const server = new ServerFixture({
+      resources: { name: 'r', list: async () => [], read: async id => id === uri ? { ...blob, local: true } : undefined },
+      prompts: { name: 'p', list: async () => [], get: async () => [
+        { role: 'user', content: { ...image, local: true } }, { role: 'assistant', content: resource },
+      ] },
+      toolContent: call => call.name === 'z-last' ? [text, image, audio, resource] : undefined,
+    });
+    const read = await server.call('resources/read', { uri });
+    assert.deepEqual((read['result'] as Record<string, unknown>)['contents'], [blob]);
+    const missing = await server.call('resources/read', { uri: 'fixture://missing' });
+    assert.equal(server.errorCodeOf(missing), -32602);
+    assert.deepEqual((missing['error'] as Record<string, unknown>)['data'], { uri: 'fixture://missing' });
+    const list = await server.call('prompts/list');
+    assert.equal(Object.hasOwn(list['result'] as object, 'nextCursor'), false);
+    const prompt = await server.call('prompts/get', { name: 'p' });
+    assert.deepEqual((prompt['result'] as Record<string, unknown>)['messages'], [
+      { role: 'user', content: image }, { role: 'assistant', content: resource },
+    ]);
+    const result = await server.call('tools/call', { name: 'z-last' });
+    assert.deepEqual((result['result'] as Record<string, unknown>)['content'], [text, image, audio, resource]);
+    const fallback = await server.call('tools/call', { name: 'a-first' });
+    assert.deepEqual((fallback['result'] as Record<string, unknown>)['content'], [{ type: 'text', text: 'out:a-first' }]);
+  });
+
+  test('提示重试绑定方法和参数，不能借用工具的签名状态', async () => {
+    const ask: McpInputRequiredDecision = {
+      kind: 'input_required', inputRequests: { field: { method: 'elicitation/create', params: {} } },
+    };
+    let decision = ask as McpInputRequiredDecision;
+    const input = { name: 'input', evaluate: async () => decision };
+    const server = new ServerFixture({
+      prompts: { name: 'p', list: async () => [], get: async () => 'from port', inputRequired: input },
+      inputRequired: input, requestStateSecret: 'same-key',
+    });
+    const name = 'a-first';
+    const params = { name, _meta: { ...modernMeta(), [McpProtocol.META_CLIENT_CAPABILITIES]: { elicitation: {} } } };
+    const first = await server.call('prompts/get', params);
+    const requestState = (first['result'] as Record<string, unknown>)['requestState'];
+    assert.equal(typeof requestState, 'string');
+    const retry = { ...params, requestState, inputResponses: { field: { action: 'accept' } } };
+    decision = { kind: 'respond', output: 'done' };
+    assert.equal(server.errorCodeOf(await server.call('tools/call', retry)), -32602);
+    assert.equal(server.errorCodeOf(await server.call('prompts/get', { ...retry, name: 'b' })), -32602);
+    const complete = await server.call('prompts/get', retry);
+    assert.deepEqual((complete['result'] as Record<string, unknown>)['messages'],
+      [{ role: 'user', content: { type: 'text', text: 'done' } }]);
+    decision = { kind: 'respond', isError: true, output: 'internal' };
+    assert.equal(server.errorCodeOf(await server.call('prompts/get', retry)), -32602);
+    decision = { kind: 'deny', message: 'internal' };
+    assert.equal(server.errorCodeOf(await server.call('prompts/get', params)), -32602);
+    decision = { kind: 'allow' };
+    assert.match(JSON.stringify(await server.call('prompts/get', params)), /from port/u);
+  });
+
+  test('仅显式无状态查询接受白名单回答，未签名回答不得让工具执行', async () => {
+    let decision: McpInputRequiredDecision = { kind: 'respond', output: 'answer' };
+    const seen: unknown[] = [];
+    const server = new ServerFixture({ inputRequired: {
+      name: 'query',
+      statelessInputKeys: name => name === 'a-first' ? ['value'] : [],
+      evaluate: async ctx => { seen.push(ctx.inputResponses); return decision; },
+    } });
+    const params = { name: 'a-first', inputResponses: { value: 'word', approval: true } };
+    const call = 'tools/call';
+    assert.match(JSON.stringify(await server.call(call, params)), /answer/u);
+    assert.equal(server.errorCodeOf(await server.call(call, { ...params, name: 'z-last' })), -32602);
+    assert.equal(server.errorCodeOf(await server.call(call, { ...params, requestState: 'wrong' })), -32602);
+    assert.equal(server.errorCodeOf(await server.call(call, params, false)), -32602);
+    assert.deepEqual(seen, [{ value: 'word' }]);
+    decision = { kind: 'allow' };
+    assert.equal(server.errorCodeOf(await server.call(call, params)), -32602);
+  });
+
+  test('非法内容和超过字节上限的后端结果不发给客户端', async () => {
+    for (const value of [
+      { uri: 0 }, { uri: '' }, { uri: 'a', mimeType: 1, text: 'a' }, { uri: 'a', text: 'a', blob: 'YQ==' },
+      { uri: 'a', blob: 22 }, { uri: 'a', blob: '%' }, { uri: 'a', text: 'x'.repeat(McpMethodService.MAX_RESULT_BYTES) },
+    ]) {
+      const server = new ServerFixture({ resources: { name: 'r', list: async () => [],
+        read: async () => value as { uri: string; text: string } } });
+      assert.equal(server.errorCodeOf(await server.call('resources/read', { uri: 'r' })), -32603);
+    }
+    for (const content of [
+      { type: 'image', data: '%' }, { type: 'audio', data: 'AQ==' },
+      { type: 'audio', data: 'AQ==', mimeType: 'image/png' }, { type: 'text', text: 42 }, { type: 'other' },
+    ]) {
+      const server = new ServerFixture({ toolContent: () => [content as unknown as { type: 'text'; text: string }] });
+      assert.equal(server.errorCodeOf(await server.call('tools/call', { name: 'z-last' })), -32603);
+    }
+    const server = new ServerFixture({ prompts: { name: 'p', list: async () => [],
+      get: async () => [{ role: 'system' as 'user', content: { type: 'text', text: 'unexpected' } }] } });
+    assert.equal(server.errorCodeOf(await server.call('prompts/get', { name: 'p' })), -32603);
+  });
+});
+
 describe('McpMethodService：握手与工具', () => {
   test('initialize / discover：能力按注入后端声明，skills/tasks 扩展位出现', async () => {
     const skills = { list: () => [], get: () => undefined } as unknown as SkillRegistryPort;
@@ -267,8 +408,8 @@ describe('McpMethodService：握手与工具', () => {
     };
     const fixture = new ServerFixture({ resources });
     const listed = await fixture.call(McpProtocol.METHOD_RESOURCES_LIST);
-    assert.equal((listed['result'] as { resources: unknown[]; nextCursor: null }).resources.length, 1);
-    assert.equal((listed['result'] as { nextCursor: null }).nextCursor, null);
+    assert.equal((listed['result'] as { resources: unknown[] }).resources.length, 1);
+    assert.equal(Object.hasOwn(listed['result'] as object, 'nextCursor'), false);
     const templates = await fixture.call(McpProtocol.METHOD_RESOURCES_TEMPLATES_LIST);
     assert.equal((templates['result'] as { resourceTemplates: unknown[] }).resourceTemplates.length, 1);
     const read = await fixture.call(McpProtocol.METHOD_RESOURCES_READ, { uri: 'file:///a' });

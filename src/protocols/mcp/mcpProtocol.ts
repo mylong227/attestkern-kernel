@@ -143,6 +143,7 @@ export namespace McpProtocol {
   export const METHOD_PROMPTS_LIST = 'prompts/list';
   /** 方法名：获取提示模板。 */
   export const METHOD_PROMPTS_GET = 'prompts/get';
+  export const METHOD_COMPLETION_COMPLETE = 'completion/complete';
   /** 方法名：列举技能（MCP Skills 扩展 `io.modelcontextprotocol/skills`）。 */
   export const METHOD_SKILLS_LIST = 'skills/list';
   /** 方法名：获取技能（MCP Skills 扩展）。 */

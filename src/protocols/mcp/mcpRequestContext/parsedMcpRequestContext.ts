@@ -26,4 +26,5 @@ export interface ParsedMcpRequestContext {
    * （`ToolContext.signal`），长工具因此可被结构性取消。
    */
   readonly signal?: AbortSignal | undefined;
+  readonly reportProgress?: import('../../../contracts/ports/tool/tool/toolContext.ts').ToolContext['reportProgress'];
 }

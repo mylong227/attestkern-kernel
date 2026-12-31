@@ -15,6 +15,7 @@
 
 import type { ModelRequest } from '../../../contracts/ports/model/model.ts';
 import { ModelCallError } from '../../../contracts/ports/model/model.ts';
+import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
 import { ModelPreflightError } from './modelPreflightError.ts';
 import { RequestStallGuard } from './requestStallGuard.ts';
 import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
@@ -40,6 +41,13 @@ export class ModelRequestGuard {
       request = prepare();
     } catch (error) {
       throw new ModelPreflightError(error);
+    }
+    // fetch 会以拒绝的 Promise 返回本地请求头错误。提前执行同一校验，避免与传输失败混淆。
+    // 原生错误可能包含密钥，禁止将其作为消息或 cause 传出。
+    try {
+      new Headers(request[1].headers);
+    } catch {
+      throw new ModelPreflightError(new AttestError(ErrorCode.INVALID_ARGUMENT, '模型请求头无效'));
     }
     return fetch(...request);
   }

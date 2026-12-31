@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { ConformanceEvidence } from './conformanceEvidence.ts';
+import { ConformanceHost } from './conformanceHost.ts';
 
 import { AttestKernel } from '../dist/index.js';
 import { ConformanceBaselineGuard, ConformanceProjection } from '../dist/eval.js';
@@ -75,9 +76,25 @@ class OfficialConformanceRun {
       const evidence = new ConformanceEvidence();
       let url = parsed.url;
       if (url === undefined) {
+        const host = new ConformanceHost();
+        const tools = host.tools(() => kernel?.mcpServe);
+        const samples = new Set(tools.map(tool => tool.definition.name));
         kernel = await AttestKernel.create({
           workspaceRoot: workspace,
-          mcpServe: true,
+          config: {
+            extraTools: tools,
+            approvals: {
+              name: 'conformance-samples', permitsEverything: false,
+              decide: async request => samples.has(request.toolName) ? 'allow' : 'deny',
+            },
+            sandbox: {
+              name: 'conformance-in-memory-only',
+              check: async action => action.kind === 'command' && action.toolInvocation && samples.has(action.target)
+                ? { allowed: true }
+                : { allowed: false, category: 'other', reason: 'Only in-memory conformance samples are enabled' },
+            },
+          },
+          mcpServe: host.ports(),
           receipts: false,
           workbench: false,
         });
@@ -113,6 +130,9 @@ class OfficialConformanceRun {
         }
       }
       const report = ConformanceBaselineGuard.compare(baseline, observation);
+      if (report.ok && !baseline.expectedFailures.length && child.status !== 0) {
+        throw new Error('零差异基线要求官方 CLI 正常退出');
+      }
       const serialized = parsed.updateBaseline ? JSON.stringify(baseline, null, 2) + '\n' : readFileSync(baselinePath, 'utf8');
       const record = evidence.report(observation, report, {
         runner: OfficialConformanceRun.PACKAGE_PATH, capabilities, timeoutMs: parsed.timeoutMs,

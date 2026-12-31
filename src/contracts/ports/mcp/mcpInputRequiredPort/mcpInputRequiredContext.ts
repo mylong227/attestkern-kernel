@@ -20,7 +20,7 @@ export interface McpInputRequiredContext {
   readonly clientCapabilities: McpClientCapabilities;
   /** 是否为 2026-07-28 现代请求（legacy 请求没有每请求能力，实现应回落旧行为）。 */
   readonly modern: boolean;
-  /** 客户端回传的输入回答（仅重试时存在）。 */
+  /** 客户端回传的输入回答。显式允许的无状态输入仅含白名单字段，不能视作审批。 */
   readonly inputResponses?: McpInputResponses | undefined;
   /** 服务端在上一次 `input_required` 中密封的状态（已验签/验期；仅重试时存在）。 */
   readonly state?: Readonly<Record<string, unknown>> | undefined;

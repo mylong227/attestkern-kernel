@@ -95,6 +95,83 @@ const readUntil = async (
   return text;
 };
 
+test('工具进度在同一 POST 返回，保留令牌与请求 ID，无进度时返回 JSON', async () => {
+  let report = true;
+  const server = new McpHttpServer(optionsOf({ tools: { ...tools, execute: async (call, context) => {
+    if (report) {
+      for (const n of [-1, NaN, 0, 0, 2, 1, 6]) context.reportProgress?.(n, 5);
+      context.reportProgress?.(3, Infinity);
+      context.reportProgress?.(4);
+    }
+    return { callId: call.id, ok: true, output: 'finished' };
+  } } }), { host: '127.0.0.1', port: 0 }, testHost);
+  const address = await server.listen();
+  const post = (token: unknown, accept = 'application/json, text/event-stream') => {
+    const body = modern(47, 'tools/call', { name: 'echo' });
+    const params = body['params'] as Record<string, unknown>;
+    Object.assign(params['_meta'] as object, { progressToken: token });
+    return fetch('http://127.0.0.1:' + address.port + '/mcp', {
+      method: 'POST', headers: modernHeaders('tools/call', { 'mcp-name': 'echo', accept }),
+      body: JSON.stringify(body), signal: AbortSignal.timeout(5000),
+    });
+  };
+  try {
+    for (const token of [0, 'p']) {
+      const reply = await post(token);
+      assert.equal(reply.status, 200);
+      assert.match(reply.headers.get('content-type') ?? '', /text\/event-stream/u);
+      const frames = (await reply.text()).split('\n').filter(line => line.startsWith('data:'))
+        .map(line => JSON.parse(line.slice(5)));
+      assert.deepEqual(frames.slice(0, -1).map(frame => frame.params), [
+        { progressToken: token, progress: 0, total: 5 }, { progressToken: token, progress: 2, total: 5 },
+        { progressToken: token, progress: 4 },
+      ]);
+      assert.equal(frames.at(-1).id, 47);
+      assert.equal(frames.at(-1).result.content[0].text, 'finished');
+    }
+    for (const response of [await post({}), await post('p', 'application/json')]) {
+      assert.match(response.headers.get('content-type') ?? '', /application\/json/u);
+      assert.match(await response.text(), /finished/u);
+    }
+    report = false;
+    const reply = await post(1);
+    assert.match(reply.headers.get('content-type') ?? '', /application\/json/u);
+    assert.match(await reply.text(), /finished/u);
+  } finally { await server.close(); }
+});
+
+test('进度流断开时取消工具并丢弃后续写入', async () => {
+  const cancelled = Promise.withResolvers<void>();
+  const limit = AbortSignal.timeout(5000);
+  const server = new McpHttpServer(optionsOf({ tools: { ...tools, execute: async (call, context) => {
+    const signal = context.signal;
+    assert.ok(signal);
+    const stop = AbortSignal.any([signal, limit]);
+    context.reportProgress?.(1);
+    if (!stop.aborted) await new Promise<void>(resolve => stop.addEventListener('abort', () => resolve(), { once: true }));
+    context.reportProgress?.(2);
+    if (signal.aborted) cancelled.resolve();
+    return { callId: call.id, ok: false, error: 'aborted' };
+  } } }), { host: '127.0.0.1', port: 0 }, testHost);
+  const address = await server.listen();
+  try {
+    const body = modern(48, 'tools/call', { name: 'echo' });
+    const params = body['params'] as Record<string, unknown>;
+    Object.assign(params['_meta'] as object, { progressToken: 'cancel' });
+    const response = await fetch('http://127.0.0.1:' + address.port + '/mcp', {
+      method: 'POST', headers: modernHeaders('tools/call', { 'mcp-name': 'echo' }),
+      body: JSON.stringify(body), signal: limit,
+    });
+    assert.ok(response.body);
+    const reader = response.body.getReader();
+    const frame = await reader.read();
+    assert.match(new TextDecoder().decode(frame.value), /notifications\/progress/u);
+    await reader.cancel();
+    await Promise.race([cancelled.promise, new Promise<void>((_, reject) =>
+      limit.addEventListener('abort', () => reject(limit.reason), { once: true }))]);
+  } finally { await server.close(); }
+});
+
 describe('McpHttpServer 路由与错误口径', () => {
   test('GET /health、OPTIONS 预检、未知路径 404', async () => {
     const harness = await new Harness().start();

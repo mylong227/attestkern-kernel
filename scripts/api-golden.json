@@ -806,7 +806,7 @@
         "}"
       ],
       "AttestKernelMcpServeOptions": [
-        "export interface AttestKernelMcpServeOptions {",
+        "export interface AttestKernelMcpServeOptions extends Pick<import('../../../contracts/ports/mcp/mcpServerOptions.ts').McpServerOptions, 'resources' | 'prompts' | 'inputRequired' | 'completions' | 'toolContent'> {",
         "    readonly authorize?: import('../../../contracts/ports/security/httpOperationAuthorizer.ts').HttpOperationAuthorizer | undefined;",
         "    readonly host?: string | undefined;",
         "    readonly port?: number | undefined;",
@@ -2989,6 +2989,7 @@
       ],
       "McpCapabilities": [
         "export interface McpCapabilities {",
+        "    readonly completions?: Readonly<Record<string, never>>;",
         "    readonly tools?: {",
         "        readonly listChanged?: boolean;",
         "    };",
@@ -3028,6 +3029,30 @@
         "    getPrompt(name: string, args?: Record<string, unknown>): Promise<string>;",
         "    ping(): Promise<boolean>;",
         "    close(reason?: string): void;",
+        "}"
+      ],
+      "McpCompletionPort": [
+        "export interface McpCompletionPort {",
+        "    complete(request: {",
+        "        readonly ref: {",
+        "            readonly type: 'ref/prompt';",
+        "            readonly name: string;",
+        "        } | {",
+        "            readonly type: 'ref/resource';",
+        "            readonly uri: string;",
+        "        };",
+        "        readonly argument: {",
+        "            readonly name: string;",
+        "            readonly value: string;",
+        "        };",
+        "        readonly context?: {",
+        "            readonly arguments: Readonly<Record<string, string>>;",
+        "        };",
+        "    }): Promise<{",
+        "        readonly values: readonly string[];",
+        "        readonly total?: number;",
+        "        readonly hasMore?: boolean;",
+        "    }>;",
         "}"
       ],
       "McpConnectionHandle": [
@@ -3079,6 +3104,8 @@
         "export interface McpHttpAssemblyOptions {",
         "    readonly resources?: McpServerOptions['resources'];",
         "    readonly prompts?: McpServerOptions['prompts'];",
+        "    readonly completions?: McpServerOptions['completions'];",
+        "    readonly toolContent?: McpServerOptions['toolContent'];",
         "    readonly http: McpHttpServerConfig;",
         "    readonly sessionId?: string | undefined;",
         "    readonly workspaceRoot: string;",
@@ -3167,6 +3194,7 @@
       "McpInputRequiredPort": [
         "export interface McpInputRequiredPort {",
         "    readonly name: string;",
+        "    statelessInputKeys?(name: string): readonly string[] | undefined;",
         "    evaluate(context: McpInputRequiredContext): Promise<McpInputRequiredDecision>;",
         "}"
       ],
@@ -3214,6 +3242,16 @@
         "    readonly mimeType?: string;",
         "}"
       ],
+      "McpResourceValue": [
+        "export type McpResourceValue = (McpResourceContent & {",
+        "    readonly blob?: never;",
+        "}) | {",
+        "    readonly uri: string;",
+        "    readonly mimeType?: string;",
+        "    readonly blob: string;",
+        "    readonly text?: never;",
+        "};"
+      ],
       "McpRichContent": [
         "export interface McpRichContent {",
         "    readonly type: 'image' | 'audio' | 'resource_link' | 'resource' | 'unknown';",
@@ -3224,7 +3262,7 @@
       "McpServer": [
         "export declare class McpServer {",
         "    constructor(options: McpServerOptions);",
-        "    handle(message: RpcMessage): Promise<void>;",
+        "    handle(message: RpcMessage, stream?: Pick<McpServerOptions['context'], 'signal' | 'reportProgress'>): Promise<void>;",
         "    close(): void;",
         "    notifyToolsChanged(): number;",
         "    notifyPromptsChanged(): number;",
@@ -3245,6 +3283,16 @@
         "    readonly auth?: McpAuthConfig;",
         "}"
       ],
+      "McpServerContent": [
+        "export type McpServerContent = McpTextContent | {",
+        "    readonly type: 'image' | 'audio';",
+        "    readonly data: string;",
+        "    readonly mimeType: string;",
+        "} | {",
+        "    readonly type: 'resource';",
+        "    readonly resource: McpResourceValue;",
+        "};"
+      ],
       "McpServerInfo": [
         "export interface McpServerInfo {",
         "    readonly name: string;",
@@ -3261,6 +3309,8 @@
         "    readonly gate?: ToolGatePort | undefined;",
         "    readonly resources?: ResourcePort | undefined;",
         "    readonly prompts?: PromptPort | undefined;",
+        "    readonly completions?: McpCompletionPort | undefined;",
+        "    readonly toolContent?: ((call: ToolCall, result: ToolResult) => readonly McpServerContent[] | undefined) | undefined;",
         "    readonly skills?: SkillRegistryPort | undefined;",
         "    readonly tasks?: McpTaskPort | undefined;",
         "    readonly cta?: McpCtaPort | undefined;",
@@ -4042,7 +4092,11 @@
         "export interface PromptPort {",
         "    readonly name: string;",
         "    list(): Promise<readonly McpPromptDescriptor[]>;",
-        "    get(name: string, args: Record<string, unknown>): Promise<string>;",
+        "    readonly inputRequired?: McpInputRequiredPort;",
+        "    get(name: string, args: Record<string, unknown>): Promise<string | readonly {",
+        "        readonly role: 'user' | 'assistant';",
+        "        readonly content: McpServerContent;",
+        "    }[]>;",
         "}"
       ],
       "ProviderAdapterId": [
@@ -4422,7 +4476,7 @@
         "export interface ResourcePort {",
         "    readonly name: string;",
         "    list(): Promise<readonly McpResourceDescriptor[]>;",
-        "    read(uri: string): Promise<McpResourceContent>;",
+        "    read(uri: string): Promise<McpResourceValue | undefined>;",
         "    templates?(): Promise<readonly McpResourceTemplate[]>;",
         "}"
       ],
@@ -5505,6 +5559,7 @@
         "    readonly workspaceRoot: string;",
         "    readonly environment?: Readonly<Record<string, string>> | undefined;",
         "    readonly signal?: AbortSignal | undefined;",
+        "    readonly reportProgress?: ((progress: number, total?: number) => void) | undefined;",
         "    readonly delegation?: DelegationToken | undefined;",
         "    readonly delegationSigner?: AgentIdentityPort | undefined;",
         "    readonly delegationUsage?: DelegationUsage | undefined;",
@@ -6765,7 +6820,7 @@
         "}"
       ],
       "AttestKernelMcpServeOptions": [
-        "export interface AttestKernelMcpServeOptions {",
+        "export interface AttestKernelMcpServeOptions extends Pick<import('../../../contracts/ports/mcp/mcpServerOptions.ts').McpServerOptions, 'resources' | 'prompts' | 'inputRequired' | 'completions' | 'toolContent'> {",
         "    readonly authorize?: import('../../../contracts/ports/security/httpOperationAuthorizer.ts').HttpOperationAuthorizer | undefined;",
         "    readonly host?: string | undefined;",
         "    readonly port?: number | undefined;",
@@ -8801,6 +8856,7 @@
       ],
       "McpCapabilities": [
         "export interface McpCapabilities {",
+        "    readonly completions?: Readonly<Record<string, never>>;",
         "    readonly tools?: {",
         "        readonly listChanged?: boolean;",
         "    };",
@@ -8840,6 +8896,30 @@
         "    getPrompt(name: string, args?: Record<string, unknown>): Promise<string>;",
         "    ping(): Promise<boolean>;",
         "    close(reason?: string): void;",
+        "}"
+      ],
+      "McpCompletionPort": [
+        "export interface McpCompletionPort {",
+        "    complete(request: {",
+        "        readonly ref: {",
+        "            readonly type: 'ref/prompt';",
+        "            readonly name: string;",
+        "        } | {",
+        "            readonly type: 'ref/resource';",
+        "            readonly uri: string;",
+        "        };",
+        "        readonly argument: {",
+        "            readonly name: string;",
+        "            readonly value: string;",
+        "        };",
+        "        readonly context?: {",
+        "            readonly arguments: Readonly<Record<string, string>>;",
+        "        };",
+        "    }): Promise<{",
+        "        readonly values: readonly string[];",
+        "        readonly total?: number;",
+        "        readonly hasMore?: boolean;",
+        "    }>;",
         "}"
       ],
       "McpConnectionHandle": [
@@ -8891,6 +8971,8 @@
         "export interface McpHttpAssemblyOptions {",
         "    readonly resources?: McpServerOptions['resources'];",
         "    readonly prompts?: McpServerOptions['prompts'];",
+        "    readonly completions?: McpServerOptions['completions'];",
+        "    readonly toolContent?: McpServerOptions['toolContent'];",
         "    readonly http: McpHttpServerConfig;",
         "    readonly sessionId?: string | undefined;",
         "    readonly workspaceRoot: string;",
@@ -8979,6 +9061,7 @@
       "McpInputRequiredPort": [
         "export interface McpInputRequiredPort {",
         "    readonly name: string;",
+        "    statelessInputKeys?(name: string): readonly string[] | undefined;",
         "    evaluate(context: McpInputRequiredContext): Promise<McpInputRequiredDecision>;",
         "}"
       ],
@@ -9026,6 +9109,16 @@
         "    readonly mimeType?: string;",
         "}"
       ],
+      "McpResourceValue": [
+        "export type McpResourceValue = (McpResourceContent & {",
+        "    readonly blob?: never;",
+        "}) | {",
+        "    readonly uri: string;",
+        "    readonly mimeType?: string;",
+        "    readonly blob: string;",
+        "    readonly text?: never;",
+        "};"
+      ],
       "McpRichContent": [
         "export interface McpRichContent {",
         "    readonly type: 'image' | 'audio' | 'resource_link' | 'resource' | 'unknown';",
@@ -9036,7 +9129,7 @@
       "McpServer": [
         "export declare class McpServer {",
         "    constructor(options: McpServerOptions);",
-        "    handle(message: RpcMessage): Promise<void>;",
+        "    handle(message: RpcMessage, stream?: Pick<McpServerOptions['context'], 'signal' | 'reportProgress'>): Promise<void>;",
         "    close(): void;",
         "    notifyToolsChanged(): number;",
         "    notifyPromptsChanged(): number;",
@@ -9057,6 +9150,16 @@
         "    readonly auth?: McpAuthConfig;",
         "}"
       ],
+      "McpServerContent": [
+        "export type McpServerContent = McpTextContent | {",
+        "    readonly type: 'image' | 'audio';",
+        "    readonly data: string;",
+        "    readonly mimeType: string;",
+        "} | {",
+        "    readonly type: 'resource';",
+        "    readonly resource: McpResourceValue;",
+        "};"
+      ],
       "McpServerInfo": [
         "export interface McpServerInfo {",
         "    readonly name: string;",
@@ -9073,6 +9176,8 @@
         "    readonly gate?: ToolGatePort | undefined;",
         "    readonly resources?: ResourcePort | undefined;",
         "    readonly prompts?: PromptPort | undefined;",
+        "    readonly completions?: McpCompletionPort | undefined;",
+        "    readonly toolContent?: ((call: ToolCall, result: ToolResult) => readonly McpServerContent[] | undefined) | undefined;",
         "    readonly skills?: SkillRegistryPort | undefined;",
         "    readonly tasks?: McpTaskPort | undefined;",
         "    readonly cta?: McpCtaPort | undefined;",
@@ -9774,7 +9879,11 @@
         "export interface PromptPort {",
         "    readonly name: string;",
         "    list(): Promise<readonly McpPromptDescriptor[]>;",
-        "    get(name: string, args: Record<string, unknown>): Promise<string>;",
+        "    readonly inputRequired?: McpInputRequiredPort;",
+        "    get(name: string, args: Record<string, unknown>): Promise<string | readonly {",
+        "        readonly role: 'user' | 'assistant';",
+        "        readonly content: McpServerContent;",
+        "    }[]>;",
         "}"
       ],
       "ProviderAdapterId": [
@@ -10128,7 +10237,7 @@
         "export interface ResourcePort {",
         "    readonly name: string;",
         "    list(): Promise<readonly McpResourceDescriptor[]>;",
-        "    read(uri: string): Promise<McpResourceContent>;",
+        "    read(uri: string): Promise<McpResourceValue | undefined>;",
         "    templates?(): Promise<readonly McpResourceTemplate[]>;",
         "}"
       ],
@@ -11253,6 +11362,7 @@
         "    readonly workspaceRoot: string;",
         "    readonly environment?: Readonly<Record<string, string>> | undefined;",
         "    readonly signal?: AbortSignal | undefined;",
+        "    readonly reportProgress?: ((progress: number, total?: number) => void) | undefined;",
         "    readonly delegation?: DelegationToken | undefined;",
         "    readonly delegationSigner?: AgentIdentityPort | undefined;",
         "    readonly delegationUsage?: DelegationUsage | undefined;",
@@ -12576,6 +12686,7 @@
         "    readonly workspaceRoot: string;",
         "    readonly environment?: Readonly<Record<string, string>> | undefined;",
         "    readonly signal?: AbortSignal | undefined;",
+        "    readonly reportProgress?: ((progress: number, total?: number) => void) | undefined;",
         "    readonly delegation?: DelegationToken | undefined;",
         "    readonly delegationSigner?: AgentIdentityPort | undefined;",
         "    readonly delegationUsage?: DelegationUsage | undefined;",
@@ -18177,6 +18288,7 @@
       ],
       "McpCapabilities": [
         "export interface McpCapabilities {",
+        "    readonly completions?: Readonly<Record<string, never>>;",
         "    readonly tools?: {",
         "        readonly listChanged?: boolean;",
         "    };",
@@ -18216,6 +18328,30 @@
         "    getPrompt(name: string, args?: Record<string, unknown>): Promise<string>;",
         "    ping(): Promise<boolean>;",
         "    close(reason?: string): void;",
+        "}"
+      ],
+      "McpCompletionPort": [
+        "export interface McpCompletionPort {",
+        "    complete(request: {",
+        "        readonly ref: {",
+        "            readonly type: 'ref/prompt';",
+        "            readonly name: string;",
+        "        } | {",
+        "            readonly type: 'ref/resource';",
+        "            readonly uri: string;",
+        "        };",
+        "        readonly argument: {",
+        "            readonly name: string;",
+        "            readonly value: string;",
+        "        };",
+        "        readonly context?: {",
+        "            readonly arguments: Readonly<Record<string, string>>;",
+        "        };",
+        "    }): Promise<{",
+        "        readonly values: readonly string[];",
+        "        readonly total?: number;",
+        "        readonly hasMore?: boolean;",
+        "    }>;",
         "}"
       ],
       "McpCompositeInputHandler": [
@@ -18274,6 +18410,8 @@
         "export interface McpHttpAssemblyOptions {",
         "    readonly resources?: McpServerOptions['resources'];",
         "    readonly prompts?: McpServerOptions['prompts'];",
+        "    readonly completions?: McpServerOptions['completions'];",
+        "    readonly toolContent?: McpServerOptions['toolContent'];",
         "    readonly http: McpHttpServerConfig;",
         "    readonly sessionId?: string | undefined;",
         "    readonly workspaceRoot: string;",
@@ -18376,6 +18514,7 @@
       "McpInputRequiredPort": [
         "export interface McpInputRequiredPort {",
         "    readonly name: string;",
+        "    statelessInputKeys?(name: string): readonly string[] | undefined;",
         "    evaluate(context: McpInputRequiredContext): Promise<McpInputRequiredDecision>;",
         "}"
       ],
@@ -18455,6 +18594,7 @@
         "    const METHOD_RESOURCES_TEMPLATES_LIST = \"resources/templates/list\";",
         "    const METHOD_PROMPTS_LIST = \"prompts/list\";",
         "    const METHOD_PROMPTS_GET = \"prompts/get\";",
+        "    const METHOD_COMPLETION_COMPLETE = \"completion/complete\";",
         "    const METHOD_SKILLS_LIST = \"skills/list\";",
         "    const METHOD_SKILLS_GET = \"skills/get\";",
         "    const EXTENSION_SKILLS = \"io.modelcontextprotocol/skills\";",
@@ -18521,6 +18661,16 @@
         "    readonly mimeType?: string;",
         "}"
       ],
+      "McpResourceValue": [
+        "export type McpResourceValue = (McpResourceContent & {",
+        "    readonly blob?: never;",
+        "}) | {",
+        "    readonly uri: string;",
+        "    readonly mimeType?: string;",
+        "    readonly blob: string;",
+        "    readonly text?: never;",
+        "};"
+      ],
       "McpRichContent": [
         "export interface McpRichContent {",
         "    readonly type: 'image' | 'audio' | 'resource_link' | 'resource' | 'unknown';",
@@ -18576,7 +18726,7 @@
       "McpServer": [
         "export declare class McpServer {",
         "    constructor(options: McpServerOptions);",
-        "    handle(message: RpcMessage): Promise<void>;",
+        "    handle(message: RpcMessage, stream?: Pick<McpServerOptions['context'], 'signal' | 'reportProgress'>): Promise<void>;",
         "    close(): void;",
         "    notifyToolsChanged(): number;",
         "    notifyPromptsChanged(): number;",
@@ -18596,6 +18746,16 @@
         "    readonly headers?: Record<string, string>;",
         "    readonly auth?: McpAuthConfig;",
         "}"
+      ],
+      "McpServerContent": [
+        "export type McpServerContent = McpTextContent | {",
+        "    readonly type: 'image' | 'audio';",
+        "    readonly data: string;",
+        "    readonly mimeType: string;",
+        "} | {",
+        "    readonly type: 'resource';",
+        "    readonly resource: McpResourceValue;",
+        "};"
       ],
       "McpServeResult": [
         "export interface McpServeResult {",
@@ -18620,6 +18780,8 @@
         "    readonly gate?: ToolGatePort | undefined;",
         "    readonly resources?: ResourcePort | undefined;",
         "    readonly prompts?: PromptPort | undefined;",
+        "    readonly completions?: McpCompletionPort | undefined;",
+        "    readonly toolContent?: ((call: ToolCall, result: ToolResult) => readonly McpServerContent[] | undefined) | undefined;",
         "    readonly skills?: SkillRegistryPort | undefined;",
         "    readonly tasks?: McpTaskPort | undefined;",
         "    readonly cta?: McpCtaPort | undefined;",
@@ -19109,6 +19271,7 @@
         "    readonly clientCapabilities: McpClientCapabilities;",
         "    readonly trace?: McpTraceCarrier | undefined;",
         "    readonly signal?: AbortSignal | undefined;",
+        "    readonly reportProgress?: import('../../../contracts/ports/tool/tool/toolContext.ts').ToolContext['reportProgress'];",
         "}"
       ],
       "PathSuggestionPort": [
@@ -19358,7 +19521,11 @@
         "export interface PromptPort {",
         "    readonly name: string;",
         "    list(): Promise<readonly McpPromptDescriptor[]>;",
-        "    get(name: string, args: Record<string, unknown>): Promise<string>;",
+        "    readonly inputRequired?: McpInputRequiredPort;",
+        "    get(name: string, args: Record<string, unknown>): Promise<string | readonly {",
+        "        readonly role: 'user' | 'assistant';",
+        "        readonly content: McpServerContent;",
+        "    }[]>;",
         "}"
       ],
       "ProviderAdapterId": [
@@ -19562,7 +19729,7 @@
         "export interface ResourcePort {",
         "    readonly name: string;",
         "    list(): Promise<readonly McpResourceDescriptor[]>;",
-        "    read(uri: string): Promise<McpResourceContent>;",
+        "    read(uri: string): Promise<McpResourceValue | undefined>;",
         "    templates?(): Promise<readonly McpResourceTemplate[]>;",
         "}"
       ],
@@ -20352,6 +20519,7 @@
         "    readonly workspaceRoot: string;",
         "    readonly environment?: Readonly<Record<string, string>> | undefined;",
         "    readonly signal?: AbortSignal | undefined;",
+        "    readonly reportProgress?: ((progress: number, total?: number) => void) | undefined;",
         "    readonly delegation?: DelegationToken | undefined;",
         "    readonly delegationSigner?: AgentIdentityPort | undefined;",
         "    readonly delegationUsage?: DelegationUsage | undefined;",

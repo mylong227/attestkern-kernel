@@ -36,7 +36,7 @@ class ProtocolReport {
   private checkRows(record: Receipt): string[] {
     const baseline = JSON.parse(readFileSync('defaults/conformance-baseline.json', 'utf8')) as ConformanceBaseline;
     const ids = Object.keys(protocolFailures).sort();
-    if (JSON.stringify(ids) !== JSON.stringify([...baseline.expectedFailures].sort())) throw new Error('归因与预期集合不符');
+    if (baseline.expectedFailures.length || record.cliStatus !== 0) throw new Error('本地验收要求零预期失败且官方 CLI 成功');
     const folders = readdirSync(this.directory);
     const checked: Receipt['rows'] = [];
     for (const [scenario, required] of Object.entries(baseline.requiredChecks!).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
@@ -48,10 +48,7 @@ class ProtocolReport {
       for (const [index, { id, status, errorMessage }] of raw.entries()) {
         checked.push({ id, status, position: index + 1, scenario });
         if (status !== 'INFO' && status !== 'SKIPPED') scored.push(id);
-        if (status === 'FAILURE' || status === 'WARNING') {
-          const reason = protocolFailures[id];
-          if (!reason || reason[5] !== status || !errorMessage?.startsWith(reason[6])) throw new Error('须复核诊断 ' + id);
-        }
+        if (status === 'FAILURE' || status === 'WARNING') throw new Error('须复核诊断 ' + id + ' ' + errorMessage);
       }
       if (JSON.stringify(scored.sort()) !== JSON.stringify(required)) throw new Error('计分项漂移 ' + scenario);
     }
@@ -62,6 +59,9 @@ class ProtocolReport {
     const recomputed = ConformanceProjection.project(checked, record.requirementSet, record.requirementsHash);
     const report = ConformanceBaselineGuard.compare(baseline, recomputed);
     if (!report.ok || JSON.stringify(record.results) !== JSON.stringify(recomputed.results)) throw new Error('计分不符');
+    for (const id of ids) {
+      if (recomputed.results[id] !== true) throw new Error('历史差异缺少通过证据 ' + id);
+    }
     return ids;
   }
 
@@ -89,7 +89,7 @@ class ProtocolReport {
   public render(): string {
     const record = JSON.parse(readFileSync(join(this.directory, 'evidence.json'), 'utf8')) as Receipt;
     this.identity(record);
-    const failures = this.checkRows(record);
+    const resolved = this.checkRows(record);
     const results = this.tests();
     this.identity(record);
     const lines = [
@@ -98,12 +98,13 @@ class ProtocolReport {
       '## 本次运行', '',
       '- 基础提交 ' + record.revision + '。包含该提交之后待提交的工作树改动，以输入与运行产物摘要区分。',
       '- Node ' + record.node + '，' + record.npm + '，本机运行器 @modelcontextprotocol/conformance ' + record.runner +
-        '。原基线说明保留首次生成版本 0.2.0-alpha.12。',
+        '。本轮保留原计分项并纳入新增条件检查。',
       '- 要求集 ' + record.requirementSet + '，SHA-256 ' + record.requirementsHash + '。',
       '- 构建输入 SHA-256 ' + record.inputs + '，运行产物 SHA-256 ' + record.runtime + '。',
       '- 本地 mcpServe 开启，receipts 与 workbench 关闭。server/discover 能力键 ' +
         record.server.capabilities?.join('、') + '。场景超时 ' + record.timeoutMs + ' ms。官方 CLI 退出码 ' + record.cliStatus +
-        '，仓库基线核对通过。', '',
+        '，仓库基线核对通过。',
+      '- 运行器显式安装[内存样例](../scripts/conformanceHost.ts)，只授权这些测试工具。默认宿主仍按实际接入的端口声明能力，未注册测试工具。', '',
       '## 逐方法兼容表', '',
       '表中每行只对应指定方向、入口和后端条件。通过表示关联断言成立，拒绝类断言也可能通过。RPC 夹具不证明外部产品互通。未验证行不作成功统计。', '',
       '| 协议 | 方向与传输 | 方法或事件 | 支持范围 | 开启条件或缺口 | 响应与拒绝 | 取消与结束 | 处理入口 | 实测 |',
@@ -132,13 +133,13 @@ class ProtocolReport {
       '只计要求文件 server 清单的 ' + new Set(rows.map(item => item.scenario)).size + ' 个场景。' +
       rows.length + ' 条原始记录中 ' + ['SUCCESS', 'FAILURE', 'WARNING', 'INFO', 'SKIPPED'].map(s => s + ' ' + tally(s)).join('，') +
       '。排除 INFO 与 SKIPPED，同一 ID 的任一次失败或警告均覆盖成功。独立计分 ' + Object.keys(record.results).length +
-      ' 项，其中成功 ' + passed + '，已知失败 ' + failures.length + '。这组数字不能换算为方法支持率。', '',
+      ' 项，其中成功 ' + passed + '，未通过 ' + (Object.keys(record.results).length - passed) + '。这组数字不能换算为方法支持率。', '',
       '### 逐项归因', '',
-      '位置为场景文件 checks.json 中从 1 开始的序号。缺少诊断工具时，工具注册之外的行为仍待验证。', '',
-      '| 检查 ID | 位置 | 触发请求 | 所需条件 | 期望 | 本次差异 | 决定 |', '|---|---|---|---|---|---|---|');
-    for (const id of failures) {
+      '下表复核历史差异 ' + resolved.length + ' 项。位置为本次 checks.json 中从 1 开始的序号，历史现象仅说明原失败原因。', '',
+      '| 检查 ID | 位置 | 触发请求 | 所需条件 | 期望 | 历史现象 | 本次结果 |', '|---|---|---|---|---|---|---|');
+    for (const id of resolved) {
       const matches = rows.filter(row => row.id === id).map(row => row.scenario + ' #' + row.position);
-      lines.push('| ' + [id, matches.join('、'), ...protocolFailures[id].slice(0, 5)].join(' | ') + ' |');
+      lines.push('| ' + [id, matches.join('、'), ...protocolFailures[id].slice(0, 4), '通过'].join(' | ') + ' |');
     }
     lines.push('', '### 原始记录索引', '', '| 场景 | 序号 | ID | 状态 |', '|---|---:|---|---|');
     for (const row of rows) lines.push('| ' + [row.scenario, row.position, row.id, row.status].join(' | ') + ' |');

@@ -14,6 +14,8 @@ import type { McpTaskRecord } from '../../contracts/ports/mcp/mcpTaskPort.ts';
 import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
 import { McpCachePolicy } from './mcpCachePolicy.ts';
+import { McpCompletionService } from './mcpCompletionService.ts';
+import { McpServerPayload } from './mcpServerPayload.ts';
 import { McpError } from './mcpError.ts';
 import { McpInputRequiredService } from './mcpInputRequiredService.ts';
 import type { McpRequestHandler } from "./mcpMethodService/mcpRequestHandler.ts";
@@ -40,6 +42,7 @@ export class McpMethodService {
   private readonly cache: McpCachePolicy;
   /** MRTR 服务（tools/call 的 input_required 往返）。 */
   private readonly input: McpInputRequiredService;
+  private readonly promptInput?: McpInputRequiredService;
   /** Skills 扩展处理器。 */
   private readonly skills: McpSkillService;
   /** 工具调用裁决/执行观察者（旁路审计；未注入时零开销）。 */
@@ -55,6 +58,11 @@ export class McpMethodService {
     this.serverInfo = serverInfo;
     this.cache = cache;
     this.input = new McpInputRequiredService(options, serverInfo);
+    if (options.prompts?.inputRequired) {
+      this.promptInput = new McpInputRequiredService(
+        { ...options, inputRequired: options.prompts.inputRequired }, serverInfo, McpProtocol.METHOD_PROMPTS_GET,
+      );
+    }
     this.skills = new McpSkillService(options.skills);
     this.observations = new McpToolObservationNotifier(options.toolObserver, options.context.sessionId, options.host.log);
     this.registerHandlers();
@@ -96,7 +104,12 @@ export class McpMethodService {
       this.listResourceTemplates(),
     );
     this.handlers.set(McpProtocol.METHOD_PROMPTS_LIST, async () => this.listPrompts());
-    this.handlers.set(McpProtocol.METHOD_PROMPTS_GET, (params) => this.getPrompt(params));
+    this.handlers.set(McpProtocol.METHOD_PROMPTS_GET, (params, context) => this.getPrompt(params, context));
+    if (this.options.completions) {
+      const service = new McpCompletionService(this.options.completions);
+      this.handlers.set(McpProtocol.METHOD_COMPLETION_COMPLETE, async params =>
+        McpServerPayload.bounded(await service.complete(params), McpMethodService.MAX_RESULT_BYTES));
+    }
     if (this.options.skills !== undefined) {
       this.handlers.set(McpProtocol.METHOD_SKILLS_LIST, async () => this.skills.list());
       this.handlers.set(McpProtocol.METHOD_SKILLS_GET, async (params) => this.skills.get(params));
@@ -223,6 +236,13 @@ export class McpMethodService {
       ? `${McpToolObservationNotifier.truncateUtf8(result.output, McpMethodService.MAX_RESULT_BYTES)}\n…[结果超过 ${String(McpMethodService.MAX_RESULT_BYTES)} 字节，已截断]`
       : result.output;
     this.observations.execution(call, result, output);
+    if (result.ok && result.error === undefined && this.options.toolContent) {
+      const content = this.options.toolContent(call, { ...result, output });
+      if (content) {
+        const blocks = content.map(block => McpServerPayload.content(block));
+        return McpServerPayload.bounded({ content: blocks, isError: false }, McpMethodService.MAX_RESULT_BYTES);
+      }
+    }
     return mcpProtocol.toolResult(output, result.error);
   }
 
@@ -237,10 +257,10 @@ export class McpMethodService {
    */
   private callContextOf(context: ParsedMcpRequestContext): ToolContext {
     const perCall = context.signal;
-    if (perCall === undefined) return this.options.context;
+    if (perCall === undefined && !context.reportProgress) return this.options.context;
     const base = this.options.context.signal;
-    const signal = base === undefined ? perCall : AbortSignal.any([base, perCall]);
-    return { ...this.options.context, signal };
+    const signal = base && perCall ? AbortSignal.any([base, perCall]) : perCall ?? base;
+    return { ...this.options.context, signal, ...(context.reportProgress && { reportProgress: context.reportProgress }) };
   }
 
   /**
@@ -258,15 +278,14 @@ export class McpMethodService {
   }
 
   /**
-   * 列举资源（未配置后端返回空列表，符合协议）。
-   * @returns `{resources, nextCursor}`。
+   * 列举资源，末页省略可选的字符串游标。
    */
   private async listResources(): Promise<unknown> {
     if (this.options.resources === undefined) {
       throw new McpError(McpProtocol.ERROR_METHOD_NOT_FOUND, `MCP 服务端未声明 resources 能力`);
     }
     const items = await this.options.resources.list();
-    return { resources: items, nextCursor: null };
+    return { resources: items };
   }
 
   /**
@@ -284,15 +303,8 @@ export class McpMethodService {
       throw new McpError(McpProtocol.ERROR_METHOD_NOT_FOUND, `MCP 服务端未声明 resources 能力`);
     }
     const content = await backend.read(uri);
-    return {
-      contents: [
-        {
-          uri: content.uri,
-          ...(content.mimeType !== undefined ? { mimeType: content.mimeType } : {}),
-          text: content.text,
-        },
-      ],
-    };
+    if (content === undefined) throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, '资源不存在', { uri });
+    return McpServerPayload.bounded({ contents: [McpServerPayload.resource(content)] }, McpMethodService.MAX_RESULT_BYTES);
   }
 
   /**
@@ -310,15 +322,14 @@ export class McpMethodService {
   }
 
   /**
-   * 列举提示模板（未配置后端返回空列表）。
-   * @returns `{prompts, nextCursor}`。
+   * 列举提示模板，末页省略可选的字符串游标。
    */
   private async listPrompts(): Promise<unknown> {
     if (this.options.prompts === undefined) {
       throw new McpError(McpProtocol.ERROR_METHOD_NOT_FOUND, `MCP 服务端未声明 prompts 能力`);
     }
     const items = await this.options.prompts.list();
-    return { prompts: items, nextCursor: null };
+    return { prompts: items };
   }
 
   /**
@@ -326,7 +337,7 @@ export class McpMethodService {
    * @param params 参数。
    * @returns `{description, messages}`。
    */
-  private async getPrompt(params: Record<string, unknown>): Promise<unknown> {
+  private async getPrompt(params: Record<string, unknown>, context: ParsedMcpRequestContext): Promise<unknown> {
     const name = params['name'];
     if (typeof name !== 'string' || name === '') {
       throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, `prompts/get 缺少 name`);
@@ -335,8 +346,17 @@ export class McpMethodService {
     if (backend === undefined) {
       throw new McpError(McpProtocol.ERROR_METHOD_NOT_FOUND, `MCP 服务端未声明 prompts 能力`);
     }
-    const text = await backend.get(name, McpMethodService.argumentsOf(params));
-    return { description: name, messages: [{ role: 'user', content: { type: 'text', text } }] };
+    const args = McpMethodService.argumentsOf(params);
+    if (this.promptInput) {
+      const call = { id: this.options.host.ids.next('mcp'), name, arguments: args };
+      const decision = await this.promptInput.decide(call, params, context);
+      if (decision.kind === 'input_required') return this.promptInput.resultOf(decision, call);
+      if (decision.kind === 'deny' || (decision.kind === 'respond' && decision.isError)) {
+        throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, '提示模板输入被拒绝');
+      }
+      if (decision.kind === 'respond') return McpServerPayload.prompt(name, decision.output, McpMethodService.MAX_RESULT_BYTES);
+    }
+    return McpServerPayload.prompt(name, await backend.get(name, args), McpMethodService.MAX_RESULT_BYTES);
   }
 
   /**
@@ -459,8 +479,9 @@ export class McpMethodService {
    * 会以为宿主有资源/提示可挖）。工具恒声明（内置工具集永远存在）；resources/prompts 只在
    * 后端端口注入时声明（「工具不存在优于工具撒谎」同型口径；SDK 嵌入方注入后自动恢复声明）。
    */
-    private static capabilitiesOf = (options: McpServerOptions): McpCapabilities => ({
+  private static capabilitiesOf = (options: McpServerOptions): McpCapabilities => ({
     tools: { listChanged: true },
+    ...(options.completions ? { completions: {} } : {}),
     // 2026-11-04（盘点 [MAJOR] capability 谎报修正，m6-mcp-capability-honest）：
     // `resources.subscribe` 是 2025-11-25 版的字段，本仓从未实现 resources/subscribe 处理器；
     // 2026-07-28 版的订阅走 subscriptions/listen（mcpHttpServer 已实现，独立于 resources capability）。
