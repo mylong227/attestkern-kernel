@@ -4,7 +4,7 @@
  * 端口全部为桩（不读盘、不起子进程）；覆盖参数归一、可选字段、成功/失败/异常三条路径。
  */
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 
 import { RecallTool } from '../../../../src/kernel/adapters/tool/memory/recallTool.ts';
 import { DelegateTool } from '../../../../src/kernel/autonomy/tools/workflow/delegateTool.ts';
@@ -93,26 +93,32 @@ test('recall：缺省 limit=5；非法值回落默认；显式值夹到 [1, 50]'
 });
 
 test('recall：命中字段（topic/text/importance）与可选 trust/expiresAt 如实回传', async () => {
-  const memory = new StubMemory([
-    fact({ id: 'a', trust: 'untrusted', expiresAt: '2027-01-01T00:00:00.000Z' }),
-    fact({ id: 'b', text: '第二条', topic: undefined, importance: 2 }),
-  ]);
-  const tool = new RecallTool(memory);
-  const result = await tool.handle(call('recall', { query: '约定' }), context);
-  assert.equal(result.ok, true);
-  assert.deepEqual(JSON.parse(String(result.output)), {
-    count: 2,
-    results: [
-      {
-        topic: 'convention',
-        text: '项目约定用 pnpm',
-        importance: 4,
-        trust: 'untrusted',
-        expiresAt: '2027-01-01T00:00:00.000Z',
-      },
-      { text: '第二条', importance: 2 },
-    ],
-  });
+  // 过期过滤按真实时钟进行：固定系统时间，夹具里的 expiresAt 到期后本用例不能变成时间炸弹。
+  vi.useFakeTimers({ now: new Date('2026-06-01T00:00:00.000Z') });
+  try {
+    const memory = new StubMemory([
+      fact({ id: 'a', trust: 'untrusted', expiresAt: '2027-01-01T00:00:00.000Z' }),
+      fact({ id: 'b', text: '第二条', topic: undefined, importance: 2 }),
+    ]);
+    const tool = new RecallTool(memory);
+    const result = await tool.handle(call('recall', { query: '约定' }), context);
+    assert.equal(result.ok, true);
+    assert.deepEqual(JSON.parse(String(result.output)), {
+      count: 2,
+      results: [
+        {
+          topic: 'convention',
+          text: '项目约定用 pnpm',
+          importance: 4,
+          trust: 'untrusted',
+          expiresAt: '2027-01-01T00:00:00.000Z',
+        },
+        { text: '第二条', importance: 2 },
+      ],
+    });
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('delegate：定义 worker/task 必填；成功输出加 worker 前缀', async () => {
