@@ -53,7 +53,7 @@ try {
 | 位置 | 责任和边界 |
 |---|---|
 | [attestKernel.ts](../../../src/kernel/bootstrap/attestKernel.ts) | 仅扩展 create 的重载及结果选择。将原对象签名放在重载列表最后，保留既有 Parameters、ReturnType 的推导。启动只走一次原装配器 |
-| [attestKernelAssembler.ts](../../../src/kernel/bootstrap/attestKernelAssembler.ts) 与 [配置入口](../../../src/kernel/bootstrap/attestConfigInput.ts) | 继续负责模型、环境快照、策略、存储、启动失败回收。字符串选择不直接读取环境，不创建第二份默认值 |
+| [attestKernelAssembler.ts](../../../src/kernel/bootstrap/attestKernelAssembler.ts) 与 [配置入口](../../../src/kernel/bootstrap/attestConfigInput.ts) | 继续负责模型、环境快照、策略、存储、启动失败回收。字符串与任务选项先经 [TaskSetup](../../../src/kernel/bootstrap/taskSetup.ts) 校验并映射为原输入，不直接读取环境，不创建第二份默认值 |
 | [任务契约](../../../src/kernel/bootstrap/attestKernelTasks.ts)、[任务执行与绑定](../../../src/kernel/bootstrap/kernelTaskRunner.ts)、[任务输入](../../../src/contracts/ports/runtime/agent/taskInput.ts) | 把命名参数映射到已有执行链。只给出 runTask、resume、resumeSuspended、cancel、capabilities、close。不发布新根名称或暴露原实例引用 |
 | [签证收尾](../../../src/kernel/bootstrap/kernelCertificates.ts) | 从原入口移出同一份签发逻辑，新旧调用共用提交校验、会话锁、落盘和关停计数。保留手动导出复用事件快照的语义 |
 | [组合代理](../../../src/kernel/composition/agent.ts)、[核心代理](../../../src/kernel/core/agent.ts)、[会话运行时](../../../src/kernel/core/agentSessionRuntime.ts) | 调用级取消必须绑定当前执行持有的取消令牌。争用失败者不能取消已持有会话的任务。复用原会话编号、预留、锁和释放逻辑 |
@@ -65,12 +65,12 @@ try {
 ```text
 应用只导入 AttestKernel
 └─ create
-   ├─ 传字符串 → AttestConfigInput.fromShortcut → 检查模型名与两个宿主选项
-   └─ 无参或对象 → 沿用原始输入
+   ├─ 字符串或带任务专用字段的对象 → TaskSetup 校验任务键、冲突与互斥 → 映射为原 AttestKernelInput
+   └─ 无参或只含旧字段的对象 → 沿用原始输入
       ↓ 两条路径都只装配一次
-   AttestKernelAssembler.assemble → 构造内部实例，启动失败由装配层回收
-   ├─ 无参或对象 → 返回完整实例，保留原有参数顺序
-   └─ 字符串 → KernelTaskRunner.bind → 只返回六个绑定操作
+   AttestKernelAssembler.assemble → 构造内部实例，启动失败由装配层回收；任务路径按需打开自有存储
+   ├─ 无参或旧对象 → 返回完整实例，保留原有参数顺序
+   └─ 任务路径 → KernelTaskRunner.bind → 只返回六个绑定操作，结果经 TaskResult 投影
       ├─ runTask / resume → 检查关闭状态与验证占用 → Agent → 预留会话
       │  ├─ 绑定本轮信号 → 获取执行锁 → 检查历史 → 执行 → 存档
       │  └─ 所有出口释放预留与监听，完成时按原有配置处理签证
@@ -145,7 +145,7 @@ try {
 | [选项](../../../src/kernel/bootstrap/attestKernelTypes/attestTaskOptions.ts)、[对象签名](../../../src/kernel/bootstrap/attestKernelTypes/attestTaskSettings.ts)、[解析](../../../src/kernel/bootstrap/taskSetup.ts) | 区分旧字段和新选项。配置两个存储来源或两个步数上限会报错。负数或零美元不能按旧配置解释成无上限。厂商和 MCP 声明先进入已有分段校验 |
 | [装配](../../../src/kernel/bootstrap/attestKernelAssembler.ts)、[存储](../../../src/kernel/adapters/storage/install/sessionStorageInstaller.ts)、[关停](../../../src/kernel/bootstrap/kernelShutdown.ts) | 真实路径和租户共同划分内核管理的会话范围。校验目录、写入能力与 SQLite 表结构。创建失败和关闭均只释放自有资源。强制审计失败不能被后续签证成功覆盖 |
 | [事件](../../../src/kernel/bootstrap/attestKernelEventPorts/taskProgress.ts)、[审批](../../../src/kernel/bootstrap/taskApproval.ts) | 进度不转发原始事件载荷。按完整行处理跨片段文本。审批回调拿到独立请求副本。非法值或异常拒绝，挂起复用原有请求绑定 |
-| [调用说明](../../API.md)、[场景用例](../../../tests/contract/sdkTaskOptions.test.ts)、[包外反例](../../../tests/fixtures/sdk-consumer/quickstart.mjs) | 本轮只做代码审查及编译与静态检查。未执行运行用例，重启续接、挂起恢复、隔离与异常收尾仍待实测 |
+| [调用说明](../../API.md)、[场景用例](../../../tests/contract/sdkTaskOptions.test.ts)、[包外反例](../../../tests/fixtures/sdk-consumer/quickstart.mjs) | 2027-01-01 实测 8 项全部通过：jsonl / sqlite 新实例续跑与跨工作区、租户隔离；持久化不可用拒绝创建；非法组合统一报 `CONFIG_ERROR`；强制审计未确认不成功收口；宿主存储不代关；进度脱敏且通知异常不影响结果；审批挂起后重启拒绝、重复决定被拒。真实候选包级验证见 [07 §7](07-acceptance.md) |
 
 日常字段和明确选用的高级字段全部从 create 一次传入。下表是产品边界，具体支持的选项以 API 说明为准。
 

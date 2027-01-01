@@ -82,6 +82,8 @@ A 的数据采集和 B 的包外样例可并行。C 的范围是让已有能力�
 
 基准为 Windows、Node v24.22.1、npm 11.19.1、develop 的 a23676dc。Node 和 npm.cmd 来自 C:\nvm4w\nodejs。package-lock.json 根版本 .67，已有 node_modules 隐藏锁根版本 .66，均为格式 3。同一提交已验证顶层依赖可解析，没有重新安装。临时目录和缓存位于工程外。以下是已观察结果，含此前同提交记录，不能代替候选包终验。
 
+**环境差异**　§7 的复核在另一套 Windows 工具链上完成：Node v24.24.0、npm 12.2.3（均高于本节与 §6 记录的版本）。两者都落在 README 声明的 24 LTS 范围内，但计时类结果（stress）不能跨机器比较。
+
 | 执行内容 | 结果和退出码 |
 |---|---|
 | `npm.cmd ls --depth=0` | 0，顶层可解析 |
@@ -136,3 +138,26 @@ npm.cmd pack --ignore-scripts --silent --pack-destination $cacheRoot
 4. 在两个不同的临时目录并行创建实例，分别创建同号会话。关闭第一个后，第二个继续用原编号执行并确认历史增加。独立检查退出 0。
 
 **仍待验收**　真实付费推理、跨操作系统安装、完整 `npm run verify` 和破坏性迁移尚未验证。当前只承诺兼容入口的上述结果。
+
+## 7　SDK-02 / SDK-03 验收记录
+
+2027-01-01～02 在 Windows、Node v24.24.0、npm 12.2.3 上对 develop `d2ae65d3` 复核，并叠加 [09 执行清单](09-backlog.md) 批次一的收口改动。先按文档自述逐项核对，再实测。
+
+| 观察点 | 证据 |
+|---|---|
+| SDK-02 场景用例 | [sdkTaskOptions.test.ts](../../../tests/contract/sdkTaskOptions.test.ts) 8 项通过：jsonl / sqlite 新实例续跑，其他工作区与租户 `NOT_FOUND`；持久化不可用拒绝创建、不回退内存；32 种非法快捷选项（含 3 种与 `requireAudit` 冲突的 receipts 组合）统一 `CONFIG_ERROR` 且不触发 getter；强制审计未确认时结果 `failed`、`close({ requireAudit: false })` 被拒；宿主存储不被代关；进度只含元数据与打码正文、通知异常不改变结果；审批挂起后重启以原命令拒绝，重复决定 `RESUME_INVALID`，工具未被调用 |
+| SDK-03 场景用例 | [sdkTaskResult.test.ts](../../../tests/contract/sdkTaskResult.test.ts) 9 项通过：五态优先级、`afterSeq` 分页与游标、保存失败不冒充提交、关闭后与非法调用的稳定诊断、执行中取消保留会话且其他会话继续、跨会话与逆序记录 `STORAGE_CORRUPT`、竞争可重试而权限错误不可、强制签证失败不被后续成功清除、模型异常保留错误链且只派发一次。[deliveryReport.test.ts](../../../tests/unit/deliveryReport.test.ts) 8 项、[taskAdapters.test.ts](../../../tests/unit/taskAdapters.test.ts) 3 项通过 |
+| 包外契约 | 先 `npm run build`，再跑 [sdkPackage.test.ts](../../../tests/contract/sdkPackage.test.ts) 7 项通过。本机 `dist/` 曾停在 2026-12-30、不含任何 SDK 文件，不先构建会得到 2 项假失败 |
+| README 首段 | 工程外提取首个 `js` 代码块直接运行，输出 `completed 任务完成（模拟模型适配器输出）`，退出码 0 |
+| 静态门禁 | typecheck、typecheck:tests、typecheck:scripts、boundary、arch、style、god、maturity、wiring、offpath、test:hygiene、drift、api、view、docs:config、docs:modules、config:consumer、impure:static 全部退出码 0 |
+| 修复前完整 verify | `VERIFY_EXIT=1`：types、static、build、conformance（85 项）、mutation（16/16）通过；coverage 8768 项中 1 项失败，阈值未评估；stress 24 项中 1 项失败；surface 单独补跑通过 |
+| 收口后完整 verify | `VERIFY_EXIT=0`，23 个阶段全部执行：types、static（9 项）、build、conformance（85 项，预期失败 0）、mutation（16/16）、coverage（1173 个文件全过，`Coverage summary` 无任何 `does not meet`，即全局 99/99/98/99 与各目录阈值全部达标，这是 SDK 新文件第一次通过阈值评估）、stress（9/9，200 步 11,840ms）、surface（7 项） |
+| 候选包工程外安装 | `npm pack --ignore-scripts` 得 `attestkern-kernel-0.1.0-alpha.67.tgz`，SHA-256 `e72aa3687de55ee3e57262840dee8bcf65d067f39e6ca392a836510d34133ece`，10,154 个条目，含 taskSetup / taskResult / taskHistory。空项目 `npm install --omit=optional --no-audit --no-fund --ignore-scripts` 装入 18 个包；解析路径为空项目自己的 `node_modules/@attestkern/kernel/dist/index.js`，不是链接。严格 tsc 编译 `tasks.mts` 退出 0；`quickstart.mjs`、`tasks.mts` 通过，`config.mjs` 读数 0 / 7 / 0；已安装包内 README 首段输出 `completed 任务完成（模拟模型适配器输出）`、API 首段续接成功；两个工作目录并行实例关闭其一后另一个续接（13 → 18 事件） |
+
+**修复的两处**　[memoryAndWorkerTools.coverage.test.ts](../../../tests/coverage/wave5/tools/memoryAndWorkerTools.coverage.test.ts) 夹具写死 `expiresAt: 2027-01-01`，到期后 recall 正确过滤导致失败；改为 `vi.useFakeTimers` 固定系统时间，期望值不变。`TaskAgent` 子类改为 `Agent` 构造参数 `hooks`（`AgentHooks`），由组合根注入；API 快照差异已逐行复核并记入 CHANGELOG。
+
+**安装来源差异**　本机默认 registry 不可达，依赖改经 `--registry=https://registry.npmmirror.com` 解析；候选包本身来自本机 tarball，不经网络。镜像解析到的依赖版本可能与 package-lock 不同，跨机器复现时以 §6 的默认 registry 为准。
+
+**stress 抖动**　[agentContext.stress.ts](../../../tests/stress/agentContext.stress.ts) 的「200 步 <15s」在同一代码、同一机器上四次实测 23.3s、27.4s、8.8s、11.8s，不是确定性回归；处置方式待 owner 决定，见 09 §2.3。
+
+**仍待验收**　真实付费推理、跨操作系统安装、破坏性迁移。
