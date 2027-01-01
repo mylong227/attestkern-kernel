@@ -66,21 +66,31 @@ const runtimeOf = async (workspaceRoot: string, model: ModelPort, tools: ToolPor
   return await Runtime.createRuntime(config);
 }
 
-test('stress.agent-200-steps：200 步会话完成且事件数线性（<15s）', async () => {
+// 墙钟阈值是数量级护栏，不是精确断言：首轮含 JIT 与文件系统冷启动，同一进程再跑两轮取中位数，
+// 抵抗一次性停顿；持续性变慢（真实回归或持续争用）会让三轮都慢，仍判失败。判据 15s 不变，
+// 只按三轮放宽等待上限（同 longTaskAgentRunner 的显式 timeout 惯例）。
+test('stress.agent-200-steps：200 步会话完成且事件数线性（三轮中位 <15s）', { timeout: 90_000 }, async () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-stress-agent-'));
+  const elapsed: number[] = [];
   try {
-    const tool = nopTools();
-    const runtime = await runtimeOf(workspaceRoot, scriptedModel(200), tool, 300);
-    const started = Date.now();
-    const result = await new Agent(runtime).runTask('跑 200 步');
-    const elapsed = Date.now() - started;
-    assert.ok(result.steps >= 200, `应至少 200 步（实际 ${String(result.steps)}）`);
-    assert.ok(result.events.length >= 400, `事件数应 ≥ 400（实际 ${String(result.events.length)}）`);
-    assert.notEqual(result.aborted, true);
-    assert.ok(elapsed < 15_000, `200 步应远低于 15s（实际 ${String(elapsed)}ms）`);
+    for (let round = 0; round < 3; round++) {
+      const runtime = await runtimeOf(workspaceRoot, scriptedModel(200), nopTools(), 300);
+      try {
+        const started = Date.now();
+        const result = await new Agent(runtime).runTask(`跑 200 步 ${String(round)}`);
+        elapsed.push(Date.now() - started);
+        assert.ok(result.steps >= 200, `应至少 200 步（实际 ${String(result.steps)}）`);
+        assert.ok(result.events.length >= 400, `事件数应 ≥ 400（实际 ${String(result.events.length)}）`);
+        assert.notEqual(result.aborted, true);
+      } finally {
+        await runtime.dispose?.();
+      }
+    }
   } finally {
     rmSync(workspaceRoot, { recursive: true, force: true });
   }
+  const median = [...elapsed].sort((left, right) => left - right)[1] ?? Number.POSITIVE_INFINITY;
+  assert.ok(median < 15_000, `200 步中位耗时应远低于 15s（三轮 ${elapsed.map(String).join(' / ')}ms）`);
 });
 
 test('stress.agent-parallel-tools：单步 8 个工具调用全部落到事件流', async () => {
