@@ -213,8 +213,7 @@
       "Agent": [
         "export declare class Agent implements AgentPort {",
         "    readonly steering: SteeringQueue;",
-        "    protected get turnFailure(): ((error: unknown, partial: AgentResult) => Error) | undefined;",
-        "    constructor(runtime: AttestRuntime, skills?: SkillRegistryPort);",
+        "    constructor(runtime: AttestRuntime, skills?: SkillRegistryPort, hooks?: AgentHooks);",
         "    previewRollback(sessionId: string, label?: string): Promise<import(\"../../embed.ts\").CheckpointPreview>;",
         "    rollback(sessionId: string, label: string, previewId: string): Promise<import(\"../adapters/storage/checkpointManager.ts\").CheckpointMeta>;",
         "    previewFiles(sessionId: string, label: string, paths: readonly string[]): Promise<import(\"../../embed.ts\").CheckpointPreview>;",
@@ -270,6 +269,11 @@
         "export type AgentCancelReason = 'user' | 'timeout' | 'shutdown' | {",
         "    readonly custom: string;",
         "};"
+      ],
+      "AgentHooks": [
+        "export interface AgentHooks {",
+        "    readonly turnFailure?: (error: unknown, partial: AgentResult) => Error;",
+        "}"
       ],
       "AgentIdentityClaims": [
         "export interface AgentIdentityClaims {",
@@ -6386,8 +6390,7 @@
       "Agent": [
         "export declare class Agent implements AgentPort {",
         "    readonly steering: SteeringQueue;",
-        "    protected get turnFailure(): ((error: unknown, partial: AgentResult) => Error) | undefined;",
-        "    constructor(runtime: AttestRuntime, skills?: SkillRegistryPort);",
+        "    constructor(runtime: AttestRuntime, skills?: SkillRegistryPort, hooks?: AgentHooks);",
         "    previewRollback(sessionId: string, label?: string): Promise<import(\"../../embed.ts\").CheckpointPreview>;",
         "    rollback(sessionId: string, label: string, previewId: string): Promise<import(\"../adapters/storage/checkpointManager.ts\").CheckpointMeta>;",
         "    previewFiles(sessionId: string, label: string, paths: readonly string[]): Promise<import(\"../../embed.ts\").CheckpointPreview>;",
@@ -6443,6 +6446,11 @@
         "export type AgentCancelReason = 'user' | 'timeout' | 'shutdown' | {",
         "    readonly custom: string;",
         "};"
+      ],
+      "AgentHooks": [
+        "export interface AgentHooks {",
+        "    readonly turnFailure?: (error: unknown, partial: AgentResult) => Error;",
+        "}"
       ],
       "AgentIdentityClaims": [
         "export interface AgentIdentityClaims {",

@@ -28,6 +28,7 @@ import type { SteeringQueue } from '../core/steering/steeringQueue.ts';
 import type { InterjectionDecision } from '../core/steering/interjectionClassifier.ts';
 import { Agent as AgentLoop } from '../core/agent.ts';
 import { AgentStepAssembler } from './agentStepAssembler.ts';
+import type { AgentHooks } from './agentHooks.ts';
 import { hostLogger } from '../util/logger.ts';
 import { hostIds } from '../util/id.ts';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
@@ -43,12 +44,12 @@ export class Agent implements AgentPort {
   private readonly authorizeRestore: (sessionId: string, label: string, paths?: readonly string[]) => Promise<void>;
   private readonly openEffects: (sessionId: string) => EffectJournal;
 
-  /** 旧宿主保留原始异常。仅任务入口需要将失败与本轮保存的事实绑定。 */
-  protected get turnFailure(): ((error: unknown, partial: AgentResult) => Error) | undefined {
-    return undefined;
-  }
-
-  public constructor(runtime: AttestRuntime, skills?: SkillRegistryPort) {
+  /**
+   * @param runtime 运行时组合根。
+   * @param skills 技能注册表；缺省复用启动时装配的那一份。
+   * @param hooks 可选钩子；旧宿主不传时保留原始异常。
+   */
+  public constructor(runtime: AttestRuntime, skills?: SkillRegistryPort, hooks: AgentHooks = {}) {
     const environment = runtime.envSnapshot ?? Object.freeze({ ...(runtime.host?.env.current() ?? {}) });
     const flags = RuntimeFlags.resolve(runtime.flags);
     const sections = ConfigSections.view(runtime.config);
@@ -128,7 +129,7 @@ export class Agent implements AgentPort {
     });
     const root = sections.workspace.workspaceRoot;
     this.openEffects = sessionId => new EffectJournal(EffectJournal.pathFor(root, sessionId)).load();
-    const turnFailure = this.turnFailure;
+    const turnFailure = hooks.turnFailure;
     this.loop = new AgentLoop(runtime, {
       log: runtime.host?.log ?? hostLogger,
       ids: runtime.host?.ids ?? hostIds,

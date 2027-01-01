@@ -14,7 +14,6 @@ import { test, vi } from 'vitest';
 
 import { TurnCompletionGateFactory } from '../../src/kernel/adapters/tool/verify/turnCompletionGateFactory.ts';
 import { ReceiptObservingEventPort } from '../../src/kernel/bootstrap/attestKernelEventPorts/receiptObservingEventPort.ts';
-import { TaskAgent } from '../../src/kernel/bootstrap/taskAgent.ts';
 import { TaskError } from '../../src/kernel/bootstrap/taskError.ts';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { Agent, AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort, type ModelPort, type ToolPort } from '../../src/index.ts';
@@ -105,7 +104,9 @@ test('回合计量端口拒绝后不重复入账，释放运行登记并保留�
       assert.equal(records, 1);
       assert.deepEqual(agent.runningSessionIds(), []);
       assert.deepEqual(agent.reservedSessionIds(), []);
-      const task = new TaskAgent(metered);
+      const task = new Agent(metered, undefined, {
+        turnFailure: (cause, partial) => new TaskError(cause, partial.sessionId, partial),
+      });
       await assert.rejects(task.runTask('second', undefined, undefined, 'readout-task'), error => {
         assert.ok(error instanceof TaskError && error.cause === failure);
         assert.equal(error.partial?.sessionId, 'readout-task');

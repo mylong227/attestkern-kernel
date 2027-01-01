@@ -21,7 +21,7 @@ import { ConfigSnapshotComposer } from '../composition/configSnapshotComposer.ts
 import { runtimeConfigInstaller } from '../config/runtimeConfigInstaller.ts';
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import { Agent } from '../composition/agent.ts';
-import { TaskAgent } from './taskAgent.ts';
+import { TaskError } from './taskError.ts';
 import { log } from '../util/logger.ts';
 import { WorkbenchHub } from '../workbench/workbenchHub.ts';
 import { WorkbenchServer } from '../workbench/workbenchServer.ts';
@@ -190,7 +190,10 @@ export class AttestKernelAssembler {
     // 2026-12-12 CR5（回归）：`new Agent(runtime)` 也在 try 内——Agent 构造会解析 interjection
     // 词表（非法配置抛 INVALID_ARGUMENT）并在 try 之外时让同一个「永久化」失败形态重现。
     try {
-      const agent = task ? new TaskAgent(runtime) : new Agent(runtime);
+      // 任务入口把回合异常与本轮已保存的事实绑定为 TaskError；旧宿主保留原始异常。
+      const agent = new Agent(runtime, undefined, task
+        ? { turnFailure: (cause, partial) => new TaskError(cause, partial.sessionId, partial) }
+        : {});
       await this.loadPlugins(config.pluginStack);
       // ---- 宿主服务器（listen 失败即整体失败：不返回「看起来有 UI」的半成品） ----
       const pluginStack = config.pluginStack;
