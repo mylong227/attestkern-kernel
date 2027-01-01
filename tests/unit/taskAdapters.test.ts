@@ -4,6 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
+import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
+import { KernelSessionTasks } from '../../src/kernel/bootstrap/kernelSessionTasks.ts';
 import { TaskProgress } from '../../src/kernel/bootstrap/attestKernelEventPorts/taskProgress.ts';
 import type { AttestTaskSettings } from '../../src/kernel/bootstrap/attestKernelTypes/attestTaskSettings.ts';
 import { TaskApproval } from '../../src/kernel/bootstrap/taskApproval.ts';
@@ -75,6 +77,70 @@ test('遥测、沙箱与 MCP 客户端的任务选项映射到原输入，来源
     { riskAcknowledgement: 'unsafe-adapter-combination' },
   ]) assert.throws(() => new TaskSetup(input as unknown as AttestTaskSettings), invalid);
   assert.throws(() => new TaskSetup('mock', { riskAcknowledgement: 'unsafe-adapter-combination' } as never), /受限执行/u);
+});
+
+test('会话业务组只传意图：委托、活动回合绑定、参数校验与关停检查', async () => {
+  const point = { seq: 3, eventId: 'e3', prefixDigest: 'd' };
+  const preview = { sessionId: 's', mode: 'rollback', label: 'cp', targetEventCount: 3, currentEventCount: 3, history: 'prefix' };
+  const steered: unknown[] = [];
+  const executed: string[] = [];
+  let open = true;
+  let failing = false;
+  const agent = {
+    sessionView: async (id: string) => ({ sessionId: id }),
+    forkPoints: async () => [point],
+    forkAt: async (_id: string, at: unknown) => ({ at }),
+    fork: async (id: string, prompt: string) => ({ sessionId: id, finalText: prompt }),
+    classifyInterjection: async () => ({ related: true, reason: 'r', score: 1 }),
+    steer: async (_id: string, request: unknown) => { steered.push(request); return { status: 'queued', request }; },
+    activeTurnId: (id: string) => (id === 'busy' ? 'turn-1' : undefined),
+    previewRollback: async () => { if (failing) throw new AttestError(ErrorCode.CONFLICT, '预览已失效'); return preview; },
+    previewFiles: async (_id: string, label: string, paths: readonly string[]) => ({ ...preview, mode: 'files', label, paths }),
+    restoreFiles: async (_id: string, label: string, confirmation: unknown) => ({ label, confirmation }),
+    rollback: async (_id: string, label: string, previewId: string) => ({ label, previewId }),
+  };
+  const session = new KernelSessionTasks(
+    { assertOpen: () => { if (!open) throw new AttestError(ErrorCode.NOT_READY, 'closed'); } },
+    agent as unknown as ConstructorParameters<typeof KernelSessionTasks>[1],
+    { next: (prefix: string) => `${prefix}-id` },
+    { project: async (result: unknown) => ({ status: 'completed', ...(result as object) }) as never },
+    async (id, run) => { executed.push(String(id)); return run(); },
+  ).bind();
+  assert.ok(Object.isFrozen(session));
+  assert.deepEqual(await session.view('s'), { sessionId: 's' });
+  assert.deepEqual(await session.forkPoints('s'), [point]);
+  assert.deepEqual(await session.fork('s', { at: point }), { at: point });
+  const branched = await session.fork('s', '继续', { files: undefined });
+  assert.equal(branched.status, 'completed');
+  assert.equal(branched.sessionId, 's');
+  assert.deepEqual(executed, ['s']);
+  assert.deepEqual(await session.classify('s', '补充'), { related: true, reason: 'r', score: 1 });
+  const receipt = await session.steer('busy', '补充') as unknown as { request: Record<string, unknown> };
+  assert.deepEqual(receipt.request, { turnId: 'turn-1', messageId: 'msg-id', text: '补充' });
+  await session.steer('busy', '带附件位', { files: undefined });
+  assert.equal(steered.length, 2);
+  const invalid = { code: 'INVALID_ARGUMENT' };
+  for (const call of [
+    () => session.view(' '), () => session.fork('s', ''), () => session.fork('s', { at: { eventId: 'e' } } as never),
+    () => session.fork('s', null as never), () => session.fork('s', '继续', { extra: 1 } as never),
+    () => session.steer('s', ' '), () => session.steer('s', 'x', { extra: 1 } as never), () => session.classify('s', ' '),
+    () => session.steer('busy', 'x', { images: 'y' } as never), () => session.fork('s', '继续', { files: 3 } as never),
+    () => session.preview('s', { label: ' ' }), () => session.preview('s', { paths: ['a'] }),
+    () => session.preview('s', { label: 'cp', paths: [''] }), () => session.preview('s', { label: 'cp', paths: 'a' } as never),
+    () => session.preview('s', 'bad' as never), () => session.preview('s', { extra: true } as never),
+    () => session.restore('s', { label: 'cp' } as never), () => session.restore('s', { previewId: 'p' } as never),
+    () => session.restore('s', { label: 'cp', previewId: 'p', extra: 1 } as never),
+  ]) await assert.rejects(call(), invalid);
+  await assert.rejects(session.steer('s', '补充'), { code: 'CONFLICT', sessionId: 's' });
+  assert.deepEqual(await session.preview('s'), preview);
+  assert.deepEqual(await session.preview('s', { label: 'cp', paths: ['a'] }), { ...preview, mode: 'files', label: 'cp', paths: ['a'] });
+  assert.deepEqual(await session.restore('s', { label: 'cp', previewId: 'p1' }), { label: 'cp', previewId: 'p1' });
+  assert.deepEqual(await session.restore('s', { label: 'cp', previewId: 'p1', paths: ['a'] }), { label: 'cp', confirmation: { paths: ['a'], previewId: 'p1' } });
+  failing = true;
+  await assert.rejects(session.preview('s'), { code: 'CONFLICT', sessionId: 's', message: '预览已失效' });
+  failing = false;
+  open = false;
+  await assert.rejects(session.view('s'), { code: 'NOT_READY', sessionId: 's' });
 });
 
 test('持久会话库拒绝高版本、陌生表、共享文件或目录重定向，不覆盖原库', async ({ onTestFinished }) => {

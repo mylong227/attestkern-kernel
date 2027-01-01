@@ -51,7 +51,7 @@ const kernel = await AttestKernel.create('mock', { storage: 'sqlite' });
 
 保存第一次执行返回的 `sessionId`。下次用相同工作目录和存储创建内核，调用 `kernel.resume(sessionId, '请继续')`。也可将 `sqlite` 换为 `jsonl`。
 
-任务入口只提供 `runTask`、`resume`、`resumeSuspended`、`cancel`、`capabilities`、`close`。已有 `create()` 和旧配置对象继续返回完整实例。审批、进度和重启续跑见 [API 示例](docs/API.md#11-通过-attestkernelcreate-接入)。
+任务入口提供 `runTask`、`resume`、`resumeSuspended`、`cancel`、`capabilities`、`close` 六项日常操作，另带 `session` 业务组（查看历史、分叉、补充要求、两阶段恢复）。已有 `create()` 和旧配置对象继续返回完整实例。审批、进度和重启续跑见 [API 示例](docs/API.md#11-通过-attestkernelcreate-接入)。
 
 源码开发、示例和 `npm run verify` 使用 Node.js 22.18+ LTS 或 24 LTS。仓库脚本直接执行 TypeScript。
 

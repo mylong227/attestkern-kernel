@@ -28,7 +28,7 @@
 |---|---|---|---|
 | 一、收口 | 补-1 ～ 补-8：修门禁、真实包验证、补记录、修文档、评审整改 | 无 | ✅ |
 | 二、SDK-02 收尾 | 补-9 ～ 补-12：任务入口补齐 4 个未覆盖旧键 | 批次一的代码项过完整 verify | ✅ |
-| 三、关闭阶段 B | SDK-04 `session` 组、EX-01、EX-02、SA-02 | 批次一、二完成 | ⬜ |
+| 三、关闭阶段 B | SDK-04 `session` 组、EX-01、EX-02、SA-02 | 批次一、二完成 | ◐（`session` 组已合入并通过 verify #5；EX-01、EX-02、SA-02 待做） |
 | 四、阶段 C | SDK-04 其余三组、SDK-05、EX-03/04、SA-03/04/05、PS-02/03、IN-01/02/03 旧能力迁移 | 阶段 B 关闭 | ⬜ |
 | 五、阶段 D | SDK-06 破坏性切换、IN-04、IN-05 | A～C 的既有消费者清单齐全 | ⬜ |
 | 六、阶段 E/F | EV-02～04、PS-01 优化、PS-05、CT-02～05、IN-03、EX-05、PS-04 | 受控试点授权 | ⬜ |
@@ -97,7 +97,7 @@ vitest 只要有测试失败就不输出覆盖率汇总、不做阈值判定，�
 
 ### SDK-04　高级需求只描述业务意图 · P0 · 阶段 C
 
-**现状**：`kernel.session / delivery / audit / operations` 四组不存在；`examples/` 15 个文件里 5 个仍从子路径导入。
+**现状**：`kernel.session` 组 ✅（2027-01-02，见 §7）；`delivery / audit / operations` 三组不存在；`examples/` 15 个文件里 5 个仍从子路径导入。
 
 1. 先迁 `session`：view / fork（fork 与 forkAt 合并）/ steer（区分预判与实际发送）/ preview 与 restore 两阶段恢复。现有 rollback、previewRollback、previewFiles、restoreFiles、sessionView、forkPoints、steer、classifyInterjection 归入。
 2. 再迁 `delivery`（plan / check / review / reconcile）与 `audit`（export / verify / certificate）。全量、声明、选择披露三格式不混用；不传出私钥、可写链、签名服务句柄。
@@ -437,3 +437,6 @@ vitest 只要有测试失败就不输出覆盖率汇总、不做阈值判定，�
 | 2027-01-02 | verify #3 | 批次一 + 批次二的完整 verify | `VERIFY_EXIT=1`：coverage 阶段 4 个负载超时（见 §2.4），单独重跑 56/56 通过、合计 5.8s | 定性为环境超时；清理临时产物后重跑 |
 | 2027-01-02 | 补-1c | `agentContext.stress.ts` 200 步用例改为同一进程三轮取中位数，判据 15s 不变，等待上限 90s；每轮新建运行时并 `dispose` | 该文件 3/3 通过（后台仍有清理负载时三轮合计 42s，中位数达标） | — |
 | 2027-01-02 | verify #4 | 批次一 + 批次二 + 补-1c 的最终树，清理临时产物后重跑 | `VERIFY_EXIT=0`，23 个阶段全部执行；coverage 1173 个文件全过、`Coverage summary` 无任何 `does not meet`、无超时；stress 9/9（200 步三轮合计 23.6s）；conformance 85；mutation 16/16 | — |
+| 2027-01-02 | 提交与推送 | 以 verify #4 的树拆成 5 个 conventional commit 推送 `origin/develop`：`ee5fa09a` fix(test) 时间炸弹、`188134f7` refactor(sdk) 回合钩子改构造注入、`2166d45f` feat(sdk) 任务入口补齐四键、`33f227f9` docs(requirements) 台账与验收记录、`fb3474ce` test(stress) 三轮取中位数 | 拆分时为让提交 B 自洽，用底层对象写入 CHANGELOG，管道意外把该文件 2739 行 CRLF 规范化成 LF，违反 `.gitattributes`「docs 不做行尾规范化」的约定。经 owner 同意后以原始字节重建 B、C（`--no-filters`，内容零变化，只多真实 2 行），重放 D、E，`--force-with-lease` 强推；核验：新旧 develop 内容差异 0 行、CHANGELOG CR 恢复 2739 | 教训：改写已跟踪文档只能走普通 `git add`；需要拆分共享文件时用暂存 + 生成器重建，不走 `hash-object --path` |
+| 2027-01-02 | SDK-04 第一步 | 任务实例新增 `session` 组（[attestKernelSession.ts](../../../src/kernel/bootstrap/attestKernelTypes/attestKernelSession.ts)、[kernelSessionTasks.ts](../../../src/kernel/bootstrap/kernelSessionTasks.ts)）：view / forkPoints / fork（`at` 只建历史分支，提示词则在新分支执行并走统一结果投影）/ classify / steer（自动绑定活动回合）/ preview / restore（两阶段，沿用原授权门禁）；参数在派发前校验，所有操作统一异步拒绝，关闭后 `NOT_READY` | typecheck 0；[taskAdapters.test.ts](../../../tests/unit/taskAdapters.test.ts) 5 项（委托、绑定、17 种拒绝、关停）；[sdkSession.test.ts](../../../tests/contract/sdkSession.test.ts) 2 项；包外严格类型消费者 [tasks.mts](../../../tests/fixtures/sdk-consumer/tasks.mts) 键集合更新，`sdkPackage.test.ts` 7 项通过；API 快照纯增量（两个接口声明 + `session` 字段，运行时导出不变）；16 项静态门禁全 0；API.md、README、CHANGELOG 同步 | 两阶段恢复的正向路径沿用底层既有用例（sessionContinuity、checkpointRecoverySafety），模拟模型无检查点时如实 `NOT_FOUND` | — |
+| 2027-01-02 | verify #5 | 批次一 + 批次二 + 补-1c + SDK-04 `session` 组 | `VERIFY_EXIT=0`，23 个阶段全部执行；coverage 1174 个文件全过、无 `does not meet`、无超时；stress 9/9（200 步三轮合计 20.7s）；conformance 85；mutation 16/16 | — |

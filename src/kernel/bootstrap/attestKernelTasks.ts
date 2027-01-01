@@ -1,5 +1,6 @@
 import type { AttestTaskResult } from './attestKernelTypes/attestTaskResult.ts';
 import type { AttestEventPage } from './attestKernelTypes/attestEventPage.ts';
+import type { AttestKernelSession } from './attestKernelTypes/attestKernelSession.ts';
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
 import type { TaskInput } from '../../contracts/ports/runtime/agent/taskInput.ts';
 import type { AttestKernelCapabilities } from './attestKernelTypes/attestKernelCapabilities.ts';
@@ -21,4 +22,6 @@ export interface AttestKernelTasks {
   capabilities(): AttestKernelCapabilities;
   /** 首次调用决定关闭策略，后续调用共享同一个结果。 */
   close(options?: AttestKernelCloseOptions): Promise<void>;
+  /** 会话业务组：查看历史、分叉、补充要求与两阶段恢复。生命周期从属于本实例，关闭后各操作报 NOT_READY。 */
+  readonly session: AttestKernelSession;
 }

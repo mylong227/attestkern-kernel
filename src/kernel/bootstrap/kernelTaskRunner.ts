@@ -12,6 +12,7 @@ import type { TaskResult } from './taskResult.ts';
 import type { AttestKernelTasks } from './attestKernelTasks.ts';
 import type { KernelCertificates } from './kernelCertificates.ts';
 import type { KernelShutdown } from './kernelShutdown.ts';
+import { KernelSessionTasks } from './kernelSessionTasks.ts';
 
 /** 统一新旧调用的任务准入与完成处理。 */
 export class KernelTaskRunner {
@@ -63,6 +64,8 @@ export class KernelTaskRunner {
         }
         return host.agent.resumeSuspended(id, commands);
       }, results),
+      session: new KernelSessionTasks(this.shutdown, host.agent, host.runtime.host?.ids ?? hostIds, results,
+        (id, run) => this.execute(id, run)).bind(),
       cancel: (id, options) => {
         this.target(id);
         try {

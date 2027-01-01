@@ -896,6 +896,31 @@
         "    exportBundle(directory?: string): Promise<AttestKernelReceiptBundle>;",
         "}"
       ],
+      "AttestKernelSession": [
+        "export interface AttestKernelSession {",
+        "    view(sessionId: string): Promise<Awaited<ReturnType<Agent['sessionView']>>>;",
+        "    forkPoints(sessionId: string): Promise<Awaited<ReturnType<Agent['forkPoints']>>>;",
+        "    fork(sessionId: string, options: {",
+        "        readonly at: ForkPoint;",
+        "    }): Promise<Awaited<ReturnType<Agent['forkAt']>>>;",
+        "    fork(sessionId: string, prompt: string, options?: AttestSessionAttachments): Promise<AttestTaskResult>;",
+        "    classify(sessionId: string, text: string): Promise<Awaited<ReturnType<Agent['classifyInterjection']>>>;",
+        "    steer(sessionId: string, text: string, options?: AttestSessionAttachments): Promise<Awaited<ReturnType<Agent['steer']>>>;",
+        "    preview(sessionId: string, options?: {",
+        "        readonly label?: string;",
+        "        readonly paths?: readonly string[];",
+        "    }): Promise<Awaited<ReturnType<Agent['previewRollback']>>>;",
+        "    restore(sessionId: string, options: {",
+        "        readonly label: string;",
+        "        readonly previewId: string;",
+        "    }): Promise<Awaited<ReturnType<Agent['rollback']>>>;",
+        "    restore(sessionId: string, options: {",
+        "        readonly label: string;",
+        "        readonly previewId: string;",
+        "        readonly paths: readonly string[];",
+        "    }): Promise<Awaited<ReturnType<Agent['restoreFiles']>>>;",
+        "}"
+      ],
       "AttestKernelTasks": [
         "export interface AttestKernelTasks {",
         "    runTask(prompt: string, options?: Omit<TaskInput, 'prompt'> & {",
@@ -912,6 +937,7 @@
         "    }): void;",
         "    capabilities(): AttestKernelCapabilities;",
         "    close(options?: AttestKernelCloseOptions): Promise<void>;",
+        "    readonly session: AttestKernelSession;",
         "}"
       ],
       "AttestKernelTelemetryOptions": [
@@ -1003,6 +1029,12 @@
         "    readonly policySnapshotBuilder?: PolicySnapshotBuilderPort | undefined;",
         "    readonly calibrationUnitsJournal?: CalibrationUnitsJournalPort | undefined;",
         "    readonly dispose?: (() => Promise<void>) | undefined;",
+        "}"
+      ],
+      "AttestSessionAttachments": [
+        "export interface AttestSessionAttachments {",
+        "    readonly images?: readonly ImageContent[] | undefined;",
+        "    readonly files?: readonly FileAttachment[] | undefined;",
         "}"
       ],
       "AttestTaskOptions": [
@@ -7025,6 +7057,31 @@
         "    exportBundle(directory?: string): Promise<AttestKernelReceiptBundle>;",
         "}"
       ],
+      "AttestKernelSession": [
+        "export interface AttestKernelSession {",
+        "    view(sessionId: string): Promise<Awaited<ReturnType<Agent['sessionView']>>>;",
+        "    forkPoints(sessionId: string): Promise<Awaited<ReturnType<Agent['forkPoints']>>>;",
+        "    fork(sessionId: string, options: {",
+        "        readonly at: ForkPoint;",
+        "    }): Promise<Awaited<ReturnType<Agent['forkAt']>>>;",
+        "    fork(sessionId: string, prompt: string, options?: AttestSessionAttachments): Promise<AttestTaskResult>;",
+        "    classify(sessionId: string, text: string): Promise<Awaited<ReturnType<Agent['classifyInterjection']>>>;",
+        "    steer(sessionId: string, text: string, options?: AttestSessionAttachments): Promise<Awaited<ReturnType<Agent['steer']>>>;",
+        "    preview(sessionId: string, options?: {",
+        "        readonly label?: string;",
+        "        readonly paths?: readonly string[];",
+        "    }): Promise<Awaited<ReturnType<Agent['previewRollback']>>>;",
+        "    restore(sessionId: string, options: {",
+        "        readonly label: string;",
+        "        readonly previewId: string;",
+        "    }): Promise<Awaited<ReturnType<Agent['rollback']>>>;",
+        "    restore(sessionId: string, options: {",
+        "        readonly label: string;",
+        "        readonly previewId: string;",
+        "        readonly paths: readonly string[];",
+        "    }): Promise<Awaited<ReturnType<Agent['restoreFiles']>>>;",
+        "}"
+      ],
       "AttestKernelTasks": [
         "export interface AttestKernelTasks {",
         "    runTask(prompt: string, options?: Omit<TaskInput, 'prompt'> & {",
@@ -7041,6 +7098,7 @@
         "    }): void;",
         "    capabilities(): AttestKernelCapabilities;",
         "    close(options?: AttestKernelCloseOptions): Promise<void>;",
+        "    readonly session: AttestKernelSession;",
         "}"
       ],
       "AttestKernelTelemetryOptions": [
@@ -7132,6 +7190,12 @@
         "    readonly policySnapshotBuilder?: PolicySnapshotBuilderPort | undefined;",
         "    readonly calibrationUnitsJournal?: CalibrationUnitsJournalPort | undefined;",
         "    readonly dispose?: (() => Promise<void>) | undefined;",
+        "}"
+      ],
+      "AttestSessionAttachments": [
+        "export interface AttestSessionAttachments {",
+        "    readonly images?: readonly ImageContent[] | undefined;",
+        "    readonly files?: readonly FileAttachment[] | undefined;",
         "}"
       ],
       "AttestTaskOptions": [

@@ -208,6 +208,8 @@ try {
 
 ## SDK-04　高级需求只描述业务意图 · P0
 
+**本轮落地界限**　任务实例已带 `session` 组（view / forkPoints / fork / classify / steer / preview / restore），关闭后各操作报 `NOT_READY`，详见 [API](../../API.md#会话业务组)。`delivery`、`audit`、`operations` 三组与十类示例迁移仍待开发。
+
 ### SDK-04 代码结构与落地顺序
 
 **结构**　[AttestKernel](../../../src/kernel/bootstrap/attestKernel.ts) 持有按实例创建的业务操作。会话转给组合 Agent，交付转给 [VerificationPlanRunner](../../../src/kernel/composition/verificationPlanRunner.ts)，审计转给 [AuditPacks](../../../src/kernel/receipts/auditPack/auditPacks.ts)，运维由原有协议和关停对象响应。只传业务参数与只读结果。

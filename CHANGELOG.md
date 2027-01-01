@@ -1,5 +1,9 @@
 ## Unreleased
 
+### SDK-04 会话业务组（第一步）
+
+- 任务实例新增 `session` 组：`view`、`forkPoints`、`fork`（给 `at` 只建历史分支，给提示词则在新分支执行一个回合并返回统一结果）、`classify`（预判不提交）、`steer`（自动绑定活动回合）、`preview` / `restore`（两阶段恢复，沿用原授权门禁）。六项日常操作不变，关闭后各操作报 `NOT_READY`。详见 [API](docs/API.md#会话业务组)。
+
 ### SDK-03 统一任务结果
 
 - 任务实例三个执行入口返回 `status`、`reasons`、`deliverable`、`persistence` 和 `usage`。按优先级区分待对账、待审批、取消、失败和完成。进入回合后的执行异常可直接从结果处理，入场错误保留拒绝语义。

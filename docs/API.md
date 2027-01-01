@@ -45,6 +45,21 @@ try {
 | `capabilities()` | 读取状态快照。`readiness.model` 为 `mock` 或 `configured-unprobed`，不会触发收费请求 |
 | `close()` | 在 `finally` 调用。重复调用共享同一个关闭结果，关闭后再执行会报 `NOT_READY` |
 
+#### 会话业务组
+
+任务实例带一个 `session` 组，用来查看历史、分叉、补充要求和两阶段恢复。它随实例交付，生命周期从属于内核，关闭后各操作报 `NOT_READY`。所有操作只接受业务参数：编号、游标、活动回合绑定、加锁与确认失效由内核负责。
+
+| 操作 | 用法和边界 |
+| --- | --- |
+| `session.view(id)` | 只读快照，含待办与挂起请求，不执行新回合 |
+| `session.forkPoints(id)` | 已提交的完整回合位置，可作为 `fork` 的 `at` |
+| `session.fork(id, { at })` | 在指定分叉点只创建历史分支，返回新会话编号；后续执行须单独 `resume`。结构合法但不存在的分叉点报 `CONFLICT` |
+| `session.fork(id, prompt, { files, images })` | 从会话末尾分叉并用提示词执行一个回合，返回与 `runTask` 相同的只读结果 |
+| `session.classify(id, text)` | 预判一条补充要求是否与当前话题相关；只判定，不提交 |
+| `session.steer(id, text, { files, images })` | 实际发送补充要求，自动绑定当前活动回合，在步边界注入；没有活动回合报 `CONFLICT` |
+| `session.preview(id, { label?, paths? })` | 两阶段恢复的第一阶段，只读预览。给 `paths` 预览所选文件的恢复并要求 `label`；否则预览整段回滚。没有检查点报 `NOT_FOUND`，不伪造可恢复项 |
+| `session.restore(id, { label, previewId, paths? })` | 第二阶段，按预览返回的 `previewId` 确认。仍须经原授权门禁，预览过期或现场变化会被拒绝；模型不能代替宿主确认 |
+
 #### 用任务结果决定下一步
 
 任务实例的 `runTask`、文本续跑和审批恢复都返回同一种只读结果。先查看 `status`，再查看有序的 `reasons`。下面按优先级从高到低排列，多个条件同时出现时仍保留次要原因。

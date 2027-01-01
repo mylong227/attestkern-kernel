@@ -15,14 +15,21 @@ try {
 const kernel = await AttestKernel.create('mock');
 const other = await AttestKernel.create('mock', { workspaceRoot: process.cwd(), maxSteps: 4 });
 try {
-  const names = ['cancel', 'capabilities', 'close', 'resume', 'resumeSuspended', 'runTask'] as const;
+  const names = ['cancel', 'capabilities', 'close', 'resume', 'resumeSuspended', 'runTask', 'session'] as const;
   const declared: Record<keyof typeof kernel, true> = {
-    runTask: true, resume: true, resumeSuspended: true, cancel: true, capabilities: true, close: true,
+    runTask: true, resume: true, resumeSuspended: true, cancel: true, capabilities: true, close: true, session: true,
   };
   assert.deepEqual(Object.keys(declared).sort(), names);
   assert.deepEqual(Reflect.ownKeys(kernel).sort(), names);
   assert.equal(Object.getPrototypeOf(kernel), Object.prototype);
   assert.ok(Object.isFrozen(kernel));
+  // 会话业务组随实例交付：类型上可推导出各操作，运行时是冻结的窄投影。
+  const sessionOperations = ['classify', 'fork', 'forkPoints', 'preview', 'restore', 'steer', 'view'] as const;
+  type SessionKeys = keyof typeof kernel.session;
+  const sessionKeys: SessionKeys[] = ['classify', 'fork', 'forkPoints', 'preview', 'restore', 'steer', 'view'];
+  assert.deepEqual(Reflect.ownKeys(kernel.session).sort(), sessionKeys);
+  assert.ok(Object.isFrozen(kernel.session));
+  assert.deepEqual([...sessionOperations].sort(), sessionKeys);
   assert.equal(kernel.capabilities().readiness?.model, 'mock');
   assert.throws(() => Reflect.apply(kernel.cancel, kernel, []), { code: 'INVALID_ARGUMENT' });
   assert.throws(() => kernel.cancel('   '), { code: 'INVALID_ARGUMENT' });
