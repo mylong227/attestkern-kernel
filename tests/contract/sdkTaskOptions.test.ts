@@ -76,6 +76,13 @@ test('创建阶段校验非法快捷选项，统一提供可行动的配置错�
     ...[false, { persist: false }, { certificates: false }].map(receipts => ({
       policy: { requireAudit: true }, features: { receipts },
     })),
+    { features: { telemetry: { dir: ' ' } } }, { features: { telemetry: 'yes' } },
+    { integrations: { sandbox: { name: 'x' } } }, { integrations: { telemetry: { record() {} } } },
+    { features: { mcp: true } },
+    { features: { mcp: { timeoutMs: 0 } }, integrations: { mcpServers: [{ name: 'local' }] } },
+    { integrations: { mcpServers: [{ name: 'local', url: 'http://127.0.0.1:1/mcp' }] } },
+    { features: { telemetry: true }, integrations: { telemetry: { record() {}, read() {}, verify() {} }, mcpServers: [] } },
+    { riskAcknowledgement: 'unsafe-adapter-combination' },
   ];
   const rejected = { code: 'CONFIG_ERROR', retryable: false, nextAction: 'check_configuration' };
   for (const item of options) {
@@ -84,6 +91,9 @@ test('创建阶段校验非法快捷选项，统一提供可行动的配置错�
   await assert.rejects(Reflect.apply(AttestKernel.create, AttestKernel, [{ model: fakeModel, policy: {} }]), rejected);
   await assert.rejects(Reflect.apply(AttestKernel.create, AttestKernel, [{ storage: 'memory' }, {}]), rejected);
   await assert.rejects(Reflect.apply(AttestKernel.create, AttestKernel, [{}, {}]), { code: 'INVALID_ARGUMENT' });
+  await assert.rejects(Reflect.apply(AttestKernel.create, AttestKernel, [
+    { storage: 'memory', riskAcknowledgement: 'unsafe-adapter-combination' },
+  ]), { code: 'CONFIG_ERROR', message: /受限执行/u });
   assert.equal(property.mock.calls.length, 0);
 });
 
@@ -112,6 +122,22 @@ test('宿主存储仅借用，失败回收和正常关停都不代关', async ()
   await kernel.close();
   await assert.rejects(AttestKernel.create('missing-provider', { workspaceRoot: root, integrations: { storage } }));
   assert.equal(close.mock.calls.length, 0);
+});
+
+test('宿主的遥测与沙箱端口经 integrations 接入任务入口，内核不替宿主关停它们', async () => {
+  const kernel = await AttestKernel.create({
+    workspaceRoot: root,
+    integrations: {
+      telemetry: { name: 'host-telemetry', record: () => 1, read: () => [], verify: () => ({}) } as never,
+      sandbox: { name: 'host-sandbox', check: async () => ({ allowed: true }) } as never,
+    },
+  });
+  try {
+    assert.equal((await kernel.runTask('你好')).status, 'completed');
+    assert.equal(kernel.capabilities().readiness?.model, 'mock');
+  } finally {
+    await kernel.close();
+  }
 });
 
 test('进度仅含有序元数据和已打码正文，通知异常不改变任务结果', async () => {

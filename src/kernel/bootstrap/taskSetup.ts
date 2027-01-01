@@ -2,10 +2,12 @@ import { ConfigError } from '../../contracts/errors/configError.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import { MOCK_ADAPTER_ID } from '../adapters/model/install/routing.ts';
 import { DEFAULT_LONG_TERM_MEMORY_PATH } from '../config/memoryStackAssembler.ts';
+import { runtimeTelemetryGuard } from '../config/runtimeTelemetryGuard.ts';
 import { TaskProgress } from './attestKernelEventPorts/taskProgress.ts';
 import type { AttestKernelInput } from './attestKernelTypes/attestKernelInput.ts';
 import type { AttestTaskOptions } from './attestKernelTypes/attestTaskOptions.ts';
 import type { AttestTaskSettings } from './attestKernelTypes/attestTaskSettings.ts';
+import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
 import { TaskApproval } from './taskApproval.ts';
 
 const taskKeys = ['onApproval', 'onEvent', 'policy', 'features', 'integrations'] as const;
@@ -28,6 +30,11 @@ export class TaskSetup {
   public constructor(request: string | AttestTaskSettings, options?: AttestTaskOptions) {
     if (typeof request !== 'string' && options !== undefined) throw new ConfigError('对象创建不能再传第二份选项');
     const values = typeof request !== 'string' ? request : options === undefined ? {} : options;
+    // 旧危险组合的确认在普通入口撤销：不静默丢弃，明确指向受限执行。
+    const declared: unknown = values;
+    if (typeof declared === 'object' && declared !== null && Object.hasOwn(declared, 'riskAcknowledgement')) {
+      throw new ConfigError('任务入口不接受 riskAcknowledgement；自动批准与无隔离的组合请改用受限执行：onApproval 明确授权，policy.minimumIsolation 声明底线');
+    }
     this.keys(values, 'create', typeof request === 'string' ? optionKeys : ['model', ...optionKeys]);
     const model = typeof request === 'string' ? request : request.model;
     const { workspaceRoot, storage, maxSteps, onEvent, onApproval, integrations, features, policy } = values;
@@ -38,6 +45,8 @@ export class TaskSetup {
     }
     this.checkIntegrations(integrations);
     this.checkFeatures(features);
+    this.checkTelemetry(features?.telemetry, integrations?.telemetry);
+    this.checkMcp(features?.mcp, integrations?.mcpServers);
     if (policy !== undefined) {
       this.keys(policy, 'policy', ['maxSteps', 'turnTokenBudget', 'costBudgetUsd', 'minimumIsolation', 'approvalSuspend', 'requireAudit']);
       this.flag(policy.requireAudit, 'policy.requireAudit');
@@ -60,6 +69,9 @@ export class TaskSetup {
       workspaceRoot, model: model?.trim() === MOCK_ADAPTER_ID ? undefined : model ?? integrations?.model,
       maxSteps: maxSteps === undefined ? policy?.maxSteps : maxSteps,
       storage: integrations?.storage,
+      sandbox: integrations?.sandbox,
+      telemetry: features?.telemetry === undefined ? integrations?.telemetry : features.telemetry,
+      ...(features?.mcp === undefined || features.mcp === false ? {} : { mcp: typeof features.mcp === 'object' ? features.mcp : {} }),
       minimumIsolation: policy?.minimumIsolation, approvals: onApproval && new TaskApproval(onApproval),
       workbench: features?.workbench, mcpServe: features?.mcpServe,
       receipts: this.receipts(features?.receipts),
@@ -76,8 +88,8 @@ export class TaskSetup {
 
   private checkIntegrations(value: AttestTaskOptions['integrations']): void {
     if (value === undefined) return;
-    this.keys(value, 'integrations', ['storage', 'model', 'extraTools', 'providerPresets', 'tenantId', 'mcpServers', 'authZenPolicy']);
-    const { storage, model, tenantId, authZenPolicy } = value;
+    this.keys(value, 'integrations', ['storage', 'model', 'extraTools', 'providerPresets', 'tenantId', 'mcpServers', 'authZenPolicy', 'sandbox', 'telemetry']);
+    const { storage, model, tenantId, authZenPolicy, sandbox, telemetry } = value;
     if (authZenPolicy !== undefined) {
       this.keys(authZenPolicy, 'integrations.authZenPolicy', ['decisionPort', 'expectedPolicyHash', 'organization']);
       if (typeof authZenPolicy.decisionPort?.evaluate !== 'function' || !nonBlank(authZenPolicy.expectedPolicyHash)) {
@@ -91,17 +103,58 @@ export class TaskSetup {
     if (model !== undefined && (!nonBlank(model?.name) || typeof model.generate !== 'function')) {
       throw new ConfigError('integrations.model 需要名称和 generate');
     }
+    if (sandbox !== undefined && (!nonBlank(sandbox?.name) || typeof sandbox?.check !== 'function')) {
+      throw new ConfigError('integrations.sandbox 需要名称和 check');
+    }
+    if (telemetry !== undefined && !runtimeTelemetryGuard.isPort(telemetry)) {
+      throw new ConfigError('integrations.telemetry 需要提供 record、read、verify 的遥测端口');
+    }
   }
 
   private checkFeatures(features: AttestTaskOptions['features']): void {
     if (features === undefined) return;
-    this.keys(features, 'features', ['receipts', 'longTermMemory', 'selfVerify', 'workbench', 'mcpServe']);
+    this.keys(features, 'features', ['receipts', 'longTermMemory', 'selfVerify', 'workbench', 'mcpServe', 'telemetry', 'mcp']);
     for (const name of ['workbench', 'mcpServe', 'longTermMemory'] as const) this.flag(features[name], 'features.' + name);
     const receipts = features.receipts;
     if (receipts !== undefined && typeof receipts !== 'boolean') {
       this.keys(receipts, 'features.receipts', ['persist', 'certificates']);
       this.flag(receipts.persist, 'features.receipts.persist');
       this.flag(receipts.certificates, 'features.receipts.certificates');
+    }
+    if (features.telemetry !== undefined && typeof features.telemetry !== 'boolean') {
+      this.keys(features.telemetry, 'features.telemetry', ['dir', 'path']);
+      for (const value of [features.telemetry.dir, features.telemetry.path]) {
+        if (value !== undefined && !nonBlank(value)) throw new ConfigError('features.telemetry 的 dir、path 必须是非空字符串');
+      }
+    }
+    if (features.mcp !== undefined && typeof features.mcp !== 'boolean') {
+      this.keys(features.mcp, 'features.mcp', ['timeoutMs', 'allowedServers']);
+      const { timeoutMs, allowedServers } = features.mcp;
+      if (timeoutMs !== undefined && (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0)) {
+        throw new ConfigError('features.mcp.timeoutMs 必须是正整数');
+      }
+      if (allowedServers !== undefined && (!Array.isArray(allowedServers) || allowedServers.some(name => !nonBlank(name)))) {
+        throw new ConfigError('features.mcp.allowedServers 必须是非空名称数组');
+      }
+    }
+  }
+
+  /** 遥测只有一个来源：任务入口的落盘声明或宿主投递器，同时出现即冲突。 */
+  private checkTelemetry(feature: NonNullable<AttestTaskOptions['features']>['telemetry'], port: RuntimeTelemetryPort | undefined): void {
+    if (feature !== undefined && port !== undefined) throw new ConfigError('features.telemetry 与 integrations.telemetry 互斥');
+  }
+
+  /** 客户端显式启用：有服务器必有开关，有开关必有服务器，不留声明了却没接线的半状态。 */
+  private checkMcp(
+    feature: NonNullable<AttestTaskOptions['features']>['mcp'],
+    servers: NonNullable<AttestTaskOptions['integrations']>['mcpServers'],
+  ): void {
+    const enabled = feature !== undefined && feature !== false;
+    if (servers !== undefined && servers.length > 0 && !enabled) {
+      throw new ConfigError('配置了 integrations.mcpServers 就必须启用 features.mcp');
+    }
+    if (enabled && (servers === undefined || servers.length === 0)) {
+      throw new ConfigError('features.mcp 需要同时提供 integrations.mcpServers');
     }
   }
 

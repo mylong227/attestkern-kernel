@@ -97,7 +97,7 @@ if (result.status === 'completed') {
 
 #### 任务选项与兼容边界
 
-字符串模型使用第二个参数。对象写法包含字符串 `storage`、`onEvent`、`onApproval`、`policy`、`features` 或 `integrations` 中至少一项时返回同一组任务操作，省略 `model` 使用模拟模型。只含旧字段的对象仍返回完整实例。旧 `config`、`approvals` 等字段不可与任务选项混用。
+字符串模型使用第二个参数。对象写法包含字符串 `storage`、`onEvent`、`onApproval`、`policy`、`features` 或 `integrations` 中至少一项时返回同一组任务操作，省略 `model` 使用模拟模型。只含旧字段的对象仍返回完整实例。旧 `config`、`approvals` 等字段不可与任务选项混用。旧 `riskAcknowledgement` 在任务入口被拒绝，报错指向受限执行：用 `onApproval` 明确授权，用 `policy.minimumIsolation` 声明隔离底线。
 
 | 选项 | 行为 |
 | --- | --- |
@@ -105,8 +105,8 @@ if (result.status === 'completed') {
 | `onEvent(event)` | 收到 `sessionId`、`type` 和可用的 `seq`。`text_delta` 按完整行打码后投递，末行随助手消息送达。`assistant.text` 是打码后的完整正文，显示时替换临时文本，`stream_reset` 表示丢弃临时文本。通知不传原始载荷、工具参数、推理和审批令牌 |
 | `onApproval(request)` | 可信宿主读取本次请求的副本，返回 `'allow'`、`'deny'` 或 `'suspend'`，支持异步。缺省拒绝。异常、非法返回值以及无法绑定调用编号的挂起均拒绝。策略与沙箱继续生效 |
 | `policy` | `maxSteps`、`turnTokenBudget`、正数 `costBudgetUsd`、`minimumIsolation` 复用原限额及隔离配置。`approvalSuspend` 控制现有审批等待超时后是否挂起，未设置时沿用启动配置。`requireAudit: true` 启用持久签名回执和执行证书，关闭时无法确认则抛错，不能在 close 时取消强制要求 |
-| `features` | `receipts` 可用布尔值或 `{ persist, certificates }`。回执落盘与会话落盘独立。`longTermMemory: true` 开启已有工作区长期记忆持久化。`selfVerify` 取原验证策略。`workbench`、`mcpServe` 仅在明确启用时启动监听 |
-| `integrations` | 已有模型或存储端口分别放入 `model`、`storage`，不得同时指定快捷值。`providerPresets`、`extraTools`、`mcpServers` 复用原声明。`authZenPolicy` 只允许 `decisionPort`、`expectedPolicyHash` 和可选组织绑定，不能指定只观察模式或放宽故障处置。宿主注入的存储由宿主关停 |
+| `features` | `receipts` 可用布尔值或 `{ persist, certificates }`。回执落盘与会话落盘独立。`longTermMemory: true` 开启已有工作区长期记忆持久化。`selfVerify` 取原验证策略。`workbench`、`mcpServe` 仅在明确启用时启动监听。`telemetry` 用 `true` 落到工作区默认目录，或 `{ dir, path }` 指定位置；外部投递器改放 `integrations.telemetry`，两者互斥。`mcp` 是 MCP 客户端的显式开关（`true` 或 `{ timeoutMs, allowedServers }`），必须与 `integrations.mcpServers` 同时提供：只给服务器或只开开关都会拒绝创建 |
+| `integrations` | 已有模型或存储端口分别放入 `model`、`storage`，不得同时指定快捷值。`providerPresets`、`extraTools`、`mcpServers` 复用原声明。`authZenPolicy` 只允许 `decisionPort`、`expectedPolicyHash` 和可选组织绑定，不能指定只观察模式或放宽故障处置。宿主注入的存储由宿主关停。`sandbox` 接宿主自有隔离后端，实际隔离不达 `policy.minimumIsolation` 时按原组合约束拒绝。`telemetry` 接宿主管理的遥测端口（`record`、`read`、`verify`），内核不代为关停 |
 
 `onEvent` 按发生顺序调用。异步处理的完成顺序由应用负责，内核不等业务回调结束。超过 128 个未完成通知时丢弃后续通知并记录告警，单行增量超过 16,384 个字符整体隐藏。进度只适用于展示，强制审计应使用回执。挂起后按 `pendingRequests` 逐项准备 `{ requestId, resumeToken, action }`，由可信宿主调用 `resumeSuspended`，不能把令牌发给模型。
 

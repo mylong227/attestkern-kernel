@@ -12,6 +12,7 @@
 - `AttestKernel.create('mock', { storage: 'sqlite' })` 或 `create({ storage: 'jsonl' })` 可以在同一工作区重启续接。默认仍使用内存。持久后端不可用时创建失败。
 - 任务入口新增 `onEvent`、`onApproval`、`policy`、`features`、`integrations`。带这些专用字段的对象和字符串调用都返回六项任务操作。原有无参、对象及端口注入调用继续返回完整实例，包根导出名称不变。
 - 存储自有资源由内核关停，宿主实现由宿主关停。任务入口的 `policy.costBudgetUsd` 拒绝非正数，旧配置的历史约定不变。详见 [API](docs/API.md)。
+- 任务入口补齐四个旧键的去向：`features.telemetry`（落盘声明）与 `integrations.telemetry`（宿主投递器）互斥；`integrations.sandbox` 接宿主自有隔离后端；`features.mcp` 是 MCP 客户端显式开关，必须与 `integrations.mcpServers` 同时提供；旧 `riskAcknowledgement` 在任务入口明确拒绝并提示改用受限执行。
 
 ### SDK-01 兼容单入口
 

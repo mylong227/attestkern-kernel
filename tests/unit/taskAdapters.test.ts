@@ -5,7 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { TaskProgress } from '../../src/kernel/bootstrap/attestKernelEventPorts/taskProgress.ts';
+import type { AttestTaskSettings } from '../../src/kernel/bootstrap/attestKernelTypes/attestTaskSettings.ts';
 import { TaskApproval } from '../../src/kernel/bootstrap/taskApproval.ts';
+import { TaskSetup } from '../../src/kernel/bootstrap/taskSetup.ts';
+import type { RuntimeTelemetryPort } from '../../src/contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
+import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 import { sessionStorageInstaller } from '../../src/kernel/adapters/storage/install/session.ts';
 
 test('通知积压与超长文本有界，流重置丢弃未完成的旧文本', async () => {
@@ -39,6 +43,38 @@ test('只有明确同意才会放行，审批拒绝、异常和无编号挂起�
   }
   const failed = new TaskApproval(async () => Promise.reject(new Error('callback failed')));
   assert.equal(await failed.decide(request), 'deny');
+});
+
+test('遥测、沙箱与 MCP 客户端的任务选项映射到原输入，来源冲突或半接线一律拒绝', () => {
+  const telemetry = { name: 'host-telemetry', record: () => 1, read: () => [], verify: () => ({}) } as unknown as RuntimeTelemetryPort;
+  const sandbox = { name: 'host-sandbox', check: async () => ({ allowed: true }) } as unknown as SandboxPort;
+  const servers = [{ name: 'local', url: 'http://127.0.0.1:1/mcp' }];
+  const direct = new TaskSetup({
+    features: { telemetry: { dir: 'telemetry' }, mcp: { timeoutMs: 5 } }, integrations: { sandbox, mcpServers: servers },
+  }).input;
+  assert.deepEqual(direct.telemetry, { dir: 'telemetry' });
+  assert.equal(direct.sandbox, sandbox);
+  assert.deepEqual(direct.mcp, { timeoutMs: 5 });
+  const injected = new TaskSetup({ features: { mcp: true }, integrations: { telemetry, mcpServers: servers } }).input;
+  assert.equal(injected.telemetry, telemetry);
+  assert.deepEqual(injected.mcp, {});
+  const off = new TaskSetup({ features: { telemetry: false, mcp: false } }).input;
+  assert.equal(off.telemetry, false);
+  assert.equal(off.mcp, undefined);
+  const invalid = { code: 'CONFIG_ERROR' };
+  for (const input of [
+    { features: { telemetry: true }, integrations: { telemetry, mcpServers: servers } },
+    { integrations: { mcpServers: servers } },
+    { features: { mcp: true } },
+    { features: { mcp: { timeoutMs: 0 } }, integrations: { mcpServers: servers } },
+    { features: { mcp: { allowedServers: [''] } }, integrations: { mcpServers: servers } },
+    { features: { telemetry: { dir: ' ' } } },
+    { features: { telemetry: 'yes' } },
+    { integrations: { sandbox: { name: 'x' } } },
+    { integrations: { telemetry: { record() {} } } },
+    { riskAcknowledgement: 'unsafe-adapter-combination' },
+  ]) assert.throws(() => new TaskSetup(input as unknown as AttestTaskSettings), invalid);
+  assert.throws(() => new TaskSetup('mock', { riskAcknowledgement: 'unsafe-adapter-combination' } as never), /受限执行/u);
 });
 
 test('持久会话库拒绝高版本、陌生表、共享文件或目录重定向，不覆盖原库', async ({ onTestFinished }) => {
