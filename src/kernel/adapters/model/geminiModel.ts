@@ -158,6 +158,7 @@ export class GeminiModel implements ModelPort {
         toolIds: this.toolIds,
         usage: undefined,
         finishReason: undefined,
+        closed: false,
       };
       // 完成性标记（2026-11-07 审计 P0）：`[DONE]` 或带 finishReason 的末帧才算正常结束。
       let sawTerminal = false;
@@ -352,8 +353,13 @@ export class GeminiModel implements ModelPort {
     state: GeminiStreamState,
   ): boolean {
     if (data === '[DONE]') {
+      state.closed = true;
       return true;
     }
+    // EX-01 迟到分片：`[DONE]` 之后的帧不投递、不入状态。
+    if (state.closed) return true;
+    // 结束原因已确定的流，后续帧只认 usageMetadata；文本 / 工具分片不再接受。
+    const finishedBefore = state.finishReason !== undefined;
     // 2026-11-12 审计 P2（M51）：第二份裸 JSON.parse 收口到 SseFrames.parse——
     // 该工具存在的理由正是「三条通路各写一份裸 parse 必然漂移」，Gemini 的副本
     // 漏掉了 provider 名与原始帧文本的诊断上下文。
@@ -362,7 +368,7 @@ export class GeminiModel implements ModelPort {
       throw GeminiWire.streamErrorOf(frame.error);
     }
     const candidate = frame.candidates?.[0];
-    for (const part of candidate?.content?.parts ?? []) {
+    for (const part of finishedBefore ? [] : candidate?.content?.parts ?? []) {
       if (typeof part.text === 'string' && part.text !== '') {
         if (part.thought === true) {
           state.reasoningChunks.push(part.text);

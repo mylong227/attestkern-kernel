@@ -36,3 +36,20 @@ test('NODE_OPTIONS 里的代理 shim 被剔除，其余开关保留', () => {
   );
   assert.equal(shim['NODE_OPTIONS'], '--max-old-space-size=512');
 });
+
+test('NODE_OPTIONS 中含空格的引号路径按整段剔除，不留下残缺参数', () => {
+  for (const options of [
+    '--require="D:/Program Files/WorkBuddy/node-language-shim.cjs" --max-old-space-size=512',
+    '--require "D:/Program Files/WorkBuddy/node-safe-delete-shim.cjs"',
+    '--import="C:/Program Files/Host/node-brokered-fs.mjs" --enable-source-maps',
+  ]) {
+    const env = KernelEnv.withSnapshot({ NODE_OPTIONS: options }, () => ShellChildEnv.clean());
+    assert.equal(env['NODE_OPTIONS'], options.includes('--max-old-space-size') ? '--max-old-space-size=512'
+      : options.includes('--enable-source-maps') ? '--enable-source-maps' : '');
+  }
+  const kept = KernelEnv.withSnapshot(
+    { NODE_OPTIONS: '--require="D:/Program Files/Host/telemetry.cjs" --max-old-space-size=512' },
+    () => ShellChildEnv.clean(),
+  );
+  assert.equal(kept['NODE_OPTIONS'], '--require="D:/Program Files/Host/telemetry.cjs" --max-old-space-size=512');
+});

@@ -605,6 +605,7 @@
         "    readonly runtime: AttestRuntime;",
         "    readonly agent: Agent;",
         "    readonly model: ModelPort;",
+        "    readonly modelCapabilities: readonly ModelCapabilityRow[] | undefined;",
         "    readonly storage: StoragePort;",
         "    readonly workbench: AttestKernelWorkbenchHandle | undefined;",
         "    readonly mcp: AttestKernelMcpHandle | undefined;",
@@ -695,6 +696,7 @@
         "export interface AttestKernelCapabilities {",
         "    readonly workspaceRoot: string;",
         "    readonly model: string;",
+        "    readonly modelCapabilities?: readonly ModelCapabilityRow[] | undefined;",
         "    readonly storage: string;",
         "    readonly tools: number;",
         "    readonly skills: number;",
@@ -846,6 +848,7 @@
         "    readonly runtime: AttestRuntime;",
         "    readonly agent: Agent;",
         "    readonly model: ModelPort;",
+        "    readonly modelCapabilities?: readonly ModelCapabilityRow[] | undefined;",
         "    readonly storage: StoragePort;",
         "    readonly closeStorage?: (() => void) | undefined;",
         "    readonly requireAudit?: boolean;",
@@ -3732,6 +3735,12 @@
       "MODEL_ADAPTER_IDS": [
         "export declare const MODEL_ADAPTER_IDS: readonly [\"mock\", \"openai\", \"anthropic\", \"responses\", \"llamacpp\", \"gemini\"];"
       ],
+      "MODEL_CAPABILITY_AXES": [
+        "export declare const MODEL_CAPABILITY_AXES: readonly [\"text\", \"streaming\", \"tools\", \"multiTool\", \"jsonObject\", \"jsonSchema\", \"images\", \"files\", \"cacheRead\", \"cacheWrite\", \"usage\", \"cancellation\", \"maxContext\"];"
+      ],
+      "MODEL_CAPABILITY_STATUSES": [
+        "export declare const MODEL_CAPABILITY_STATUSES: readonly [\"declared\", \"controlled-pass\", \"real-verified\", \"unsupported\", \"unknown\"];"
+      ],
       "ModelAdapterId": [
         "export type ModelAdapterId = (typeof MODEL_ADAPTER_IDS)[number];"
       ],
@@ -3757,6 +3766,40 @@
         "    withoutRetry(): ModelCallError;",
         "    static withUsage(error: ModelCallError, usage: ModelUsage | undefined, attempts?: number | undefined): ModelCallError;",
         "}"
+      ],
+      "ModelCapabilityAxis": [
+        "export type ModelCapabilityAxis = (typeof MODEL_CAPABILITY_AXES)[number];"
+      ],
+      "ModelCapabilityCell": [
+        "export interface ModelCapabilityCell {",
+        "    readonly status: ModelCapabilityStatus;",
+        "    readonly evidence?: ModelCapabilityEvidence | undefined;",
+        "    readonly note?: string | undefined;",
+        "}"
+      ],
+      "ModelCapabilityEvidence": [
+        "export interface ModelCapabilityEvidence {",
+        "    readonly test: string;",
+        "    readonly at: string;",
+        "    readonly note?: string | undefined;",
+        "}"
+      ],
+      "ModelCapabilityKey": [
+        "export interface ModelCapabilityKey {",
+        "    readonly adapter: string;",
+        "    readonly endpoint: string;",
+        "    readonly provider?: string | undefined;",
+        "    readonly model: string;",
+        "}"
+      ],
+      "ModelCapabilityRow": [
+        "export interface ModelCapabilityRow {",
+        "    readonly key: ModelCapabilityKey;",
+        "    readonly cells: Readonly<Record<ModelCapabilityAxis, ModelCapabilityCell>>;",
+        "}"
+      ],
+      "ModelCapabilityStatus": [
+        "export type ModelCapabilityStatus = (typeof MODEL_CAPABILITY_STATUSES)[number];"
       ],
       "ModelInvoker": [
         "export type ModelInvoker = (model: ModelPort, request: ModelRequest) => Promise<ModelOutput>;"
@@ -6766,6 +6809,7 @@
         "    readonly runtime: AttestRuntime;",
         "    readonly agent: Agent;",
         "    readonly model: ModelPort;",
+        "    readonly modelCapabilities: readonly ModelCapabilityRow[] | undefined;",
         "    readonly storage: StoragePort;",
         "    readonly workbench: AttestKernelWorkbenchHandle | undefined;",
         "    readonly mcp: AttestKernelMcpHandle | undefined;",
@@ -6856,6 +6900,7 @@
         "export interface AttestKernelCapabilities {",
         "    readonly workspaceRoot: string;",
         "    readonly model: string;",
+        "    readonly modelCapabilities?: readonly ModelCapabilityRow[] | undefined;",
         "    readonly storage: string;",
         "    readonly tools: number;",
         "    readonly skills: number;",
@@ -7007,6 +7052,7 @@
         "    readonly runtime: AttestRuntime;",
         "    readonly agent: Agent;",
         "    readonly model: ModelPort;",
+        "    readonly modelCapabilities?: readonly ModelCapabilityRow[] | undefined;",
         "    readonly storage: StoragePort;",
         "    readonly closeStorage?: (() => void) | undefined;",
         "    readonly requireAudit?: boolean;",
@@ -9764,8 +9810,48 @@
       "MODEL_ADAPTER_IDS": [
         "export declare const MODEL_ADAPTER_IDS: readonly [\"mock\", \"openai\", \"anthropic\", \"responses\", \"llamacpp\", \"gemini\"];"
       ],
+      "MODEL_CAPABILITY_AXES": [
+        "export declare const MODEL_CAPABILITY_AXES: readonly [\"text\", \"streaming\", \"tools\", \"multiTool\", \"jsonObject\", \"jsonSchema\", \"images\", \"files\", \"cacheRead\", \"cacheWrite\", \"usage\", \"cancellation\", \"maxContext\"];"
+      ],
+      "MODEL_CAPABILITY_STATUSES": [
+        "export declare const MODEL_CAPABILITY_STATUSES: readonly [\"declared\", \"controlled-pass\", \"real-verified\", \"unsupported\", \"unknown\"];"
+      ],
       "ModelAdapterId": [
         "export type ModelAdapterId = (typeof MODEL_ADAPTER_IDS)[number];"
+      ],
+      "ModelCapabilityAxis": [
+        "export type ModelCapabilityAxis = (typeof MODEL_CAPABILITY_AXES)[number];"
+      ],
+      "ModelCapabilityCell": [
+        "export interface ModelCapabilityCell {",
+        "    readonly status: ModelCapabilityStatus;",
+        "    readonly evidence?: ModelCapabilityEvidence | undefined;",
+        "    readonly note?: string | undefined;",
+        "}"
+      ],
+      "ModelCapabilityEvidence": [
+        "export interface ModelCapabilityEvidence {",
+        "    readonly test: string;",
+        "    readonly at: string;",
+        "    readonly note?: string | undefined;",
+        "}"
+      ],
+      "ModelCapabilityKey": [
+        "export interface ModelCapabilityKey {",
+        "    readonly adapter: string;",
+        "    readonly endpoint: string;",
+        "    readonly provider?: string | undefined;",
+        "    readonly model: string;",
+        "}"
+      ],
+      "ModelCapabilityRow": [
+        "export interface ModelCapabilityRow {",
+        "    readonly key: ModelCapabilityKey;",
+        "    readonly cells: Readonly<Record<ModelCapabilityAxis, ModelCapabilityCell>>;",
+        "}"
+      ],
+      "ModelCapabilityStatus": [
+        "export type ModelCapabilityStatus = (typeof MODEL_CAPABILITY_STATUSES)[number];"
       ],
       "ModelInvoker": [
         "export type ModelInvoker = (model: ModelPort, request: ModelRequest) => Promise<ModelOutput>;"

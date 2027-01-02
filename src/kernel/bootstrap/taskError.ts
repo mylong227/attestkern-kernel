@@ -32,7 +32,9 @@ export class TaskError extends AttestError {
       case ErrorCode.SESSION_BUSY: return 'wait';
       case ErrorCode.NOT_CONFIGURED:
       case ErrorCode.CONFIG_ERROR:
-      case ErrorCode.NOT_READY: return 'check_configuration';
+      case ErrorCode.NOT_READY:
+      // 已配置的模型承载不了任务所需能力（EX-01）：换模型 / 调整路由或输入，不是检查会话。
+      case ErrorCode.NOT_SUPPORTED: return 'check_configuration';
       case ErrorCode.PERMISSION_DENIED: return 'request_permission';
       case ErrorCode.INVALID_ARGUMENT:
       case ErrorCode.NOT_FOUND:

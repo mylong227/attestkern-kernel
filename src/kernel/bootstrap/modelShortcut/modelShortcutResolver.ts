@@ -3,7 +3,6 @@ import type { ModelPort } from "../../../contracts/ports/model/model.ts";
 import {
   createModelAdapterRegistry,
   type ModelAdapterRegistry,
-  type ModelAdapterSpec,
 } from "../../adapters/model/modelAdapterRegistry.ts";
 import { KernelEnv } from "../../config/kernelEnv.ts";
 import { providerPresets } from "../../config/providerPresets.ts";
@@ -40,16 +39,25 @@ export class ModelShortcutResolver {
     overrides?: readonly ProviderPresetConfig[],
     adapters: ModelAdapterRegistry = createModelAdapterRegistry(),
   ): ModelPort {
-    const target = ModelShortcutResolver.targetOf(shortcut, overrides);
+    return ModelShortcutResolver.portOf(ModelShortcutResolver.targetOf(shortcut, overrides), adapters);
+  }
+
+  /**
+   * 按已解析的预设目标构造模型端口（不发起任何网络请求——连通性由首次调用时判）。
+   * 经注册表 `create` 构造：端口带能力门禁（EX-01），预设 id 进入矩阵标识的提供商位。
+   * @param target 预设与生效模型名。
+   * @param adapters 适配器注册表（组合根注入）。
+   * @returns 就绪的模型端口。
+   */
+  public static portOf(target: ShortcutTarget, adapters: ModelAdapterRegistry = createModelAdapterRegistry()): ModelPort {
     // 预设层已把 `adapter` 校验为 openai / anthropic / responses，而注册表是
-    // `Record<ModelAdapterId, …>` 全量表（编译期逐项锁死）⇒ 此处查找恒有值；
-    // 断言只为去掉结构不可达的兜底分支（真正的 fail-closed 在预设校验层）。
-    const spec = adapters.get(target.preset.adapter) as ModelAdapterSpec;
-    return spec.create({
+    // `Record<ModelAdapterId, …>` 全量表（编译期逐项锁死）⇒ 构造恒有规格；
+    // 真正的 fail-closed 在预设校验层。
+    return adapters.create(target.preset.adapter, {
       baseUrl: target.preset.baseUrl,
       model: target.modelId,
       ...(target.preset.needsKey ? { apiKey: ModelShortcutResolver.apiKeyOf(target.preset) } : {}),
-    });
+    }, { provider: target.preset.id });
   }
 
   /**
@@ -59,7 +67,7 @@ export class ModelShortcutResolver {
    * @returns 命中的预设与生效模型名。
    * @throws Error 快捷串为空 / 未知厂商（报错列出全部可用 id）。
    */
-  private static targetOf(shortcut: string, overrides?: readonly ProviderPresetConfig[]): ShortcutTarget {
+  public static targetOf(shortcut: string, overrides?: readonly ProviderPresetConfig[] | undefined): ShortcutTarget {
     const normalized = shortcut.trim();
     if (normalized === '') {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, `model 快捷串为空——格式：'厂商id' 或 '厂商id:模型名'（如 'deepseek' / 'deepseek:deepseek-v4-flash'）`);

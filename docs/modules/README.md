@@ -8,7 +8,7 @@
 | --- | --- |
 | [纯计算基础（foundation）](foundation.md) | `jcs.property.test.ts`、`jcsConformance.test.ts` |
 | [回合执行（runtime-core）](runtime-core.md) | `runtimePortFailures.test.ts`、`hashEventLog.property.test.ts`、`turnCancellation.test.ts`、`stepAssembly.test.ts`、`stepFinalizeTools.test.ts`、`agentSessionResourceCleanup.test.ts`、`turnRunner.coverage.test.ts`、`toolCancellationFlush.test.ts`、`toolCallPairs.test.ts`、`interruptResume.test.ts`、`replayDeterminism.test.ts` |
-| [模型接入（model-access）](model-access.md) | `modelAdapterRegistryInjection.test.ts`、`modelAdapterContract.test.ts`、`sdkPackage.test.ts`、`modelStreamIntegrity.test.ts`、`retryUsageMerge.test.ts`、`routePricingDefaults.test.ts`、`sseParser.test.ts` |
+| [模型接入（model-access）](model-access.md) | `modelCapabilityMatrix.test.ts`、`modelSemanticParity.test.ts`、`modelAdapterRegistryInjection.test.ts`、`modelAdapterContract.test.ts`、`sdkPackage.test.ts`、`modelStreamIntegrity.test.ts`、`retryUsageMerge.test.ts`、`routePricingDefaults.test.ts`、`sseParser.test.ts` |
 | [工具执行（tools）](tools.md) | `agentGateContract.test.ts`、`runtimePortFailures.test.ts`、`toolRoundSanitizer.property.test.ts`、`capabilityPorts.test.ts`、`toolPackages.test.ts`、`toolPackageExtension.test.ts`、`configToolRegistry.coverage.test.ts`、`adapterCompletions.test.ts`、`loopResilience.test.ts` |
 | [上下文与记忆（context-memory）](context-memory.md) | `layeredCodeGraphScope.test.ts`、`deterministicCompressor.coverage.test.ts`、`modelRequestHash.property.test.ts`、`capabilityPorts.test.ts`、`repoMapContextEngine.coverage.test.ts` |
 | [审批与隔离（policy-safety）](policy-safety.md) | `approvalPriority.property.test.ts`、`adapterCombinationGuard.test.ts`、`agentGateContract.test.ts`、`capabilityPorts.test.ts` |
@@ -24,7 +24,7 @@
 
 | 入口 | 示例 | 集成测试 | 契约测试 |
 | --- | ---: | ---: | ---: |
-| 顶层 | 9 | 10 | 58 |
+| 顶层 | 9 | 10 | 59 |
 | `/package.json` | 0 | 0 | 0 |
 | `/embed` | 2 | 2 | 22 |
 | `/tools` | 0 | 0 | 1 |
@@ -41,7 +41,7 @@
 
 ## 可复核清单
 
-- `package.json` 声明 14 个导出键，含包元数据。顶层签名快照锁定 60 个符号；全部 13 个显式源码入口共记录 601 个导出符号与 2591 条声明。运行 `npm run api:check` 核验。
+- `package.json` 声明 14 个导出键，含包元数据。顶层签名快照锁定 60 个符号；全部 13 个显式源码入口共记录 601 个导出符号与 2607 条声明。运行 `npm run api:check` 核验。
 - `npm run mutation:gate` 在 6 个关键域运行 16 个变异。
 - `defaults/v8-ignore-index.json` 登记 282 条指令，起止标记分别计数。运行 `npm run drift:check` 核对源码和索引。
 

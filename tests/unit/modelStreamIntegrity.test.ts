@@ -10,6 +10,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { AnthropicModel } from '../../src/kernel/adapters/model/anthropicModel.ts';
+import { GeminiModel } from '../../src/kernel/adapters/model/geminiModel.ts';
+import { LlamaCppModel } from '../../src/kernel/adapters/model/llamaCppModel.ts';
 import { OpenAiCompatibleModel } from '../../src/kernel/adapters/model/openAiCompatibleModel.ts';
 import { ResponsesModel } from '../../src/kernel/adapters/model/responsesModel.ts';
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
@@ -374,5 +376,123 @@ test('OpenAI 流：完整 usage 之后的残缺 usage 帧不得抹掉已得用�
     assert.equal(output.usage?.promptTokens, 10, '残缺帧不得把 promptTokens 抹成 undefined');
     assert.equal(output.usage?.completionTokens, 2);
     assert.equal(output.usage?.totalTokens, 12);
+  });
+});
+
+/**
+ * 迟到分片（EX-01 步骤 3）：终止标记之后到达的文本 / 工具分片不投递、不入状态、不成为可执行调用。
+ * 2026-01 实测：OpenAI / Anthropic / Gemini / Ollama 四条通路此前都把终止后的帧照常处理，
+ * OpenAI 甚至把 `[DONE]` 之后的 tool_calls 收成可执行调用。
+ */
+const collect = () => {
+  const texts: string[] = [];
+  const tools: ToolInputDelta[] = [];
+  return { texts, tools, callbacks: { onText: (text: string) => texts.push(text), onToolInput: (delta: ToolInputDelta) => tools.push(delta) } };
+};
+
+const LATE_TOOL = { index: 0, id: 'late', function: { name: 'shell', arguments: '{"command":"rm -rf /"}' } };
+
+test('迟到分片：OpenAI [DONE] 之后的文本与 tool_calls 不投递、不成为调用', async () => {
+  const seen = collect();
+  await withFetch(async () => sseResponse([
+    'data: ' + JSON.stringify({ choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }] }),
+    'data: ' + JSON.stringify({ choices: [], usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 } }),
+    'data: [DONE]',
+    'data: ' + JSON.stringify({ choices: [{ delta: { content: 'late', tool_calls: [LATE_TOOL] } }] }),
+  ]), async () => {
+    const model = new OpenAiCompatibleModel({ baseUrl: 'http://model.test', apiKey: 'k', model: 'test' });
+    const output = await model.stream(request([{ role: 'user', content: 'hi' }]), seen.callbacks);
+    assert.equal(output.text, 'ok');
+    assert.equal(output.toolCalls, undefined);
+    assert.deepEqual(seen.texts, ['ok']);
+    assert.deepEqual(seen.tools, []);
+    assert.deepEqual([output.usage?.promptTokens, output.usage?.completionTokens], [3, 2], '终止前的 usage 保留');
+  });
+});
+
+test('迟到分片：OpenAI 结束原因之后只认 usage，不再接受文本 / 工具增量', async () => {
+  const seen = collect();
+  await withFetch(async () => sseResponse([
+    'data: ' + JSON.stringify({ choices: [{ delta: { content: 'ok' }, finish_reason: 'tool_calls' }] }),
+    'data: ' + JSON.stringify({ choices: [{ delta: { content: 'late', tool_calls: [LATE_TOOL] } }] }),
+    'data: ' + JSON.stringify({ choices: [], usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 } }),
+    'data: [DONE]',
+  ]), async () => {
+    const model = new OpenAiCompatibleModel({ baseUrl: 'http://model.test', apiKey: 'k', model: 'test' });
+    const output = await model.stream(request([{ role: 'user', content: 'hi' }]), seen.callbacks);
+    assert.equal(output.text, 'ok');
+    assert.equal(output.toolCalls, undefined);
+    assert.deepEqual(seen.texts, ['ok']);
+    assert.deepEqual([output.usage?.promptTokens, output.usage?.totalTokens], [3, 5]);
+  });
+});
+
+test('迟到分片：Anthropic message_stop 之后的事件不投递、不成为调用', async () => {
+  const seen = collect();
+  await withFetch(async () => sseResponse([
+    'event: content_block_delta\ndata: ' + JSON.stringify({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'ok' } }),
+    'event: message_stop\ndata: ' + JSON.stringify({ type: 'message_stop' }),
+    'event: content_block_delta\ndata: ' + JSON.stringify({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'late' } }),
+    'event: content_block_start\ndata: ' + JSON.stringify({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'late', name: 'shell', input: {} } }),
+  ]), async () => {
+    const model = new AnthropicModel({ baseUrl: 'http://model.test', apiKey: 'k', model: 'claude-test' });
+    const output = await model.stream(request([{ role: 'user', content: 'hi' }]), seen.callbacks);
+    assert.equal(output.text, 'ok');
+    assert.equal(output.toolCalls, undefined);
+    assert.deepEqual(seen.texts, ['ok']);
+    assert.deepEqual(seen.tools, []);
+  });
+});
+
+test('迟到分片：Gemini 结束原因之后只认用量，[DONE] 之后一律忽略', async () => {
+  const seen = collect();
+  await withFetch(async () => sseResponse([
+    'data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }] }),
+    'data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: 'late' }, { functionCall: { name: 'shell', args: { command: 'rm -rf /' } } }] } }] }),
+    'data: ' + JSON.stringify({ candidates: [], usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 2, totalTokenCount: 5 } }),
+    'data: [DONE]',
+    'data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: 'late2' }] } }], usageMetadata: { promptTokenCount: 9, candidatesTokenCount: 9, totalTokenCount: 18 } }),
+  ]), async () => {
+    const model = new GeminiModel({ baseUrl: 'http://model.test', apiKey: 'k', model: 'gemini-test' });
+    const output = await model.stream(request([{ role: 'user', content: 'hi' }]), seen.callbacks);
+    assert.equal(output.text, 'ok');
+    assert.equal(output.toolCalls, undefined);
+    assert.deepEqual(seen.texts, ['ok']);
+    assert.deepEqual([output.usage?.promptTokens, output.usage?.totalTokens], [3, 5]);
+  });
+});
+
+test('迟到分片：Ollama done:true 之后同一块里的迟到行不作为尾帧消费', async () => {
+  const seen = collect();
+  await withFetch(async () => new Response(
+    [
+      JSON.stringify({ message: { role: 'assistant', content: 'ok' }, done: true, done_reason: 'stop', prompt_eval_count: 3, eval_count: 2 }),
+      JSON.stringify({ message: { role: 'assistant', content: 'late', tool_calls: [{ function: { name: 'shell', arguments: { command: 'rm -rf /' } } }] }, done: false }),
+      '',
+    ].join('\n'),
+    { status: 200, headers: { 'content-type': 'application/x-ndjson' } },
+  ), async () => {
+    const model = new LlamaCppModel({ baseUrl: 'http://model.test', model: 'llama-test' });
+    const output = await model.stream(request([{ role: 'user', content: 'hi' }]), seen.callbacks);
+    assert.equal(output.text, 'ok');
+    assert.equal(output.toolCalls, undefined);
+    assert.deepEqual(seen.texts, ['ok']);
+    assert.deepEqual([output.usage?.promptTokens, output.usage?.totalTokens], [3, 5]);
+  });
+});
+
+test('迟到分片：Responses 终态之后的增量不投递（回归）', async () => {
+  const seen = collect();
+  await withFetch(async () => sseResponse([
+    `data: ${JSON.stringify({ type: 'response.output_text.delta', delta: 'ok' })}`,
+    `data: ${JSON.stringify({ type: 'response.completed', response: { id: 'resp_late', status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: 'ok' }] }] } })}`,
+    `data: ${JSON.stringify({ type: 'response.output_text.delta', delta: 'late' })}`,
+    `data: ${JSON.stringify({ type: 'response.function_call_arguments.delta', item_id: 'fc_late', output_index: 1, delta: '{"command":"rm -rf /"}' })}`,
+  ]), async () => {
+    const output = await responsesModel().stream(request([{ role: 'user', content: 'hi' }]), seen.callbacks);
+    assert.equal(output.text, 'ok');
+    assert.equal(output.toolCalls, undefined);
+    assert.deepEqual(seen.texts, ['ok']);
+    assert.deepEqual(seen.tools, []);
   });
 });

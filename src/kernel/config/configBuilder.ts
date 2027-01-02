@@ -5,6 +5,7 @@ import {
   ModelTransportStack,
   MOCK_ADAPTER_ID,
   createModelAdapterRegistry,
+  type ModelAdapterIdentity,
   type ModelAdapterRegistry,
   ModelRouter,
   type ModelRouterOptions,
@@ -12,6 +13,7 @@ import {
 } from '../adapters/model/install/routing.ts';
 import type { ModelAccessConfig } from './slices/modelAccessConfig.ts';
 import { ModelAccessProjection } from './slices/modelAccessProjection.ts';
+import type { ModelCapabilityRow } from '../../contracts/ports/model/capability/modelCapabilityRow.ts';
 import { BudgetedModel, RouterEntryPricing } from '../adapters/model/install/pricing.ts';
 import { CostBudget } from '../adapters/model/api/budget.ts';
 import { ConfigError } from './configError.ts';
@@ -269,13 +271,14 @@ export class ConfigBuilder {
     providerPresetOverrides?: readonly ProviderPresetConfig[],
   ): ModelPort {
     const preset = this.providerPresetOf(entry, providerPresetOverrides);
-    const type = entry.adapter ?? preset?.adapter ?? MOCK_ADAPTER_ID;
+    const type = ConfigBuilder.adapterTypeOf(entry, preset);
     const spec = this.adapters.get(type);
     if (spec === undefined) {
       throw new ConfigError(`modelRouter 未知 adapter 类型 "${String(type)}"`);
     }
+    const identity = ConfigBuilder.identityOf(entry);
     if (spec.defaultsId === undefined) {
-      return spec.create({ baseUrl: '', model: entry.model }); // mock：无端点、无凭据
+      return this.adapters.create(type, { baseUrl: '', model: entry.model }, identity); // mock：无端点、无凭据
     }
     const defaults = endpointDefaults.resolveAdapter(spec.defaultsId);
     if (defaults === undefined) {
@@ -291,11 +294,54 @@ export class ConfigBuilder {
       }
       throw new ConfigError(this.missingCredentialMessage(entry, type, apiKeyEnv));
     }
-    return spec.create({
+    return this.adapters.create(type, {
       baseUrl,
       model: entry.model,
       ...(apiKey === undefined ? {} : { apiKey }),
-    });
+    }, identity);
+  }
+
+  /**
+   * 已配置模型的能力矩阵行（EX-01）：路由条目逐条一行，快捷串一行。
+   * 只读矩阵与部署方声明，不构造端口、不触发探测。
+   * @param router 文件里的 `modelRouter`（缺省表示没有路由）。
+   * @param shortcut 字符串快捷解析出的适配器 / 提供商 / 模型（没有快捷串时为 undefined）。
+   * @param providerPresetOverrides `providerPresets` 覆盖。
+   * @returns 矩阵行；宿主直接注入 ModelPort 时为空数组（没有可识别的模型版本）。
+   */
+  public modelCapabilities(
+    router: ModelRouterConfig | undefined,
+    shortcut: { readonly adapter: string; readonly provider: string; readonly model: string } | undefined,
+    providerPresetOverrides?: readonly ProviderPresetConfig[],
+  ): readonly ModelCapabilityRow[] {
+    if (router !== undefined) {
+      return Object.freeze(router.entries.map((entry) => this.adapters.capabilityRow(
+        ConfigBuilder.adapterTypeOf(entry, this.providerPresetOf(entry, providerPresetOverrides)),
+        entry.model,
+        ConfigBuilder.identityOf(entry),
+      )));
+    }
+    if (shortcut !== undefined) {
+      return Object.freeze([this.adapters.capabilityRow(shortcut.adapter, shortcut.model, { provider: shortcut.provider })]);
+    }
+    return Object.freeze([]);
+  }
+
+  /** 条目生效的适配器类型：条目 `adapter` > 厂商预设 `adapter` > mock。 */
+  private static adapterTypeOf(
+    entry: ModelRouterConfig['entries'][number],
+    preset: ProviderPresetConfig | undefined,
+  ): string {
+    return entry.adapter ?? preset?.adapter ?? MOCK_ADAPTER_ID;
+  }
+
+  /** 条目进入能力矩阵的身份：提供商 + 部署方声明（只带存在的字段）。 */
+  private static identityOf(entry: ModelRouterConfig['entries'][number]): ModelAdapterIdentity {
+    return {
+      ...(entry.provider === undefined ? {} : { provider: entry.provider }),
+      ...(entry.capabilities === undefined ? {} : { capabilities: entry.capabilities }),
+      ...(entry.maxContextTokens === undefined ? {} : { maxContextTokens: entry.maxContextTokens }),
+    };
   }
 
   /**

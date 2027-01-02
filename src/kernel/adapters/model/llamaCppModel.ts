@@ -187,7 +187,8 @@ export class LlamaCppModel implements ModelPort {
       // 显式释放底层流：连接不必等服务器自己关（此时已解锁；已关闭时 cancel 幂等）。
       await body.cancel().catch(() => undefined);
     }
-    const tail = buffer.trim();
+    // EX-01 迟到分片：done:true 之后残留的缓冲是迟到的帧，不得当作尾帧消费。
+    const tail = sawDone ? '' : buffer.trim();
     usage = this.consumeTail(tail, callbacks, chunks, toolCalls, usage);
     if (seen !== undefined) seen.usage = usage;
     StreamCompleteness.assertComplete({ terminal: sawDone, finishReason: doneReason }, 'Ollama');

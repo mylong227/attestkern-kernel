@@ -16,4 +16,6 @@ export interface GeminiStreamState {
   usage?: ModelUsage | undefined;
   /** 结束原因（取最后一个非空值）。 */
   finishReason?: string | undefined;
+  /** 已见到 `[DONE]`：之后的帧一律忽略（EX-01 迟到分片）。 */
+  closed: boolean;
 }

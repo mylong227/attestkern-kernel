@@ -19,6 +19,7 @@ import { KernelEnv } from '../config/kernelEnv.ts';
 import { AttestConfigInput } from './attestConfigInput.ts';
 import { ConfigSnapshotComposer } from '../composition/configSnapshotComposer.ts';
 import { runtimeConfigInstaller } from '../config/runtimeConfigInstaller.ts';
+import { configBuilder } from '../config/configBuilder.ts';
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import { Agent } from '../composition/agent.ts';
 import { TaskError } from './taskError.ts';
@@ -108,10 +109,11 @@ export class AttestKernelAssembler {
     // M115：`model` 接受字符串快捷（'厂商id' / '厂商id:模型名'）——经 ModelShortcutResolver
     // 复用预设数据与适配器注册表单一真源解析；`providerPresets` 覆盖与 `attestkern.json` 同形。
     const rawModel = input.model ?? configPart.model;
-    const model =
-      typeof rawModel === 'string'
-        ? ModelShortcutResolver.resolve(rawModel, configPart.providerPresets)
-        : (rawModel ?? this.defaultModel());
+    const shortcut = typeof rawModel === 'string'
+      ? ModelShortcutResolver.targetOf(rawModel, configPart.providerPresets)
+      : undefined;
+    const injected = typeof rawModel === 'string' ? undefined : rawModel;
+    const model = shortcut !== undefined ? ModelShortcutResolver.portOf(shortcut) : (injected ?? this.defaultModel());
     const storage = input.storage ?? configPart.storage ?? open?.(workspaceRoot) ?? new MemoryStorage();
     const snapshot = ConfigSnapshotComposer.compose({
       ...configPart, workspaceRoot, maxSteps, model, storage,
@@ -127,7 +129,7 @@ export class AttestKernelAssembler {
       this.warnRouterOverridesModel(snapshot.legacy.modelRouter);
     }
     const installTelemetry = this.telemetry.prepare(input.telemetry, workspaceRoot, snapshot.legacy.runtimeTelemetry);
-    return { snapshot, maxSteps, sources, workspaceRoot, storage, model, installTelemetry };
+    return { snapshot, maxSteps, sources, workspaceRoot, storage, model, shortcut, installTelemetry };
   }
 
   private async loadPlugins(pluginStack: AttestKernelParts['config']['pluginStack']): Promise<void> {
@@ -147,9 +149,17 @@ export class AttestKernelAssembler {
     construct: (parts: AttestKernelParts) => T,
     taskInput?: { readonly setup: TaskSetup; readonly open: (root: string) => StoragePort | undefined },
   ): Promise<T> {
-    const { snapshot, maxSteps, sources, workspaceRoot, storage, model, installTelemetry } = this.prepare(input, taskInput?.open);
+    const { snapshot, maxSteps, sources, workspaceRoot, storage, model, shortcut, installTelemetry } = this.prepare(input, taskInput?.open);
     const task = taskInput?.setup;
     const configPart = snapshot.legacy;
+    // EX-01：已配置模型的能力矩阵行，只读矩阵与部署方声明，不触发探测；路由覆盖快捷串时按路由条目投影。
+    const modelCapabilities = configBuilder.modelCapabilities(
+      configPart.modelRouter,
+      shortcut === undefined
+        ? undefined
+        : { adapter: shortcut.preset.adapter, provider: shortcut.preset.id, model: shortcut.modelId },
+      configPart.providerPresets,
+    );
 
     // ---- 回执链（先建：事件观察者要挂它） ----
     const receiptOptions = ReceiptAssembler.resolveOptions(input.receipts);
@@ -228,6 +238,7 @@ export class AttestKernelAssembler {
         runtime,
         agent,
         model,
+        ...(modelCapabilities.length === 0 ? {} : { modelCapabilities }),
         storage,
         events: observedEvents,
         ...(workbench === undefined ? {} : { workbench }),

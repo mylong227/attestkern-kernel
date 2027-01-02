@@ -123,6 +123,8 @@ export class AnthropicModel implements ModelPort {
       await sseParser.read(body, (event) => {
         // 每个 SSE 事件块都算「有进展」：只要流持续吐字，长响应就不会被空闲超时误杀。
         guard?.touch();
+        // EX-01 迟到分片：message_stop 之后的事件不投递、不入状态。
+        if (sawTerminal) return;
         sawTerminal =
           this.handleEvent(event.data, callbacks, chunks, toolBlocks, usageState, reasoningChunks) ||
           sawTerminal;

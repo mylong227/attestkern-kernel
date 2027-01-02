@@ -23,6 +23,7 @@ import { ConfigPathResolver } from '../../../../src/kernel/config/configPathReso
 import { LocalDirSource } from '../../../../src/kernel/plugin/localDirSource.ts';
 import { PluginRegistry } from '../../../../src/kernel/plugin/pluginRegistry.ts';
 import { PluginManager } from '../../../../src/kernel/plugin/pluginManager.ts';
+import { ModelCapabilityGate } from '../../../../src/kernel/adapters/model/capability/modelCapabilityGate.ts';
 import { WorkbenchServer } from '../../../../src/kernel/workbench/workbenchServer.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
 import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
@@ -110,7 +111,8 @@ test('存储与模型：config.storage 透传；字符串快捷经 ModelShortcut
   });
   try {
     assert.equal(parts.storage, storage, 'config.storage 必须被采用');
-    assert.equal(parts.model.constructor.name, 'OpenAiCompatibleModel');
+    assert.ok(parts.model instanceof ModelCapabilityGate);
+    assert.equal(parts.model.adapter.constructor.name, 'OpenAiCompatibleModel');
   } finally {
     await closeParts(parts);
   }
@@ -131,7 +133,8 @@ test('modelRouter 覆盖显式 model：装配成功（并发出可行动告警�
   try {
     // modelRouter 覆盖显式 model：装配成功；这一层的职责只是发出「可行动告警」
     // （具体路由构造在 configBuilder 内），故这里断言显式 model 仍被尊重。
-    assert.equal(parts.model.constructor.name, 'OpenAiCompatibleModel');
+    assert.ok(parts.model instanceof ModelCapabilityGate);
+    assert.equal(parts.model.adapter.constructor.name, 'OpenAiCompatibleModel');
   } finally {
     await closeParts(parts);
   }

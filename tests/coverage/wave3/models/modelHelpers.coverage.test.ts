@@ -957,7 +957,8 @@ test('ResponsesStreamAccumulator：事件分派/工具增量/终态/畸形帧', 
 
   assert.deepEqual(texts, ['he']);
   assert.equal(accumulator.textOf(), 'he');
-  assert.equal(accumulator.completedOf()?.['id'], 'r2');
+  // EX-01 迟到分片（2027-01-02 行为变更）：第一个终态为准，之后的 completed / incomplete 不得改写结果。
+  assert.equal(accumulator.completedOf()?.['id'], 'r1');
   assert.equal(tools.length, 3);
   assert.equal((tools[0] as { id: string }).id, 'call_1');
   assert.equal((tools[1] as { partialJson: string }).partialJson, '{"a":1}');

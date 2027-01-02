@@ -9,6 +9,7 @@ import type { AttestKernelCloseOptions } from './attestKernelTypes/attestKernelC
 import type { InterjectionDecision } from '../core/steering/interjectionClassifier.ts';
 import type { ImageContent, FileAttachment } from '../../contracts/ports/model/model.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
+import type { ModelCapabilityRow } from '../../contracts/ports/model/capability/modelCapabilityRow.ts';
 import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
@@ -84,6 +85,8 @@ export class AttestKernel {
   public readonly agent: Agent;
   /** 实际生效的模型端口。 */
   public readonly model: ModelPort;
+  /** 已配置模型的能力矩阵行（EX-01）；宿主直接注入 ModelPort 时为 undefined。 */
+  public readonly modelCapabilities: readonly ModelCapabilityRow[] | undefined;
   /** 实际生效的存储端口。 */
   public readonly storage: StoragePort;
   /** 工作台句柄（`workbench: false` 时 undefined）。 */
@@ -119,6 +122,7 @@ export class AttestKernel {
     this.a2aHost = new A2aHost(this.agent, this.runtime.host ?? new DefaultHostFacade());
     // parts.model 是启动时解析的原始适配器。宿主直调也必须经实际生效的路由和计费链。
     this.model = parts.config.model;
+    this.modelCapabilities = parts.modelCapabilities;
     this.storage = parts.storage;
     const options = this.config.selfVerify;
     this.shutdown = new KernelShutdown(parts, this.a2aHost, {

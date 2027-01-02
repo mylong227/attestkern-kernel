@@ -338,6 +338,11 @@ export class OpenAiCompatibleModel implements ModelPort {
       state.sawDone = true;
       return;
     }
+    // EX-01 迟到分片：终止标记之后到达的任何帧都不投递、不入状态——否则 `[DONE]` 后的
+    // tool_calls 会被收成可执行调用。
+    if (state.sawDone) return;
+    // 结束原因已确定的流，后续帧只认 usage（末块常带 usage）；文本 / 工具增量不再接受。
+    const finishedBefore = state.finishReason !== undefined;
     const json = SseFrames.parse(data, `OpenAI 兼容`) as ChatCompletionChunk & {
       readonly error?: {
         readonly code?: string;
@@ -379,6 +384,7 @@ export class OpenAiCompatibleModel implements ModelPort {
       );
     }
     if (state.error !== undefined) return;
+    if (finishedBefore) return;
     // #B3 工具调用参数渐进增量（OpenAI 把参数拆成多个 arguments 片段推送）。
     // 2026-11-08 审计 P0-4：槽位不再硬编码 `tc.index ?? 0`。端点省略 index 时把**两条不同
     // 调用**（各自带 id/name）全塞进 0 号块，后到者覆盖 id/name、arguments 被拼成非法 JSON

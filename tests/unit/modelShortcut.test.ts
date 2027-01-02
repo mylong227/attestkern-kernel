@@ -23,6 +23,7 @@ import { ModelShortcutResolver } from '../../src/kernel/bootstrap/modelShortcut/
 import { providerPresets } from '../../src/kernel/config/providerPresets.ts';
 import { OpenAiCompatibleModel } from '../../src/kernel/adapters/model/openAiCompatibleModel.ts';
 import { AnthropicModel } from '../../src/kernel/adapters/model/anthropicModel.ts';
+import { ModelCapabilityGate } from '../../src/kernel/adapters/model/capability/modelCapabilityGate.ts';
 import { AttestKernel } from '../../src/kernel/bootstrap/attestKernel.ts';
 
 /** 保存测试改动的 env（afterEach 逐项还原，不污染并行用例）。 */
@@ -48,7 +49,8 @@ test('m115-model-shortcut: 预设快捷解析出正确适配器（name 与预设
   const preset = providerPresets.byId('openai');
   assert.ok(preset !== undefined);
   const port = ModelShortcutResolver.resolve('openai');
-  assert.ok(port instanceof OpenAiCompatibleModel);
+  assert.ok(port instanceof ModelCapabilityGate);
+  assert.ok(port.adapter instanceof OpenAiCompatibleModel);
   assert.equal(port.name, preset.defaultModel);
 });
 
@@ -59,7 +61,8 @@ test('m115-model-shortcut: 模型覆盖生效（含模型名带冒号的形态�
   assert.ok(preset !== undefined);
   setEnv('ANTHROPIC_API_KEY', 'test-key');
   const anthropic = ModelShortcutResolver.resolve(`anthropic:${preset.models[0] ?? 'claude-sonnet-4-20250514'}`);
-  assert.ok(anthropic instanceof AnthropicModel);
+  assert.ok(anthropic instanceof ModelCapabilityGate);
+  assert.ok(anthropic.adapter instanceof AnthropicModel);
   assert.equal(anthropic.name, preset.models[0]);
 });
 

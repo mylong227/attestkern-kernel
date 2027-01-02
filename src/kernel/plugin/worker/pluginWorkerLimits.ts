@@ -12,8 +12,13 @@ export class PluginWorkerLimits {
   public static readonly DEFAULT_CALL_TIMEOUT_MS = 30_000;
   /** 缺省激活/握手超时（10s）。 */
   public static readonly DEFAULT_ACTIVATION_TIMEOUT_MS = 10_000;
-  /** 停止时等待子进程退出的宽限（1s）。 */
-  public static readonly SHUTDOWN_GRACE_MS = 1_000;
+  /**
+   * 停止时等待子进程退出的宽限（3s）。
+   *
+   * Windows 满并发下 taskkill 树终止偶发超过 1s 才回报退出；宽限仍有限且失败即保留隔离，
+   * 不把「未确认退出」当成功，只避免高负载下的假超时。
+   */
+  public static readonly SHUTDOWN_GRACE_MS = 3_000;
   /** 停止时等待 deactivate 响应的宽限（2s）。 */
   public static readonly DEACTIVATE_TIMEOUT_MS = 2_000;
   /** 能力 broker 单次读取字节上限（1 MiB）。 */

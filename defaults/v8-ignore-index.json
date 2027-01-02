@@ -1211,7 +1211,7 @@
   },
   {
     "file": "src/kernel/bootstrap/modelShortcut/modelShortcutResolver.ts",
-    "line": 28,
+    "line": 27,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/bootstrap/modelShortcut",

@@ -9,7 +9,7 @@ import { IsolationGuard } from '../security/install/sandboxes.ts';
 /** 调用时读取运行状态，避免对工具、回执数量和安全设置保留过期快照。 */
 export class KernelCapabilityReader {
   public constructor(private readonly kernel: Pick<AttestKernelParts,
-    'workspaceRoot' | 'model' | 'storage' | 'runtime' | 'config' | 'workbench' | 'mcp' | 'mcpServe' | 'receipts'
+    'workspaceRoot' | 'model' | 'modelCapabilities' | 'storage' | 'runtime' | 'config' | 'workbench' | 'mcp' | 'mcpServe' | 'receipts'
   >) {}
 
   public read(): AttestKernelCapabilities {
@@ -21,6 +21,7 @@ export class KernelCapabilityReader {
     return {
       workspaceRoot: this.kernel.workspaceRoot,
       model: this.kernel.model.name,
+      ...(this.kernel.modelCapabilities === undefined ? {} : { modelCapabilities: this.kernel.modelCapabilities }),
       storage: this.kernel.storage.name,
       tools: this.kernel.runtime.tools.list().length,
       skills: this.kernel.config.skillRegistry.list().length,

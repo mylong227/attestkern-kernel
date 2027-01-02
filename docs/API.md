@@ -42,7 +42,7 @@ try {
 | `resume(id, { afterSeq, limit })` | 只读已提交事件页，不执行新回合。首次传 `afterSeq: 0`，后续带上返回的 `nextSeq`。可选的 `limit` 为 1 至 128，默认 128 |
 | `resumeSuspended(id, commands)` | 仅收到 `interrupted` 和 `pendingRequests` 后提交对应决策。空列表、请求不匹配或决策不完整会报 `RESUME_INVALID` |
 | `cancel(id, { reason })` | 必须指定非空编号。第二个参数可省略，原因默认为 `user`，还可填 `timeout` 或 `shutdown`。自动编号的任务可在运行前传入 `AbortController.signal`，用 `controller.abort()` 取消 |
-| `capabilities()` | 读取状态快照。`readiness.model` 为 `mock` 或 `configured-unprobed`，不会触发收费请求 |
+| `capabilities()` | 读取状态快照。`readiness.model` 为 `mock` 或 `configured-unprobed`，不会触发收费请求。`modelCapabilities` 按已配置的模型给出能力矩阵行（见「模型路由、费用和长任务」）；宿主直接注入 `ModelPort` 或使用默认演示模型时该字段缺省 |
 | `close()` | 在 `finally` 调用。重复调用共享同一个关闭结果，关闭后再执行会报 `NOT_READY` |
 
 #### 会话业务组
@@ -239,6 +239,9 @@ if (observed.revision && plan.planId && plan.gaps.length === 0) {
 #### 模型路由、费用和长任务
 
 - 使用 `modelRouter.entries` 或显式备用端口 `fallbackModel` 时，按实际部署为每个条目或端口设置 `capabilities`。合法项为 `tools`、`images`、`files`、`json-object`、`json-schema`。发送工具清单或历史工具消息都要求 `tools`。省略列表表示未知，空列表表示不支持这些能力。普通纯文本仍可使用未声明能力的条目。流式要求由适配器实际接口确认。变更模型或部署后重新核对声明，路由不会隐式发起付费探测。若已知窗口，设置 `maxContextTokens`。未设置时没有该部署的长度保证。
+- 能力矩阵：`capabilities().modelCapabilities` 每行是一个模型版本（`key`：适配器承载协议、端点类型、提供商、模型版本），`cells` 按 `text`、`streaming`、`tools`、`multiTool`、`jsonObject`、`jsonSchema`、`images`、`files`、`cacheRead`、`cacheWrite`、`usage`、`cancellation`、`maxContext` 十三轴各给 `status`。状态只有五种：路由条目声明记 `declared`；本仓受控测试通过记 `controlled-pass` 并带 `evidence.test` / `evidence.at`；真实端点验证通过记 `real-verified`；编解码器承载不了或已证实不支持记 `unsupported` 并带 `note`；其余 `unknown`。同一协议的其它模型不会互相填补证据，`unknown` 也不阻断派发。
+- 经 `AttestKernel.create('厂商:模型')`、`modelRouter` 条目构造的内置适配器都带派发前门禁：请求需要的轴若对该模型已知 `unsupported`，在发出请求前以 `NOT_SUPPORTED` 拒绝，文案点名模型、缺哪项和可选修复方式，不预占预算、不计熔断失败。任务入口（`runTask` / `resume`）在入场处做同样的检查：所有候选都已知不支持时直接拒绝，`TaskError.nextAction` 为 `check_configuration`。宿主直接注入的 `ModelPort` 没有可识别的模型版本，不做这项检查。
+- 流式响应在终止标记之后到达的文本、工具分片一律忽略：`[DONE]`、`message_stop`、`response.completed`、带 `finishReason` 的末帧、`done:true` 之后不再投递增量，也不会把迟到的工具调用收成可执行调用；结束原因确定后的帧只接受用量。
 - 主模型在输出前遇到 503 或 529 时可调用显式备用端口。按端口的 `name` 配置 `routePricing`，主、备模型共用同一账本。文本或工具参数已交付后，外层不再切换端口或重新压缩请求。
 - 硬预算为每次实际调用预占费用，未给输出上限时把预占采用的上限传给底层。配置文件中的 `cost.costBudgetOnExceed` 或 SDK 的 `config.costBudgetOnExceed` 支持原来的 `'fail'`、`'warn'` 和 `{ mode: 'fail', pendingLimit: 256 }`。硬预算默认最多同时保留 256 个在途和未决请求，可设为 1 到 65536 的整数。未决条目不按时间自动释放。重试或切换被预算阻止时，`BudgetExceededError.usage` 保留已知用量，`attempts` 只计已发请求。回合返回 `usd_budget` 或 `cost_envelope` 时，用本地未完成提示交接，无需额外的模型总结请求。
 - 可信宿主通过 `const billing = kernel.config.budgetDegrade?.billing` 读取 `billing?.snapshot()`。余额已扣在途和未决预留。按 `pendingUsage` 中的 `attemptId` 向供应方核实，调用 `billing.reconcileUsage(attemptId, usage)`。仅有兜底价时第三个参数必须提供实际美元金额，未核实前阻断后续付费请求。已有可信价格时不能另传金额。仅首次接受真实用量返回 `true`。软预算继续披露未知用量和价格，不阻断派发。账本属于本运行时，进程替换前由宿主核对并留存，重启不会接续原账本。

@@ -87,7 +87,9 @@ export class ModelRouter implements ModelPort {
     if (eligible.skipped.length) log.debug('model.route.skipped', { candidates: eligible.skipped });
     if (!eligible.indices.length) {
       this.lastSelectionReason = eligible.skipped.join(',');
-      throw new AttestError(ErrorCode.NOT_SUPPORTED, `无可用模型候选：${this.lastSelectionReason}`);
+      // EX-01：缺必需能力时点名模型、缺哪项、可选修复方式。
+      throw new AttestError(ErrorCode.NOT_SUPPORTED,
+        `无可用模型候选：${this.lastSelectionReason}。${eligible.describe(this.options.entries)}`);
     }
     if (this.options.strategy === 'health-fallback') return this.generateWithFallback(request, eligible, callbacks);
     const index = this.select(request, eligible);

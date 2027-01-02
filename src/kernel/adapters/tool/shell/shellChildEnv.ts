@@ -1,5 +1,34 @@
 import type { EgressProxyEndpoint } from '../../../../contracts/ports/runtime/sandbox/egressProxyEndpoint.ts';
-import { adapterEnvironment } from '../../../config/api/adapterEnvironment.ts';/**
+import { adapterEnvironment } from '../../../config/api/adapterEnvironment.ts';
+
+/** 按壳层引号切分 NODE_OPTIONS，保留引号以免含空格的路径在子进程里被拆成两个参数。 */
+const splitNodeOptions = (raw: string): readonly string[] => {
+  const tokens: string[] = [];
+  let current = '';
+  let quote: '"' | "'" | undefined;
+  for (const char of raw) {
+    if (quote !== undefined) {
+      current += char;
+      if (char === quote) quote = undefined;
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      current += char;
+      continue;
+    }
+    if (/\s/u.test(char)) {
+      if (current !== '') tokens.push(current);
+      current = '';
+      continue;
+    }
+    current += char;
+  }
+  if (current !== '') tokens.push(current);
+  return tokens;
+};
+
+/**
  * 子进程环境构造：白名单继承系统变量，并清理宿主注入的 `NODE_OPTIONS` 代理 shim。
  * ShellTool 与交互式 Shell 共用同一口径，避免两条执行路径的行为漂移。
  */
@@ -13,7 +42,7 @@ export class ShellChildEnv {
    */
   public static clean(): NodeJS.ProcessEnv {
     const rawNodeOptions = adapterEnvironment.current()['NODE_OPTIONS'] ?? '';
-    const parts = rawNodeOptions.split(/\s+/).filter((opt) => opt !== '');
+    const parts = splitNodeOptions(rawNodeOptions);
     const kept: string[] = [];
     for (let index = 0; index < parts.length; index += 1) {
       const opt = parts[index]!;

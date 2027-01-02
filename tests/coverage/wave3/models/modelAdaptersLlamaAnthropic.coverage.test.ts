@@ -226,8 +226,10 @@ test('LlamaCppModel.stream：NDJSON 文本/工具合并/尾部分片/用量与�
     onToolInput: (delta) => toolDeltas.push(delta),
   });
 
-  assert.equal(output.text, 'hellotail');
-  assert.deepEqual(deltas, ['hello', 'tail']);
+  // EX-01 迟到分片（2027-01-02 行为变更）：`done:true` 之后的尾部帧是迟到数据，不投递、不入状态。
+  // 旧期望把 done 之后的 "tail" 拼进正文——同一路径也会把 done 之后的 tool_calls 收成可执行调用。
+  assert.equal(output.text, 'hello');
+  assert.deepEqual(deltas, ['hello']);
   assert.equal(output.usage?.promptTokens, 10);
   assert.equal(output.usage?.completionTokens, 2);
   assert.equal(output.finishReason, 'stop');
@@ -313,8 +315,8 @@ test('LlamaCppModel.stream：空行/尾部分片工具调用/非法尾部/稀疏
   );
   const tailTool = await model.stream(requestOf([userMessage('hi')]), { onText: () => undefined });
   assert.equal(tailTool.text, 'body');
-  assert.equal(tailTool.toolCalls?.[0]?.name, 'tailtool');
-  assert.deepEqual(tailTool.toolCalls?.[0]?.arguments, { a: 1 });
+  // EX-01 迟到分片（2027-01-02 行为变更）：`done:true` 之后的工具调用不得成为可执行调用。
+  assert.equal(tailTool.toolCalls, undefined);
 
   stubFetch(() =>
     ndjsonResponse(

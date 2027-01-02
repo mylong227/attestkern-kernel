@@ -1,8 +1,16 @@
 
+import type { ModelCapabilityRow } from '../../../contracts/ports/model/capability/modelCapabilityRow.ts';
+
 /** 能力清单（「全部能力」的可核对外形；计数随运行实时变化）。 */
 export interface AttestKernelCapabilities {
   readonly workspaceRoot: string;
   readonly model: string;
+  /**
+   * 已配置模型的能力矩阵行（EX-01）：协议 / 端点 / 提供商 / 模型版本 × 能力轴，每格带状态与证据
+   * （已声明 / 受控测试通过 / 真实验证通过 / 不支持 / 未知）。读取最近证据，不触发探测；
+   * 宿主直接注入 ModelPort 时没有可识别的模型版本，此字段缺省。
+   */
+  readonly modelCapabilities?: readonly ModelCapabilityRow[] | undefined;
   readonly storage: string;
   readonly tools: number;
   readonly skills: number;

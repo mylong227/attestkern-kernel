@@ -7,6 +7,8 @@
 ## 不变量
 
 重复适配器标识在装配时拒绝。失败注册不能改变默认表。取消停止后续尝试，已发生的用量仍要计入。
+能力证据不跨模型版本继承：编解码器能承载某字段只记在编解码器层，某个模型版本没登记就是 `unknown`；带「通过」状态的格必须有用例与日期，声明不得冒充验证。读取能力只投影证据，不触发探测。
+终止标记之后的流式分片一律忽略，不得投递增量或收成可执行调用；结束原因确定后只接受用量。
 
 ## 入口
 
@@ -19,6 +21,14 @@
 - [ModelTransportStack](../../src/kernel/adapters/model/modelTransportStack.ts)在单次计费层外依次包装重试和熔断。每次调用独立预占额度，失败时已知用量立即入账，成功时缺失的用量先估算再合并。预算拒绝不计入下游故障。取消走 `CancelledModelCallError`。缺省适配器标识沿用模型注册表的 `MOCK_ADAPTER_ID`。
 - `ModelRequestGuard`、`RequestStallGuard` 管请求与停滞。调用方取消与空闲超时以先发生者为准，取消后到达的计时回调不能触发重试。`ModelHttpErrors` 归类 HTTP 错误，`SseParser`、`SseFrames` 解析事件流。聊天补全、Responses、Anthropic、Gemini 和 llama.cpp 各自保留请求格式、工具增量、结束标识与用量解码。
 
+## 能力矩阵
+
+[ModelCodecCapabilities](../../src/kernel/adapters/model/capability/modelCodecCapabilities.ts)是编解码器层基线：每个内置适配器按十三个轴（文字、流式、工具、多工具、两档结构化输出、图像、文件、缓存读写、用量、取消、最大上下文）记 `controlled-pass`（带用例与日期）或 `unsupported`（带原因）。[ModelCapabilityMatrix](../../src/kernel/adapters/model/capability/modelCapabilityMatrix.ts)把基线与模型版本级记录解析成行，联合标识是适配器（协议）+ 端点类型 + 提供商 + 模型版本；记录经构造参数登记，`with` 返回新实例。随包记录目前只有演示适配器；真实模型的 `real-verified` 证据由评测侧在真实验证后登记，不预填。
+
+[ModelAdapterRegistry.create](../../src/kernel/adapters/model/modelAdapterRegistry.ts)是构造内置适配器的唯一入口：路由条目与 SDK 快捷串都经它构造，返回的端口带 [ModelCapabilityGate](../../src/kernel/adapters/model/capability/modelCapabilityGate.ts)。门禁按请求推导必需轴（[ModelRequirementAxes](../../src/kernel/adapters/model/capability/modelRequirementAxes.ts)，与路由候选过滤共用），已知 `unsupported` 即以 `ModelPreflightError`（`NOT_SUPPORTED`、`attempts = 0`）拒绝，预算层因此不挂账、熔断器不计失败。路由条目的 `capabilities` / `maxContextTokens` 只填补 `unknown` 为 `declared`。
+
+[ModelCapabilityExplainer](../../src/kernel/adapters/model/capability/modelCapabilityExplainer.ts)生成缺口说明：模型、端点、提供商、缺哪项、可选修复方式。路由候选全部被跳过时的 `NOT_SUPPORTED` 文案与任务入口的入场检查都用它。
+
 ## 配置
 
 `model` 接收端口或已配置的模型标识。`config.modelRetryMaxAttempts` 和 `config.modelRetryBaseDelayMs` 控制重试。凭据留在启动层。
@@ -29,8 +39,8 @@
 
 ## 测试
 
-检查模型创建、错误返回和重名冲突后的重新注册。
+检查模型创建、错误返回和重名冲突后的重新注册。[跨 codec 语义一致性](../../tests/unit/modelSemanticParity.test.ts)用同一业务用例 × 五种协议的合法响应片段比较归一结果（文本、用量、缓存、终止原因、工具调用），并覆盖重复终止帧、流中断、取消、截断的工具调用与请求侧投影，是编解码器基线 `controlled-pass` 的证据来源；改基线必须同步改它。[能力矩阵与门禁](../../tests/unit/modelCapabilityMatrix.test.ts)覆盖证据校验、不跨模型继承、门禁拒绝形态与改路由的能力要求。
 
 ```sh
-npm test -- tests/unit/modelAdapterRegistryInjection.test.ts tests/unit/modelAdapterContract.test.ts tests/contract/sdkPackage.test.ts tests/unit/modelStreamIntegrity.test.ts tests/unit/retryUsageMerge.test.ts tests/unit/routePricingDefaults.test.ts tests/unit/sseParser.test.ts
+npm test -- tests/unit/modelCapabilityMatrix.test.ts tests/unit/modelSemanticParity.test.ts tests/unit/modelAdapterRegistryInjection.test.ts tests/unit/modelAdapterContract.test.ts tests/contract/sdkPackage.test.ts tests/unit/modelStreamIntegrity.test.ts tests/unit/retryUsageMerge.test.ts tests/unit/routePricingDefaults.test.ts tests/unit/sseParser.test.ts
 ```

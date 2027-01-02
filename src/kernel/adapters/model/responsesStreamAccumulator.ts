@@ -66,6 +66,8 @@ export class ResponsesStreamAccumulator {
         info?.message ?? '',
       );
     }
+    // EX-01 迟到分片：终态之后的增量不投递（第一个终态为准；错误帧仍 fail-closed 上抛）。
+    if (this.completed !== undefined) return;
     if (kind === 'response.output_text.delta') {
       const delta = ResponsesStreamAccumulator.deltaOf(json);
       if (delta !== '') {

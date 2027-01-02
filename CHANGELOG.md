@@ -1,5 +1,15 @@
 ## Unreleased
 
+### EX-01 跨模型语义一致
+
+- 新增模型能力矩阵：`capabilities().modelCapabilities` 按「适配器协议 / 端点类型 / 提供商 / 模型版本」逐行给出十三轴证据（`declared` / `controlled-pass` / `real-verified` / `unsupported` / `unknown`），证据不跨模型版本继承，声明不冒充验证。
+- 内置适配器经 `ModelAdapterRegistry` 统一构造并挂派发前能力门禁：请求需要的轴已知 `unsupported` 时以 `NOT_SUPPORTED` 拒绝，不预占预算、不计熔断；任务入口在入场处做同样检查并给出 `check_configuration` 修复提示。宿主直接注入 `ModelPort` 不做该检查。
+- 新增五种协议合法响应片段的跨 codec 语义一致性用例（文本、用量、缓存、终止原因、工具调用），并统一终止标记后忽略迟到文本与工具分片、结束原因确定后只接受用量。详见 [API](docs/API.md#模型路由费用和长任务) 与 [模型访问模块](docs/modules/model-access.md)。
+
+### 环境健壮性
+
+- 子进程环境清理按引号切分 `NODE_OPTIONS`，含空格的 `--require`/`--import` 路径不再被截断成残缺参数；插件 Worker 停机宽限调至 3s 以应对 Windows 满并发下树终止延迟，未确认退出仍保留隔离并失败。
+
 ### SDK-04 会话业务组（第一步）
 
 - 任务实例新增 `session` 组：`view`、`forkPoints`、`fork`（给 `at` 只建历史分支，给提示词则在新分支执行一个回合并返回统一结果）、`classify`（预判不提交）、`steer`（自动绑定活动回合）、`preview` / `restore`（两阶段恢复，沿用原授权门禁）。六项日常操作不变，关闭后各操作报 `NOT_READY`。详见 [API](docs/API.md#会话业务组)。

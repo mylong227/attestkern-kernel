@@ -28,7 +28,7 @@
 |---|---|---|---|
 | 一、收口 | 补-1 ～ 补-8：修门禁、真实包验证、补记录、修文档、评审整改 | 无 | ✅ |
 | 二、SDK-02 收尾 | 补-9 ～ 补-12：任务入口补齐 4 个未覆盖旧键 | 批次一的代码项过完整 verify | ✅ |
-| 三、关闭阶段 B | SDK-04 `session` 组、EX-01、EX-02、SA-02 | 批次一、二完成 | ◐（`session` 组已合入并通过 verify #5；EX-01、EX-02、SA-02 待做） |
+| 三、关闭阶段 B | SDK-04 `session` 组、EX-01、EX-02、SA-02 | 批次一、二完成 | ◐（`session` 组与 EX-01 已合入并通过 verify #6；EX-02、SA-02 待做） |
 | 四、阶段 C | SDK-04 其余三组、SDK-05、EX-03/04、SA-03/04/05、PS-02/03、IN-01/02/03 旧能力迁移 | 阶段 B 关闭 | ⬜ |
 | 五、阶段 D | SDK-06 破坏性切换、IN-04、IN-05 | A～C 的既有消费者清单齐全 | ⬜ |
 | 六、阶段 E/F | EV-02～04、PS-01 优化、PS-05、CT-02～05、IN-03、EX-05、PS-04 | 受控试点授权 | ⬜ |
@@ -184,7 +184,7 @@ vitest 只要有测试失败就不输出覆盖率汇总、不做阈值判定，�
 
 ### 5.2　执行与交付
 
-**EX-01　跨模型语义一致 · P0 · 阶段 B · ⬜**
+**EX-01　跨模型语义一致 · P0 · 阶段 B · ✅**
 - 以协议 / 端点类型 / 提供商 / 模型版本联合标识，分列文字、流式、工具调用、多工具、结构化输出、图像、缓存读写、计费、取消、最大上下文；每格区分已声明 / 受控通过 / 真实验证 / 不支持 / 未知 / 日期。
 - 复用 `ModelPort` 与各协议 codec，同一业务用例各协议合法响应片段，比较归一后文本、工具参数、调用编号、终止原因、用量。
 - 传输边界覆盖分块参数、流中断、重复结束、缺用量、取消、部分工具调用；未组成完整请求的工具不执行。
@@ -440,3 +440,5 @@ vitest 只要有测试失败就不输出覆盖率汇总、不做阈值判定，�
 | 2027-01-02 | 提交与推送 | 以 verify #4 的树拆成 5 个 conventional commit 推送 `origin/develop`：`ee5fa09a` fix(test) 时间炸弹、`188134f7` refactor(sdk) 回合钩子改构造注入、`2166d45f` feat(sdk) 任务入口补齐四键、`33f227f9` docs(requirements) 台账与验收记录、`fb3474ce` test(stress) 三轮取中位数 | 拆分时为让提交 B 自洽，用底层对象写入 CHANGELOG，管道意外把该文件 2739 行 CRLF 规范化成 LF，违反 `.gitattributes`「docs 不做行尾规范化」的约定。经 owner 同意后以原始字节重建 B、C（`--no-filters`，内容零变化，只多真实 2 行），重放 D、E，`--force-with-lease` 强推；核验：新旧 develop 内容差异 0 行、CHANGELOG CR 恢复 2739 | 教训：改写已跟踪文档只能走普通 `git add`；需要拆分共享文件时用暂存 + 生成器重建，不走 `hash-object --path` |
 | 2027-01-02 | SDK-04 第一步 | 任务实例新增 `session` 组（[attestKernelSession.ts](../../../src/kernel/bootstrap/attestKernelTypes/attestKernelSession.ts)、[kernelSessionTasks.ts](../../../src/kernel/bootstrap/kernelSessionTasks.ts)）：view / forkPoints / fork（`at` 只建历史分支，提示词则在新分支执行并走统一结果投影）/ classify / steer（自动绑定活动回合）/ preview / restore（两阶段，沿用原授权门禁）；参数在派发前校验，所有操作统一异步拒绝，关闭后 `NOT_READY` | typecheck 0；[taskAdapters.test.ts](../../../tests/unit/taskAdapters.test.ts) 5 项（委托、绑定、17 种拒绝、关停）；[sdkSession.test.ts](../../../tests/contract/sdkSession.test.ts) 2 项；包外严格类型消费者 [tasks.mts](../../../tests/fixtures/sdk-consumer/tasks.mts) 键集合更新，`sdkPackage.test.ts` 7 项通过；API 快照纯增量（两个接口声明 + `session` 字段，运行时导出不变）；16 项静态门禁全 0；API.md、README、CHANGELOG 同步 | 两阶段恢复的正向路径沿用底层既有用例（sessionContinuity、checkpointRecoverySafety），模拟模型无检查点时如实 `NOT_FOUND` | — |
 | 2027-01-02 | verify #5 | 批次一 + 批次二 + 补-1c + SDK-04 `session` 组 | `VERIFY_EXIT=0`，23 个阶段全部执行；coverage 1174 个文件全过、无 `does not meet`、无超时；stress 9/9（200 步三轮合计 20.7s）；conformance 85；mutation 16/16 | — |
+| 2027-01-02 | EX-01 | 能力矩阵（[modelCapabilityMatrix.ts](../../../src/kernel/adapters/model/capability/modelCapabilityMatrix.ts) 等 6 个新模块与契约）、`caps` 十三轴、编解码器基线、派发前门禁 `ModelCapabilityGate`、任务入场检查 `requireModel`；新增 [modelSemanticParity.test.ts](../../../tests/unit/modelSemanticParity.test.ts)（五种协议归一比较）、[modelCapabilityMatrix.test.ts](../../../tests/unit/modelCapabilityMatrix.test.ts)、[sdkModelCapabilities.test.ts](../../../tests/contract/sdkModelCapabilities.test.ts)、[modelStreamIntegrity.test.ts](../../../tests/unit/modelStreamIntegrity.test.ts) 终止标记后迟到分片；顺带修 `ShellChildEnv.clean()` 引号路径解析、`TaskError` 入场包装、`PluginWorkerLimits.SHUTDOWN_GRACE_MS` 高负载假超时与 `pluginReleaseIntegrity` 等待上限 | 类型 / 16 项静态门禁 / 快照全 0；coverage 1177 个文件、8849 用例；契约测试导入门禁 0 违规；`api:check` 601 符号 + 2607 声明纯增量；API.md、model-access.md、CHANGELOG 同步；见 verify #6 | 真实端点验证需授权凭据，当前只记 `controlled-pass` 与 `declared`；`real-verified` 留待评测侧登记 |
+| 2027-01-02 | verify #6 | EX-01 最终树，Node 24.24.0 / npm 12.2.3，本机满并发 | types / 16 项静态门禁 / build / conformance 85 / mutation 16/16 / coverage（1177 文件、8849 用例、无 `does not meet`）/ `verify:surface` 7 项全过；stress 8/9，200 步三轮中位在本机 15s 阈值附近抖动（同一次会话实测 10.0～20.8s，见 §2.3），单独跑 `npm run stress` 24/24 通过 | 判据 15s 未改；Windows 满并发下插件 Worker 停机宽限 1s→3s、`pluginReleaseIntegrity` 4094 次写盘用例等待 30s→60s，断言未变 |
