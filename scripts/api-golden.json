@@ -416,6 +416,22 @@
       "ApprovalRuleDecision": [
         "export type ApprovalRuleDecision = RuleDecision;"
       ],
+      "ApprovalSummary": [
+        "export interface ApprovalSummary {",
+        "    readonly tool: string;",
+        "    readonly target: string;",
+        "    readonly intentKind: ToolIntentKind;",
+        "    readonly risk: ToolIntentRisk;",
+        "    readonly effectClass: ToolEffectClass;",
+        "    readonly axes: {",
+        "        readonly readOnly: boolean;",
+        "        readonly touchesNetwork: boolean;",
+        "        readonly writesFiles: boolean;",
+        "        readonly mutatesState: boolean;",
+        "    };",
+        "    readonly statement: string;",
+        "}"
+      ],
       "AskAnswer": [
         "export interface AskAnswer {",
         "    readonly id: string;",
@@ -498,6 +514,7 @@
         "    readonly approvalCacheMaxEntries?: number | undefined;",
         "    readonly permission?: PermissionConfig | undefined;",
         "    readonly approvalSuspend?: boolean | undefined;",
+        "    readonly approvalResumeTtlMs?: number | undefined;",
         "    readonly modelRouter?: ModelRouterConfig | undefined;",
         "    readonly providerPresets?: readonly ProviderPresetConfig[] | undefined;",
         "    readonly modelRetry?: boolean | undefined;",
@@ -4060,6 +4077,8 @@
         "    readonly payloadDigest: string;",
         "    readonly createdAtMs: number;",
         "    readonly resumeToken: string;",
+        "    readonly summary?: ApprovalSummary | undefined;",
+        "    readonly expiresAtMs?: number | undefined;",
         "}"
       ],
       "PendingRequestKind": [
@@ -6665,6 +6684,22 @@
         "    readonly source?: string | undefined;",
         "}"
       ],
+      "ApprovalSummary": [
+        "export interface ApprovalSummary {",
+        "    readonly tool: string;",
+        "    readonly target: string;",
+        "    readonly intentKind: ToolIntentKind;",
+        "    readonly risk: ToolIntentRisk;",
+        "    readonly effectClass: ToolEffectClass;",
+        "    readonly axes: {",
+        "        readonly readOnly: boolean;",
+        "        readonly touchesNetwork: boolean;",
+        "        readonly writesFiles: boolean;",
+        "        readonly mutatesState: boolean;",
+        "    };",
+        "    readonly statement: string;",
+        "}"
+      ],
       "AskAnswer": [
         "export interface AskAnswer {",
         "    readonly id: string;",
@@ -6747,6 +6782,7 @@
         "    readonly approvalCacheMaxEntries?: number | undefined;",
         "    readonly permission?: PermissionConfig | undefined;",
         "    readonly approvalSuspend?: boolean | undefined;",
+        "    readonly approvalResumeTtlMs?: number | undefined;",
         "    readonly modelRouter?: ModelRouterConfig | undefined;",
         "    readonly providerPresets?: readonly ProviderPresetConfig[] | undefined;",
         "    readonly modelRetry?: boolean | undefined;",
@@ -10118,6 +10154,8 @@
         "    readonly payloadDigest: string;",
         "    readonly createdAtMs: number;",
         "    readonly resumeToken: string;",
+        "    readonly summary?: ApprovalSummary | undefined;",
+        "    readonly expiresAtMs?: number | undefined;",
         "}"
       ],
       "PendingRequestKind": [
@@ -11123,6 +11161,7 @@
         "    readonly toolCallTimeoutMs: number;",
         "    readonly nativeTokenAccounting: boolean;",
         "    readonly approvalSuspend: boolean | undefined;",
+        "    readonly approvalResumeTtlMs: number | undefined;",
         "}"
       ],
       "RuntimeTelemetryInput": [
@@ -16927,6 +16966,22 @@
         "    readonly source?: string | undefined;",
         "}"
       ],
+      "ApprovalSummary": [
+        "export interface ApprovalSummary {",
+        "    readonly tool: string;",
+        "    readonly target: string;",
+        "    readonly intentKind: ToolIntentKind;",
+        "    readonly risk: ToolIntentRisk;",
+        "    readonly effectClass: ToolEffectClass;",
+        "    readonly axes: {",
+        "        readonly readOnly: boolean;",
+        "        readonly touchesNetwork: boolean;",
+        "        readonly writesFiles: boolean;",
+        "        readonly mutatesState: boolean;",
+        "    };",
+        "    readonly statement: string;",
+        "}"
+      ],
       "AskAnswer": [
         "export interface AskAnswer {",
         "    readonly id: string;",
@@ -17009,6 +17064,7 @@
         "    readonly approvalCacheMaxEntries?: number | undefined;",
         "    readonly permission?: PermissionConfig | undefined;",
         "    readonly approvalSuspend?: boolean | undefined;",
+        "    readonly approvalResumeTtlMs?: number | undefined;",
         "    readonly modelRouter?: ModelRouterConfig | undefined;",
         "    readonly providerPresets?: readonly ProviderPresetConfig[] | undefined;",
         "    readonly modelRetry?: boolean | undefined;",
@@ -19795,6 +19851,8 @@
         "    readonly payloadDigest: string;",
         "    readonly createdAtMs: number;",
         "    readonly resumeToken: string;",
+        "    readonly summary?: ApprovalSummary | undefined;",
+        "    readonly expiresAtMs?: number | undefined;",
         "}"
       ],
       "PendingRequestKind": [
@@ -21732,6 +21790,22 @@
         "    readonly parentMessageId?: string;",
         "}"
       ],
+      "ApprovalSummary": [
+        "export interface ApprovalSummary {",
+        "    readonly tool: string;",
+        "    readonly target: string;",
+        "    readonly intentKind: ToolIntentKind;",
+        "    readonly risk: ToolIntentRisk;",
+        "    readonly effectClass: ToolEffectClass;",
+        "    readonly axes: {",
+        "        readonly readOnly: boolean;",
+        "        readonly touchesNetwork: boolean;",
+        "        readonly writesFiles: boolean;",
+        "        readonly mutatesState: boolean;",
+        "    };",
+        "    readonly statement: string;",
+        "}"
+      ],
       "BrowserLimits": [
         "export interface BrowserLimits {",
         "    readonly actionTimeoutMs: number;",
@@ -22036,6 +22110,8 @@
         "    readonly payloadDigest: string;",
         "    readonly createdAtMs: number;",
         "    readonly resumeToken: string;",
+        "    readonly summary?: ApprovalSummary | undefined;",
+        "    readonly expiresAtMs?: number | undefined;",
         "}"
       ],
       "PendingRequestKind": [
@@ -22125,6 +22201,12 @@
         "    close(): void;",
         "}"
       ],
+      "TOOL_INTENT_KINDS": [
+        "export declare const TOOL_INTENT_KINDS: readonly [\"read\", \"write\", \"delete\", \"exec\", \"network\", \"external_tool\", \"memory\", \"state\", \"unknown\"];"
+      ],
+      "TOOL_INTENT_RISKS": [
+        "export declare const TOOL_INTENT_RISKS: readonly [\"low\", \"medium\", \"high\"];"
+      ],
       "ToolCall": [
         "export interface ToolCall {",
         "    readonly id: string;",
@@ -22135,6 +22217,15 @@
         "    readonly thinkingSignature?: string | undefined;",
         "    readonly thoughtSignature?: string | undefined;",
         "}"
+      ],
+      "ToolEffectClass": [
+        "export type ToolEffectClass = 'READ_ONLY' | 'STATE_MUTATING' | 'PRIVILEGED_ACTUATE';"
+      ],
+      "ToolIntentKind": [
+        "export type ToolIntentKind = (typeof TOOL_INTENT_KINDS)[number];"
+      ],
+      "ToolIntentRisk": [
+        "export type ToolIntentRisk = (typeof TOOL_INTENT_RISKS)[number];"
       ],
       "ToolsLimits": [
         "export interface ToolsLimits {",

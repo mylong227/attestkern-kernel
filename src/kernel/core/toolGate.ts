@@ -11,6 +11,7 @@ import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor/su
 import type { ToolApprovalEvent, ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
 import type { RolePolicyPort } from '../../contracts/ports/security/rolePolicy/rolePolicyPort.ts';
 import type { SkillPreapprovalPort } from '../../contracts/ports/security/skillPreapprovalPort.ts';
+import type { ToolIntent } from '../../contracts/ports/security/toolIntent/toolIntent.ts';
 import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
 import { ApprovalTimeout } from './approvalTimeout.ts';
@@ -92,6 +93,8 @@ export class ToolGate implements ToolGatePort {
   public readonly approvalTimeoutMs: number;
   /** 审批等待超时的处置：'deny'（缺省，fail-closed 拒绝）或 'suspend'（抛挂起异常）。 */
   private readonly onApprovalTimeout: 'deny' | 'suspend';
+  /** 挂起审批的恢复有效期（毫秒；<=0 不设有效期）。 */
+  private readonly approvalResumeTtlMs: number;
   /**
    * 技能预授权（R7，可选）：受信技能声明的 `allowed-tools` 免人工审批。
    *
@@ -103,6 +106,8 @@ export class ToolGate implements ToolGatePort {
   private readonly authZenPolicy: AuthZenPolicyEvaluator | undefined;
   /** 审批等待上限缺省值：5 分钟（人机交互的合理上界，超时按 fail-closed 拒绝）。 */
   private static readonly DEFAULT_APPROVAL_TIMEOUT_MS = ApprovalTimeout.DEFAULT_MS;
+  /** 挂起审批恢复有效期缺省值：24h（SA-02，人处理审批的合理窗口）。 */
+  private static readonly DEFAULT_APPROVAL_RESUME_TTL_MS = 86_400_000;
   /**
    * 审批观测器（AAT approval 记录生产者；**按会话**分桶）。
    *
@@ -131,6 +136,7 @@ export class ToolGate implements ToolGatePort {
     this.role = options.role;
     this.approvalTimeoutMs = options.approvalTimeoutMs ?? ToolGate.DEFAULT_APPROVAL_TIMEOUT_MS;
     this.onApprovalTimeout = options.onApprovalTimeout ?? 'deny';
+    this.approvalResumeTtlMs = options.approvalResumeTtlMs ?? ToolGate.DEFAULT_APPROVAL_RESUME_TTL_MS;
     this.skillPreapproval = options.skillPreapproval;
     this.authZenPolicy = options.authZenPolicy;
     this.intentPolicy = options.intentPolicy;
@@ -176,11 +182,11 @@ export class ToolGate implements ToolGatePort {
    * @returns 审批裁决（超时为 deny，挂起模式下不返回）。
    * @throws ApprovalSuspendedError 挂起模式且等待超时。
    */
-  private async decideApproval(request: ApprovalRequest, signal?: AbortSignal): Promise<ApprovalDecision> {
+  private async decideApproval(request: ApprovalRequest, signal?: AbortSignal, intent?: ToolIntent): Promise<ApprovalDecision> {
     if (AgentResumeGate.takeApproval(request.sessionId, request.callId ?? '')) return 'allow';
     const pending = ApprovalTimeout.decision(this.approvals.decide(request), { ms: this.approvalTimeoutMs, onTimeout: () => {
       this.approvals.discard?.(request);
-      return this.timeoutDecision(request, 'approval');
+      return this.timeoutDecision(request, 'approval', intent);
     } }, 'deny' as const);
     try {
       // 会话取消（Stop / 关闭）必须能打断审批等待：`approvalTimeoutMs<=0`（只等人）
@@ -194,12 +200,16 @@ export class ToolGate implements ToolGatePort {
   }
 
   /** 所有外部裁决共用安全超时与挂起构造。 */
-  private timeoutDecision(request: ApprovalRequest, kind: 'approval' | 'escalation'): 'deny' {
+  private timeoutDecision(request: ApprovalRequest, kind: 'approval' | 'escalation', intent?: ToolIntent): 'deny' {
     this.diagnostics.warn('approval.timeout', { sessionId: request.sessionId, tool: request.toolName, timeoutMs: this.approvalTimeoutMs });
     if (this.onApprovalTimeout === 'suspend') {
+      // SA-02：挂起项携带统一审批摘要与恢复有效期——宿主只读展示摘要；
+      // 逾期恢复在入口拒绝（授权语境过期，须重新审批）。
       throw new ApprovalSuspendedError(PendingRequestFactory.approval({
         requestId: request.callId ?? `${request.sessionId}:${request.toolName}:${Date.now()}`,
         toolName: request.toolName, target: request.target, args: request.args, kind,
+        ...(intent === undefined ? {} : { intent }),
+        ...(this.approvalResumeTtlMs > 0 ? { expiresAtMs: Date.now() + this.approvalResumeTtlMs } : {}),
       }));
     }
     return 'deny';
@@ -229,7 +239,7 @@ export class ToolGate implements ToolGatePort {
       // enforce 模式的拒绝路径恒带 reason（`ToolIntentPolicy.evaluate` 唯一 allow:false 分支）。
       return { callId: call.id, ok: false, error: intent.reason! };
     }
-    const denialReason = await this.denialReason(call, sessionId, signal);
+    const denialReason = await this.denialReason(call, sessionId, signal, intent.intent);
     if (denialReason !== undefined) {
       return { callId: call.id, ok: false, error: denialReason };
     }
@@ -291,7 +301,7 @@ export class ToolGate implements ToolGatePort {
    * @param sessionId 发起调用的会话 ID。
    * @returns 拒绝原因文本（含门禁类别）；三道门禁全部放行时为 undefined。
    */
-  private async denialReason(call: ToolCall, sessionId: string, signal?: AbortSignal): Promise<string | undefined> {
+  private async denialReason(call: ToolCall, sessionId: string, signal?: AbortSignal, intent?: ToolIntent): Promise<string | undefined> {
     // 角色门禁（F3 RBAC-lite）：**最先判**——角色不允许的工具，连审批都不咨询（判据断言审批零调用）。
     const roleDenial = this.roleDenialReason(call);
     if (roleDenial !== undefined) return roleDenial;
@@ -331,7 +341,7 @@ export class ToolGate implements ToolGatePort {
         approved: true,
         reason: `preapproved-by-skill:${preapproval.skillName}:${preapproval.entry}`,
       });
-      return this.sandboxDenialReason(call, sessionId, signal);
+      return this.sandboxDenialReason(call, sessionId, signal, intent);
     }
     this.notifyApproval({
       phase: 'request',
@@ -351,7 +361,7 @@ export class ToolGate implements ToolGatePort {
       // 此前只有 toolName + target，用户在盲审（前端 ApprovalModal 的 args 渲染分支一直是死的）。
       // 载荷由桥截断。
       args: call.arguments,
-    }, signal);
+    }, signal, intent);
     this.notifyApproval({
       phase: 'answer',
       sessionId,
@@ -379,7 +389,7 @@ export class ToolGate implements ToolGatePort {
    * @param sessionId 会话 id（升级审批需要）。
    * @returns 拒绝原因；全部目标放行时为 undefined。
    */
-  private async sandboxDenialReason(call: ToolCall, sessionId: string, signal?: AbortSignal): Promise<string | undefined> {
+  private async sandboxDenialReason(call: ToolCall, sessionId: string, signal?: AbortSignal, intent?: ToolIntent): Promise<string | undefined> {
     // 多文件补丁：每个目标都过沙箱，任何一个拒绝即整条补丁拒绝（不能只检查首个）。
     for (const action of this.sandboxActionsOf(call)) {
       const decision = await this.sandbox.check(action);
@@ -387,7 +397,7 @@ export class ToolGate implements ToolGatePort {
         continue;
       }
       // G3/G4 核心：沙箱拒绝 → 咨询升级审批，escalate 且 elevatedSandbox 放行则放行。
-      if (await this.tryEscalate(call, sessionId, decision, action, signal)) {
+      if (await this.tryEscalate(call, sessionId, decision, action, signal, intent)) {
         continue;
       }
       // `SandboxDecision` 的拒绝分支保证 reason/category 同时存在（判别联合）。
@@ -411,6 +421,7 @@ export class ToolGate implements ToolGatePort {
     decision: Extract<SandboxDecision, { readonly allowed: false }>,
     action: SandboxAction = this.sandboxActionOf(call),
     signal?: AbortSignal,
+    intent?: ToolIntent,
   ): Promise<boolean> {
     if (this.escalation === undefined) {
       return false;
@@ -424,7 +435,7 @@ export class ToolGate implements ToolGatePort {
         reason: decision.reason,
         deniedBy: 'sandbox',
       }),
-      { ms: this.approvalTimeoutMs, onTimeout: () => this.timeoutDecision({ sessionId, callId: call.id, toolName: call.name, target: action.target, args: call.arguments }, 'escalation') }, 'deny' as const,
+      { ms: this.approvalTimeoutMs, onTimeout: () => this.timeoutDecision({ sessionId, callId: call.id, toolName: call.name, target: action.target, args: call.arguments }, 'escalation', intent) }, 'deny' as const,
     );
     // 与主审批同一口径：取消必须能打断升级询问（超时=0 时尤其重要）。
     const verdict = AgentResumeGate.takeApproval(sessionId, call.id, 'escalation')

@@ -90,7 +90,7 @@ export class InterruptedToolCalls {
    */
   public static suspendedRequestsOf(
     events: readonly SessionEvent[],
-  ): (Pick<import('../../contracts/ports/runtime/agent/pendingRequest.ts').PendingRequest, 'requestId' | 'resumeToken' | 'payloadDigest' | 'continuation'> & { kind?: import('../../contracts/ports/runtime/agent/pendingRequestKind.ts').PendingRequestKind })[] {
+  ): (Pick<import('../../contracts/ports/runtime/agent/pendingRequest.ts').PendingRequest, 'requestId' | 'resumeToken' | 'payloadDigest' | 'continuation' | 'expiresAtMs'> & { kind: import('../../contracts/ports/runtime/agent/pendingRequestKind.ts').PendingRequestKind })[] {
     const check = Shape.objectOf({ requestId: Shape.isString, resumeToken: Shape.isString, payloadDigest: Shape.optional(Shape.isString), kind: Shape.optional(Shape.isString), continuation: Shape.optional(Shape.isObject) });
     const latest: ReturnType<typeof InterruptedToolCalls.suspendedRequestsOf> = [];
     for (const event of events) {
@@ -110,6 +110,8 @@ export class InterruptedToolCalls {
           resumeToken: item['resumeToken'] as string,
           payloadDigest: typeof item['payloadDigest'] === 'string' ? item['payloadDigest'] : '',
           ...(item.continuation === undefined ? {} : { continuation: item.continuation }),
+          ...(typeof (item as Record<string, unknown>)['expiresAtMs'] === 'number'
+            ? { expiresAtMs: (item as Record<string, unknown>)['expiresAtMs'] as number } : {}),
         };
         const index = latest.findIndex((existing) => existing.requestId === entry.requestId);
         if (index >= 0) latest[index] = entry;

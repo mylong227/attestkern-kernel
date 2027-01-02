@@ -167,9 +167,9 @@ R1–R5 的执行路径与边界：
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
 | entry | 13 | 698 | 0 | 151 |
-| contracts | 859 | 19,016 | 31 | 0 |
+| contracts | 861 | 19,110 | 31 | 0 |
 | foundation | 71 | 4,263 | 18 | 0 |
-| kernel | 2178 | 174,603 | 2538 | 967 |
+| kernel | 2179 | 174,698 | 2539 | 969 |
 | protocols | 256 | 17,149 | 166 | 104 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -197,9 +197,9 @@ R1–R5 的执行路径与边界：
 | kernel-util | config-schema (1 / 0) · contracts (19 / 22) · environment (6 / 0) · foundation (12 / 2) |
 | model-access | contracts (40 / 78) · environment (2 / 0) · foundation (17 / 0) · kernel-util (15 / 2) · runtime-core (11 / 0) |
 | persistence | contracts (16 / 56) · foundation (19 / 0) · kernel-util (25 / 0) · runtime-core (1 / 2) |
-| policy-safety | config-schema (1 / 0) · contracts (41 / 225) · environment (10 / 0) · foundation (27 / 0) · kernel-util (25 / 1) · runtime-core (7 / 1) |
+| policy-safety | config-schema (1 / 0) · contracts (42 / 225) · environment (10 / 0) · foundation (27 / 0) · kernel-util (25 / 1) · runtime-core (7 / 1) |
 | protocols-host | audit-receipts (1 / 0) · contracts (83 / 297) · environment (1 / 0) · foundation (41 / 0) · kernel-util (4 / 0) · policy-safety (1 / 0) |
-| runtime-core | contracts (69 / 385) · foundation (70 / 8) |
+| runtime-core | contracts (70 / 389) · foundation (70 / 8) |
 | tools | context-memory (7 / 0) · contracts (85 / 456) · environment (16 / 0) · foundation (77 / 1) · kernel-util (118 / 4) · policy-safety (3 / 2) · protocols-host (2 / 0) · runtime-core (5 / 0) |
 
 - 含组合层和工具层，运行时有 0 个多模块强连通分量。

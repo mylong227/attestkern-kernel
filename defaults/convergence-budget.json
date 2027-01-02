@@ -19,8 +19,8 @@
       "note": "未走 ConfigSections 分区的 runtime.config 直读（AST，目标 0）。"
     },
     "config.fields": {
-      "max": 131,
-      "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达"
+      "max": 132,
+      "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达；SA-02 新增 approvalResumeTtlMs（审批恢复有效期，owner=toolGate，consumer=approvalSummaryResume 测试与 CONFIG_OWNERSHIP 行）"
     },
     "core.turnWiringFields": {
       "max": 22,

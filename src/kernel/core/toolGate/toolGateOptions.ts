@@ -42,6 +42,11 @@ export interface ToolGateOptions {
   /** 超时缺省 deny；显式 suspend 时通过 resumeSuspended 恢复，不改变其它门禁。 */
   readonly onApprovalTimeout?: 'deny' | 'suspend' | undefined;
   /**
+   * 挂起审批的恢复有效期（毫秒，SA-02，可选）：挂起项携带 `expiresAtMs = 挂起时刻 + 该值`，
+   * 逾期后恢复入口拒绝该决定（授权语境过期，须重新审批）。缺省 24h；`<= 0` 不设有效期。
+   */
+  readonly approvalResumeTtlMs?: number | undefined;
+  /**
    * 技能预授权（R7 / SEP-2640 `allowed-tools`，可选）：受信技能（`bundled`）声明的工具
    * **免人工审批**，但角色 / 计划态 / 沙箱裁决照常执行；每次放行记 `approval-preapproved` 审计。
    * 缺省 undefined ⇒ 零行为变更（声明了也不会少一次弹框）。

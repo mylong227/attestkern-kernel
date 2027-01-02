@@ -185,6 +185,7 @@ export class ConfigSnapshotComposer {
       toolCallTimeoutMs: execution.toolCallTimeoutMs,
       nativeTokenAccounting: contextSettings.nativeTokenAccounting ?? NativeTokenAccounting.resolveFlag(env[ENV.nativeTokenAccounting]),
       approvalSuspend: approvalPolicy.approvalSuspend ?? (env[ENV.approvalSuspend] === '1' || undefined),
+      approvalResumeTtlMs: approvalPolicy.approvalResumeTtlMs,
     };
     // 子代端口可被宿主记录，完整进程环境不能随端口序列化。
     Object.defineProperty(startup, 'envSnapshot', { enumerable: false });

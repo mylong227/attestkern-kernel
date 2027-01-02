@@ -8,6 +8,8 @@
 
 拒绝优先于询问，询问优先于允许。缺少审批回调时不得自动同意。审批通过后沙箱仍能拒绝。端口故障不得被当作放行。
 
+审批挂起项携带[统一审批摘要](../../src/contracts/ports/runtime/approval/approvalSummary.ts)（SA-02）：意图 → 效应类映射只有[一份](../../src/contracts/ports/security/contextTaint/toolEffectClasses.ts)，审计 step-up 与审批摘要同口径；维度轴（只读 / 联网 / 落盘 / 改状态）各自独立判断，不压成单一「只读/风险」枚举。恢复时原子校验令牌、参数摘要、有效期（`expiresAtMs` 逾期拒绝）与授权策略版本（策略变化即拒绝重新审批）；同一请求的并发决定只允许一次有效消费。
+
 ## 入口
 
 从顶层使用 `RuleApproval`、`PolicySandbox`。规则匹配见 `src/kernel/adapters/approval/ruleApproval.ts`，组合约束见 `src/kernel/security/adapterCombinationGuard.ts`。

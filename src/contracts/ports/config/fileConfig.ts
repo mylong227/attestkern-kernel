@@ -56,6 +56,12 @@ export interface FileConfig {
    */
   readonly approvalSuspend?: boolean;
   /**
+   * 挂起审批的恢复有效期（毫秒，SA-02）：挂起项携带 `expiresAtMs = 挂起时刻 + 该值`，
+   * 逾期后恢复入口拒绝该决定（授权语境过期，须作为新动作重新审批）。
+   * 缺省 24h（门禁常量）；`<= 0` 不设有效期。
+   */
+  readonly approvalResumeTtlMs?: number;
+  /**
    * 推理强度（#B6，可选）：none / minimal / low / medium / high / xhigh / max，透传为模型 reasoning_effort。
    *
    * 口径更正：TS 类型原只列 5 档，而校验器 `REASONING_EFFORTS` 与厂商预设清单

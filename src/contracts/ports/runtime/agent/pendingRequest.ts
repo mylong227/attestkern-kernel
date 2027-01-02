@@ -6,6 +6,7 @@
  * 任意时刻经 {@link ResumeCommand} 注入结论续跑。
  */
 import type { PendingRequestKind } from './pendingRequestKind.ts';
+import type { ApprovalSummary } from '../approval/approvalSummary.ts';
 
 /** 一次挂起回合中的单个待裁决项（与 `turn_interrupted` 事件 payload 同构）。 */
 export interface PendingRequest {
@@ -31,4 +32,14 @@ export interface PendingRequest {
    * 由挂起方生成（绑定会话 + 请求），恢复入口校验不符即拒绝（复用回执 fencing 思路）。
    */
   readonly resumeToken: string;
+  /**
+   * 统一审批摘要（SA-02，可选）：副作用维度的独立轴投影，宿主只读展示。
+   * 缺省 undefined = 旧挂起现场（历史事件回放时不补造摘要）。
+   */
+  readonly summary?: ApprovalSummary | undefined;
+  /**
+   * 挂起有效期（毫秒时刻，SA-02，可选）：逾期后恢复入口拒绝该决定——
+   * 审批过期意味着授权语境已不可信，必须作为新动作重新审批。
+   */
+  readonly expiresAtMs?: number | undefined;
 }

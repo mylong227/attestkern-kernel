@@ -114,6 +114,7 @@ export class Runtime {
       // 等待超时改为抛挂起（回合以 interrupted 收尾，宿主经 resumeSuspended 注入结论续跑）。
       // 缺省 deny 行为不变；判定单一出口见 ApprovalSuspendPolicy（config 显式值优先于 env）。
       onApprovalTimeout: ApprovalSuspendPolicy.enabled(config) ? 'suspend' : 'deny',
+      ...(config.approvalResumeTtlMs !== undefined ? { approvalResumeTtlMs: config.approvalResumeTtlMs } : {}),
       ...(config.authZenEvaluator !== undefined ? { authZenPolicy: config.authZenEvaluator } : {}),
     });
     // U4：启用时构造可验证门禁 + RLVR 控制器（详见 evolutionOf），缺省关。

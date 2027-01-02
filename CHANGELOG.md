@@ -1,5 +1,10 @@
 ## Unreleased
 
+### SA-02 用户能理解并恢复一次审批
+
+- 统一审批摘要：每个挂起审批项携带 `summary`（工具名、脱敏目标、意图类别、效应类与一句话陈述），副作用维度按独立轴投影（只读 / 联网 / 落盘 / 改状态），不压成单一「只读/风险」枚举；意图→效应类映射收敛到 [toolEffectClasses](src/contracts/ports/security/contextTaint/toolEffectClasses.ts) 单一真源，审批摘要与审计 step-up 同口径。宿主只读展示，不接触可修改的内部执行上下文。
+- 审批有效期：挂起项持久化 `expiresAtMs`（默认 24h，配置 `approvalResumeTtlMs` 可调，`<=0` 不设有效期），恢复入口对逾期决定一律拒绝并要求重新审批；与既有的策略版本核对（授权撤回/策略变化拒绝）、令牌防伪造、参数摘要漂移拒绝、重复决定原子消费共同构成完整的恢复复核链。验收场景（拒绝、允许本次、挂起并重启、重复答复、审批过期、参数变更）见 [approvalSummaryResume](tests/contract/approvalSummaryResume.test.ts)。
+
 ### EX-02 可预测的路由、费用与取消
 
 - 费用可解释三件套进入 `BudgetSnapshot` 与任务结果 `usage`：`priceVersion`（价目表内容版本，待核对凭据与费用轨迹同源携带，改价目即换版本）、`usageByModel`（按模型汇总 token 与费用，已核与估算分列，核对后估算就地转入已核）、`attempts`（最近 256 次调用的费用轨迹：`completed` / `dispatched-incomplete` / `pending-reconcile` / `not-dispatched`，只保存脱敏标识）。缺实测用量或兜底单价的部分以 `usageClass` 明示，绝不混充已核数字。

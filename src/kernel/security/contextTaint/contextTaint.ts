@@ -5,6 +5,7 @@ import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import { MerkleTree } from '../../../foundation/merkleTree.ts';
 import { Jcs } from "../../../foundation/jcs.ts";
 import { ToolIntentPolicy } from "../../util/api/toolIntent.ts";
+import { ToolEffectClasses } from '../../../contracts/ports/security/contextTaint/toolEffectClasses.ts';
 import { type ContentTrustTier } from "../../util/api/toolPolicy.ts";
 import { ContextTaintAccumulator } from "./contextTaintAccumulator.ts";
 
@@ -176,22 +177,12 @@ export class ContextTaint {
   }
 
   /**
-   * 工具调用的效果类（从意图分类映射）。
+   * 工具调用的效果类（委托 contracts 层唯一映射，与统一审批摘要同口径）。
    * @param call 工具调用。
    * @returns 效果类；未知意图按 `STATE_MUTATING`（保守）。
    */
   public static effectClassOf(call: ToolCall): ToolEffectClass {
-    const intent = ToolIntentPolicy.classify(call);
-    if (intent.kind === 'read') return 'READ_ONLY';
-    if (
-      intent.kind === 'exec' ||
-      intent.kind === 'network' ||
-      intent.kind === 'delete' ||
-      intent.risk === 'high'
-    ) {
-      return 'PRIVILEGED_ACTUATE';
-    }
-    return 'STATE_MUTATING';
+    return ToolEffectClasses.ofIntent(ToolIntentPolicy.classify(call));
   }
 
   /**

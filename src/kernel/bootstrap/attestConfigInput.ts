@@ -71,6 +71,7 @@ const fields = {
   approvalCacheMaxEntries: 'slice',
   permission: 'slice',
   approvalSuspend: 'slice',
+  approvalResumeTtlMs: 'slice',
   modelRouter: 'slice',
   providerPresets: 'section',
   modelRetry: 'slice',

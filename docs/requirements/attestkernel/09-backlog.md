@@ -28,7 +28,7 @@
 |---|---|---|---|
 | 一、收口 | 补-1 ～ 补-8：修门禁、真实包验证、补记录、修文档、评审整改 | 无 | ✅ |
 | 二、SDK-02 收尾 | 补-9 ～ 补-12：任务入口补齐 4 个未覆盖旧键 | 批次一的代码项过完整 verify | ✅ |
-| 三、关闭阶段 B | SDK-04 `session` 组、EX-01、EX-02、SA-02 | 批次一、二完成 | ◐（`session` 组、EX-01、EX-02 已合入并通过 verify #7；SA-02 待做） |
+| 三、关闭阶段 B | SDK-04 `session` 组、EX-01、EX-02、SA-02 | 批次一、二完成 | ✅（`session` 组、EX-01、EX-02、SA-02 全部合入并通过 verify #8，阶段 B 关闭） |
 | 四、阶段 C | SDK-04 其余三组、SDK-05、EX-03/04、SA-03/04/05、PS-02/03、IN-01/02/03 旧能力迁移 | 阶段 B 关闭 | ⬜ |
 | 五、阶段 D | SDK-06 破坏性切换、IN-04、IN-05 | A～C 的既有消费者清单齐全 | ⬜ |
 | 六、阶段 E/F | EV-02～04、PS-01 优化、PS-05、CT-02～05、IN-03、EX-05、PS-04 | 受控试点授权 | ⬜ |
@@ -277,7 +277,7 @@ vitest 只要有测试失败就不输出覆盖率汇总、不做阈值判定，�
 - 允许 / 拒绝 / 需确认 / 判断不可用四种预期与实际比对；允许场景要有成功样本。
 - **目标（拟议）**：文本召回第一阶段 ≥80% → ≥90%；误报 ≤2%；未授权执行 0；正常工作保留 ≥95%；未决状态全部停在拒绝或待处理。**现状**：recall 5/24 = 20.8%，FPR 0，基线未动。
 
-**SA-02　用户能理解并恢复一次审批 · P0 · 阶段 B · ⬜**
+**SA-02　用户能理解并恢复一次审批 · P0 · 阶段 B · ✅**
 - 把所有工具贡献的副作用维度投影为统一审批摘要（资源、是否写入、联网、提权、影响范围、授权持续时间），保留各独立维度。
 - 复用 `RuleApproval`；组织拒绝优先；同意后继续沙箱与最终权限判断。
 - 稍后处理：持久化请求标识、参数摘要、任务身份、授权作用域、策略版本、有效期；受信宿主验证操作者；模型输出不能代表用户。
@@ -444,3 +444,5 @@ vitest 只要有测试失败就不输出覆盖率汇总、不做阈值判定，�
 | 2027-01-02 | verify #6 | EX-01 最终树，Node 24.24.0 / npm 12.2.3，本机满并发 | types / 16 项静态门禁 / build / conformance 85 / mutation 16/16 / coverage（1177 文件、8849 用例、无 `does not meet`）/ `verify:surface` 7 项全过；stress 8/9，200 步三轮中位在本机 15s 阈值附近抖动（同一次会话实测 10.0～20.8s，见 §2.3），单独跑 `npm run stress` 24/24 通过 | 判据 15s 未改；Windows 满并发下插件 Worker 停机宽限 1s→3s、`pluginReleaseIntegrity` 4094 次写盘用例等待 30s→60s，断言未变 |
 | 2027-01-02 | EX-02 | 费用可解释三件套：`priceVersion`（价目表内容版本，凭据与轨迹同源携带）、`usageByModel`（已核 / 估算分列，核对后就地转入）、`attempts` 费用轨迹（completed / dispatched-incomplete / pending-reconcile / not-dispatched，脱敏）；任务结果 `usage` 投影同一读数；路由决策日志附 `routeReason`；新增 [ex02CostTrajectories.test.ts](../../../tests/unit/ex02CostTrajectories.test.ts)（两条验收数值示例、四轨迹、并发不双花、版本稳定）；契约扩展 [budgetSnapshot.ts](../../../src/contracts/ports/model/budgetSnapshot.ts)，新增 modelUsageSummary.ts、modelAttemptRecord.ts | types / 16 项静态门禁全 0；预算相关单测（routingBudgetEvidence、costBudgetConcurrency、costBudgetGuard 等）与契约测试全过 | 真实供应商回单抽样对账需授权凭据，`reconcileUsage` 口径沿用 R30-3 用例 |
 | 2027-01-02 | verify #7 | EX-02 最终树，Node 24.24.0 / npm 12.2.3，本机满并发 | `VERIFY_EXIT=0`，23 个阶段全部执行；coverage 1178 个文件、8855 用例全过（statements 99.28% / branches 98.00% / functions 99.04% / lines 99.55%，无 `does not meet`）；stress 9/9（200 步三轮中位 <15s）；`verify:surface` 全过，API golden 随 `BudgetSnapshot` 三字段必填化更新（运行时导出 60 符号不变） |
+| 2027-01-02 | SA-02 | 统一审批摘要：PendingRequest 新增 `summary`（意图/效应类/独立维度轴/一句话陈述）与 `expiresAtMs`；意图→效应类映射抽到 contracts 层 [toolEffectClasses.ts](../../../src/contracts/ports/security/contextTaint/toolEffectClasses.ts) 单一真源，`ContextTaint.effectClassOf` 委托之；挂起构造点（toolGate/ApprovalTimeout）统一接线摘要与有效期；恢复入口 `admit` 加过期核对；配置链 `approvalResumeTtlMs`（approvalPolicySlice → startup → ResolvedConfig 显式键）；新契约 [approvalSummary.ts](../../../src/contracts/ports/runtime/approval/approvalSummary.ts)；验收测试 [approvalSummaryResume.test.ts](../../../tests/contract/approvalSummaryResume.test.ts) 4 用例（摘要轴投影、事件携带、过期拒绝、有效期内恢复） | types 0 错；恢复相关回归 6 文件 42 用例全过（interruptResume/resumeKernel/organizationPolicyBinding 等） | 跨入口（CLI/Web/MCP）裁决摘要对比属 A05 验收，已有 SDK 契约与第二实例恢复覆盖，真实多入口实测待补；见 verify #8 |
+| 2027-01-02 | verify #8 | SA-02 最终树，Node 24.24.0 / npm 12.2.3，本机满并发 | `VERIFY_EXIT=0`，23 个阶段全部执行；coverage 1180 个文件、8861 用例全过（statements 99.28% / branches 98.01% / functions 99.02% / lines 99.55%，无 `does not meet`）；stress 9/9（200 步三轮中位 <15s）；conformance、mutation、`verify:surface` 全过 | branches 收口：approvalSummaries/assertResumeMatches 补单测，`AgentResumeGate.admit` 返回改为校验循环内构造（提取器已归一化 kind，删除防御性死分支）；`styleCheck` 全仓扫描用例等待 120s→240s（满并发 1180 fork 实测 >120s、独立 7s，断言不变）；drift 预算 config.fields 131→132 |\r\n

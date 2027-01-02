@@ -40,7 +40,7 @@ try {
 | `runTask(text, { sessionId, images, files, signal })` | 第二个参数可省略。不传编号则自动生成，从结果取 `sessionId`。用已有编号新建会报 `CONFLICT` |
 | `resume(id, text, { images, files, signal })` | 第三个参数可省略。新入口要求有历史，找不到会报 `NOT_FOUND`，同一会话正忙会报 `SESSION_BUSY` |
 | `resume(id, { afterSeq, limit })` | 只读已提交事件页，不执行新回合。首次传 `afterSeq: 0`，后续带上返回的 `nextSeq`。可选的 `limit` 为 1 至 128，默认 128 |
-| `resumeSuspended(id, commands)` | 仅收到 `interrupted` 和 `pendingRequests` 后提交对应决策。空列表、请求不匹配或决策不完整会报 `RESUME_INVALID` |
+| `resumeSuspended(id, commands)` | 仅收到 `interrupted` 和 `pendingRequests` 后提交对应决策。空列表、请求不匹配、决策不完整、挂起审批已过期（`expiresAtMs` 逾期）或授权策略已变化会报 `RESUME_INVALID`，此时应作为新动作重新审批 |
 | `cancel(id, { reason })` | 必须指定非空编号。第二个参数可省略，原因默认为 `user`，还可填 `timeout` 或 `shutdown`。自动编号的任务可在运行前传入 `AbortController.signal`，用 `controller.abort()` 取消 |
 | `capabilities()` | 读取状态快照。`readiness.model` 为 `mock` 或 `configured-unprobed`，不会触发收费请求。`modelCapabilities` 按已配置的模型给出能力矩阵行（见「模型路由、费用和长任务」）；宿主直接注入 `ModelPort` 或使用默认演示模型时该字段缺省 |
 | `close()` | 在 `finally` 调用。重复调用共享同一个关闭结果，关闭后再执行会报 `NOT_READY` |
@@ -123,7 +123,7 @@ if (result.status === 'completed') {
 | `features` | `receipts` 可用布尔值或 `{ persist, certificates }`。回执落盘与会话落盘独立。`longTermMemory: true` 开启已有工作区长期记忆持久化。`selfVerify` 取原验证策略。`workbench`、`mcpServe` 仅在明确启用时启动监听。`telemetry` 用 `true` 落到工作区默认目录，或 `{ dir, path }` 指定位置；外部投递器改放 `integrations.telemetry`，两者互斥。`mcp` 是 MCP 客户端的显式开关（`true` 或 `{ timeoutMs, allowedServers }`），必须与 `integrations.mcpServers` 同时提供：只给服务器或只开开关都会拒绝创建 |
 | `integrations` | 已有模型或存储端口分别放入 `model`、`storage`，不得同时指定快捷值。`providerPresets`、`extraTools`、`mcpServers` 复用原声明。`authZenPolicy` 只允许 `decisionPort`、`expectedPolicyHash` 和可选组织绑定，不能指定只观察模式或放宽故障处置。宿主注入的存储由宿主关停。`sandbox` 接宿主自有隔离后端，实际隔离不达 `policy.minimumIsolation` 时按原组合约束拒绝。`telemetry` 接宿主管理的遥测端口（`record`、`read`、`verify`），内核不代为关停 |
 
-`onEvent` 按发生顺序调用。异步处理的完成顺序由应用负责，内核不等业务回调结束。超过 128 个未完成通知时丢弃后续通知并记录告警，单行增量超过 16,384 个字符整体隐藏。进度只适用于展示，强制审计应使用回执。挂起后按 `pendingRequests` 逐项准备 `{ requestId, resumeToken, action }`，由可信宿主调用 `resumeSuspended`，不能把令牌发给模型。
+`onEvent` 按发生顺序调用。异步处理的完成顺序由应用负责，内核不等业务回调结束。超过 128 个未完成通知时丢弃后续通知并记录告警，单行增量超过 16,384 个字符整体隐藏。进度只适用于展示，强制审计应使用回执。挂起后按 `pendingRequests` 逐项准备 `{ requestId, resumeToken, action }`，由可信宿主调用 `resumeSuspended`，不能把令牌发给模型。每个挂起项携带统一审批摘要 `summary`（工具名、脱敏目标、意图类别、效应类与独立维度轴：只读 / 联网 / 落盘 / 改状态，附一句话陈述）与恢复有效期 `expiresAtMs`——宿主只读展示，不接触可修改的内部执行上下文；有效期默认 24h，可用配置 `approvalResumeTtlMs` 调整（`<= 0` 不设有效期），逾期决定一律拒绝并要求重新审批。
 
 服务端必须从已认证身份选择独立工作区，再传入 `integrations.tenantId`。只传租户名未指定工作区会被拒绝。租户标识仅对内核托管的会话存储分区。不能用它隔离同一目录内的源文件、回执、长期记忆或外部存储。不要把未受信的请求体直接传给 `create`。
 
@@ -551,7 +551,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 **已知限制**。文件配置有独立的键白名单。JavaScript 宿主通过 `AttestKernel.create({ config })` 传入未知字段时，当前可能静默忽略该字段。请按下表核对字段名，尤其是安全和预算设置。
 
 <!-- config-table:begin（scripts/configDocTable.ts 生成，勿手改；漂移跑 npm run docs:config:check） -->
-**用户可写 `AttestConfig` 顶层字段（110 个；生成自 `src/contracts/ports/config/attestConfig.ts`，此表由脚本生成勿手改）。宿主通过 `AttestKernel.create({ config })` 注入。文件 `attestkern.json` 仅支持 `FileConfig` 白名单，不接受运行时端口：**
+**用户可写 `AttestConfig` 顶层字段（111 个；生成自 `src/contracts/ports/config/attestConfig.ts`，此表由脚本生成勿手改）。宿主通过 `AttestKernel.create({ config })` 注入。文件 `attestkern.json` 仅支持 `FileConfig` 白名单，不接受运行时端口：**
 
 | 字段 | 必选 | 类型 |
 | --- | --- | --- |
@@ -559,6 +559,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `allowWorkspaceSkills` | 可选 | `boolean \| undefined` |
 | `approvalCache` | 可选 | `boolean \| undefined` |
 | `approvalCacheMaxEntries` | 可选 | `number \| undefined` |
+| `approvalResumeTtlMs` | 可选 | `number \| undefined` |
 | `approvals` | 可选 | `ApprovalPort \| undefined` |
 | `approvalSuspend` | 可选 | `boolean \| undefined` |
 | `auditPrincipal` | 可选 | `string \| undefined` |
@@ -692,9 +693,9 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `spiller` | 必填 | `ToolResultSpillerPort` |
 | `turnDiffTracker` | 可选 | `TurnDiffTrackerPort \| undefined` |
 
-**合计 131 个字段（110 个用户可写 + 21 个仅解析后存在）。**
+**合计 132 个字段（111 个用户可写 + 21 个仅解析后存在）。**
 
-**已迁移配置切片（85 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
+**已迁移配置切片（86 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
 
 | 切片 | owner | 字段 | 基类型 | 约束 | 默认值 | 整个切片的文件键 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -709,6 +710,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `agentLimits` | `extensions-autonomy` | `subagentMaxSteps` | `number` | `int nonnegative` | `DEFAULT_SUBAGENT_MAX_STEPS` | `` |
 | `approvalPolicy` | `policy-safety` | `approvalCache` | `boolean` | `` | `` | `` |
 | `approvalPolicy` | `policy-safety` | `approvalCacheMaxEntries` | `number` | `int positive` | `` | `` |
+| `approvalPolicy` | `policy-safety` | `approvalResumeTtlMs` | `number` | `int` | `` | `` |
 | `approvalPolicy` | `policy-safety` | `approvalSuspend` | `boolean` | `` | `` | `` |
 | `approvalPolicy` | `policy-safety` | `planMode` | `boolean` | `` | `` | `` |
 | `auditPolicy` | `audit-receipts` | `auditRecords` | `boolean` | `` | `` | `` |

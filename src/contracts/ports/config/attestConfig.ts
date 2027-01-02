@@ -214,6 +214,12 @@ export interface AttestConfig {
    * `ApprovalSuspendPolicy`（本字段显式值优先于 `ATTESTKERN_APPROVAL_SUSPEND` 环境变量）。
    */
   readonly approvalSuspend?: boolean | undefined;
+  /**
+   * 挂起审批的恢复有效期（毫秒，SA-02）：挂起项携带 `expiresAtMs = 挂起时刻 + 该值`，
+   * 逾期后恢复入口拒绝该决定（授权语境过期，须作为新动作重新审批）。
+   * 缺省 24h（门禁常量）；`<= 0` 不设有效期。
+   */
+  readonly approvalResumeTtlMs?: number | undefined;
   /** 智能模型路由（#B4，可选）：配置后以 ModelRouter 替换默认 model 适配器，按策略在 entries 间路由（fail-closed）。 */
   readonly modelRouter?: ModelRouterConfig | undefined;
   /**

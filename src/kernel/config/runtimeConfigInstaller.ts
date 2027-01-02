@@ -82,6 +82,7 @@ export class RuntimeConfigInstaller {
       toolCallTimeoutMs: startup.toolCallTimeoutMs,
       nativeTokenAccounting: startup.nativeTokenAccounting,
       approvalSuspend: startup.approvalSuspend,
+      approvalResumeTtlMs: startup.approvalResumeTtlMs,
       ...(reviewerModel !== undefined ? { reviewerModel } : {}),
       ...(attachmentSpiller !== undefined ? { attachmentSpiller } : {}),
       live: partial.live ?? new CompositeLiveView([new ConsoleLiveView()]),

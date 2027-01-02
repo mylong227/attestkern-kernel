@@ -88,6 +88,7 @@
 | `approvalCacheMaxEntries` | 安全 B | — | 仅启用缓存时有效，CachedApproval 默认 256 | [configBuilder](../src/kernel/config/configBuilder.ts) → [cachedApproval](../src/kernel/adapters/approval/cachedApproval.ts) 限制审批缓存条数 | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
 | `permission` | 安全 B | `approval` | 和 approvals 互斥。提供时内置规则在前，缺省裁决 deny | [configBuilder](../src/kernel/config/configBuilder.ts) 生成 RuleApproval | [permissionApprovalWiring](../tests/unit/permissionApprovalWiring.test.ts) |
 | `approvalSuspend` | 安全 B | `approval` | 显式值 > 环境值 1 > 普通路径。AskUserTool 读取调用上下文中的结果 | [approvalSuspendPolicy](../src/kernel/core/approvalSuspendPolicy.ts) 决定是否暂停等待审批 | [interruptResume](../tests/contract/interruptResume.test.ts) |
+| `approvalResumeTtlMs` | 安全 B | `approval` | 显式值 > 门禁常量 24h；`<=0` 不设有效期 | [toolGate](../src/kernel/core/toolGate.ts) 挂起项携带 `expiresAtMs`，恢复入口逾期拒绝 | [approvalSummaryResume](../tests/contract/approvalSummaryResume.test.ts) |
 
 ### 模型路由、重试与熔断
 

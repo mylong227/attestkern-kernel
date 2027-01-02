@@ -2,6 +2,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import type { PendingRequest } from '../../contracts/ports/runtime/agent/pendingRequest.ts';
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
+import type { ToolIntent } from '../../contracts/ports/security/toolIntent/toolIntent.ts';
+import { ApprovalSummaries } from './approvalSummaries.ts';
 
 /** 统一构造 approval/question/escalation/task_input 的摘要、令牌与恢复校验。 */
 export class PendingRequestFactory {
@@ -31,6 +33,10 @@ export class PendingRequestFactory {
     readonly args: Record<string, unknown> | undefined;
     readonly kind?: import('../../contracts/ports/runtime/agent/pendingRequestKind.ts').PendingRequestKind;
     readonly continuation?: Readonly<Record<string, unknown>>;
+    /** 已分类的工具意图（SA-02）：提供时挂起项携带统一审批摘要。 */
+    readonly intent?: ToolIntent | undefined;
+    /** 挂起有效期毫秒时刻（SA-02）：提供时恢复入口逾期拒绝。 */
+    readonly expiresAtMs?: number | undefined;
   }): PendingRequest {
     return {
       requestId: input.requestId,
@@ -41,6 +47,8 @@ export class PendingRequestFactory {
       payloadDigest: PendingRequestFactory.digestOf(input.args),
       createdAtMs: Date.now(),
       resumeToken: PendingRequestFactory.newResumeToken(),
+      ...(input.intent === undefined ? {} : { summary: ApprovalSummaries.of(input.intent, input.target) }),
+      ...(input.expiresAtMs === undefined ? {} : { expiresAtMs: input.expiresAtMs }),
     };
   }
 

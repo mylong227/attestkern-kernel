@@ -72,3 +72,20 @@ test('AgentResumeGate.admit：多挂起只给一部分命令 ⇒ RESUME_INVALID�
   ]);
   assert.equal(both.length, 2);
 });
+
+test('恢复动作与挂起类别匹配：kind 缺省按 approval，question 类别不接受 approve', () => {
+  const base = PendingRequestFactory.approval({ requestId: 'c3', toolName: 'read_file', target: 'c.ts', args: { path: 'c.ts' } });
+  // 挂起项缺 kind（历史事件/显式 Partial 构造）时按 approval 校验动作。
+  PendingRequestFactory.assertResumeMatches(
+    { requestId: base.requestId, resumeToken: base.resumeToken },
+    { requestId: base.requestId, resumeToken: base.resumeToken, action: 'approve' },
+  );
+  // question 类别只接受 deny/override，approve 必须拒绝。
+  assert.throws(
+    () => PendingRequestFactory.assertResumeMatches(
+      { requestId: base.requestId, resumeToken: base.resumeToken, kind: 'question' },
+      { requestId: base.requestId, resumeToken: base.resumeToken, action: 'approve' },
+    ),
+    /不匹配/u,
+  );
+});

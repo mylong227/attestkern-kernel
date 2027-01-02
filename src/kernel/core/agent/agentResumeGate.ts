@@ -92,11 +92,12 @@ export class AgentResumeGate {
     if (approved.size) throw new AttestError(ErrorCode.RESUME_INVALID, '挂起审批缺少策略关联');
   }
 
-  /** 原子校验命令归属、token、digest 与重复项。@returns 带来源类别的命令快照。 */
+  /** 原子校验命令归属、token、digest、有效期与重复项。@returns 带来源类别的命令快照。 */
   public static async admit(
     eventsOf: (sessionId: string) => Promise<readonly SessionEvent[]>,
     sessionId: string,
     commands: readonly ResumeCommand[],
+    nowMs: number = Date.now(),
   ): Promise<readonly (ResumeCommand & { readonly kind?: PendingRequestKind; readonly continuation?: PendingRequest['continuation'] })[]> {
     const events = await eventsOf(sessionId);
     const suspended = InterruptedToolCalls.suspendedRequestsOf(events);
@@ -105,6 +106,7 @@ export class AgentResumeGate {
     );
     // 命令先全部校验，再一次性登记——校验失败不会留下半套待落命令。
     const seen = new Set<string>();
+    const results: (ResumeCommand & { readonly kind?: PendingRequestKind; readonly continuation?: PendingRequest['continuation'] })[] = [];
     for (const command of commands) {
       if (seen.has(command.requestId)) throw new AttestError(ErrorCode.RESUME_INVALID, `重复恢复命令：${command.requestId}`);
       seen.add(command.requestId);
@@ -116,7 +118,18 @@ export class AgentResumeGate {
       if (original === undefined || PendingRequestFactory.digestOf(original.args) !== pending.payloadDigest) {
         throw new AttestError(ErrorCode.RESUME_INVALID, `挂起现场已漂移：${command.requestId}`);
       }
+      // SA-02 审批过期：有效期由挂起方持久化，逾期决定一律拒绝——授权语境已不可信，
+      // 必须作为新动作重新审批，不能拿过期答复续跑。
+      if (pending.expiresAtMs !== undefined && nowMs > pending.expiresAtMs) {
+        throw new AttestError(ErrorCode.RESUME_INVALID, `挂起审批已过期（requestId=${command.requestId}，有效期=${new Date(pending.expiresAtMs).toISOString()}）：请作为新动作重新审批`);
+      }
       PendingRequestFactory.assertResumeMatches(pending, command);
+      // 提取器已把 kind 归一化（缺省 approval），此处恒有值；continuation 仅在挂起现场携带时透传。
+      results.push({
+        ...command,
+        kind: pending.kind,
+        ...(pending.continuation === undefined ? {} : { continuation: pending.continuation }),
+      });
     }
     // 多挂起必须一次性全部裁决：只恢复其中一部分时，未裁决调用的 tool_call 会留在
     // 事件流里没有配对 tool_result，下一轮投影出的 assistant(tool_calls) 会被厂商 400。
@@ -128,6 +141,6 @@ export class AgentResumeGate {
           `（否则未裁决调用会留下无配对的 tool_call）`,
       );
     }
-    return commands.map((command) => ({ ...command, kind: byId.get(command.requestId)?.kind ?? 'approval', continuation: byId.get(command.requestId)?.continuation }));
+    return results;
   }
 }

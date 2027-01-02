@@ -18,4 +18,6 @@ export interface RuntimeStartupPolicy {
   readonly toolCallTimeoutMs: number;
   readonly nativeTokenAccounting: boolean;
   readonly approvalSuspend: boolean | undefined;
+  /** 挂起审批的恢复有效期（毫秒，SA-02）：缺省 undefined = 门禁常量 24h；<=0 不设有效期。 */
+  readonly approvalResumeTtlMs: number | undefined;
 }
