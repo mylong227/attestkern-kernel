@@ -28,6 +28,9 @@ const snapshot = (overrides: Partial<BudgetSnapshot> = {}): BudgetSnapshot => ({
   exceeded: false,
   unpricedModels: [],
   unmeasuredModels: [],
+  priceVersion: 'test-version',
+  usageByModel: [],
+  attempts: [],
   ...overrides,
 });
 
@@ -89,7 +92,7 @@ test('全部命中价目表且用量可计量 ⇒ 两条乐观说明', async () 
 
 test('预算工具只展示待核对数，不泄露宿主对账凭据', async () => {
   const output = await outputOf(snapshot({ unmeasuredModels: ['m'], pendingUsage: [
-    { attemptId: 'host-claim', model: 'm', priceSource: 'exact', reservedUsd: 0.2 },
+    { attemptId: 'host-claim', model: 'm', priceSource: 'exact', reservedUsd: 0.2, priceVersion: 'p1' },
   ] }));
   assert.equal(output['pendingUsageCount'], 1);
   assert.match(String(output['usageNote']), /未决保留额/u);

@@ -1,10 +1,13 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { BudgetSnapshot } from '../../../contracts/ports/model/budgetSnapshot.ts';
+import type { ModelAttemptRecord } from '../../../contracts/ports/model/modelAttemptRecord.ts';
 import type { CostBudgetPort } from '../../../contracts/ports/model/costBudgetPort.ts';
 import type { ModelUsage, RoutePrice } from '../../../contracts/ports/model/model.ts';
 import { BudgetExceededError } from '../../../contracts/ports/model/model.ts';
+import { Jcs } from '../../../foundation/jcs.ts';
 import { log } from '../../util/api/logging.ts';
 import { TokenCount } from '../../core/api/tokens.ts';
+import type { ChargeResult } from './chargeResult.ts';
 import type { PriceResolution, PriceSource } from './routePricing.ts';
 import { DEFAULT_FALLBACK_PRICE, RoutePricing } from './routePricing.ts';
 
@@ -17,6 +20,9 @@ export const DEFAULT_SOFT_RATIO = 0.8;
 
 /** 可同时保留的待核对凭据上限，预留每个在途请求可能未正常返回的空间。 */
 export const DEFAULT_PENDING_LIMIT = 256;
+
+/** 费用轨迹台账的保留上限（EX-02）：有界队列，超出后丢弃最旧记录。 */
+const ATTEMPT_LEDGER_LIMIT = 256;
 
 /**
  * @beta
@@ -44,8 +50,21 @@ export class CostBudget implements CostBudgetPort {
   private ordinal = 0;
   private readonly pending = new Map<string, {
     readonly claim: NonNullable<BudgetSnapshot['pendingUsage']>[number];
-    readonly provisional: ReturnType<CostBudget['charge']> | undefined;
+    readonly provisional: ChargeResult | undefined;
   }>();
+  /** 按模型汇总的用量与费用（EX-02）：已核与估算分列，键为计费模型名。 */
+  private readonly perModel = new Map<string, {
+    promptTokens: number;
+    completionTokens: number;
+    cachedPromptTokens: number;
+    cacheWritePromptTokens: number;
+    verifiedCostUsd: number;
+    estimatedCostUsd: number;
+  }>();
+  /** 最近若干次调用的费用轨迹（EX-02，有界，新在尾）。 */
+  private readonly ledger: ModelAttemptRecord[] = [];
+  /** 生效价目表的内容版本（EX-02，构造期算一次；价目表按只读契约使用）。 */
+  private readonly priceVersionValue: string;
 
   /** Reserve each in-flight request before execution; settle or release on every exit. */
   public async runMetered<T>(
@@ -72,6 +91,7 @@ export class CostBudget implements CostBudgetPort {
   ): number {
     if (!Number.isFinite(promptTokens) || promptTokens < 0 ||
         maxOutputTokens === undefined || !Number.isSafeInteger(maxOutputTokens) || maxOutputTokens <= 0) {
+      this.trackNotDispatched(model);
       throw new BudgetExceededError('硬预算请求需要有限输入估算与明确的正整数输出上限', {
         limitUsd: this.limitUsd, spentUsd: this.spentValue, model,
       });
@@ -82,6 +102,7 @@ export class CostBudget implements CostBudgetPort {
     const estimatedUsd = (promptTokens * highestInputPrice +
       maxOutputTokens * price.outputPer1M) / 1_000_000;
     if (!Number.isFinite(estimatedUsd) || estimatedUsd > this.remainingUsd) {
+      this.trackNotDispatched(model);
       throw new BudgetExceededError('本次请求的预算估算超过剩余额度', {
         limitUsd: this.limitUsd, spentUsd: this.spentValue, model,
       });
@@ -141,6 +162,18 @@ export class CostBudget implements CostBudgetPort {
     private readonly ledgerId: string = randomUUID(),
   ) {
     this.softRatio = CostBudget.normalizeSoftRatio(softRatio);
+    this.priceVersionValue = CostBudget.priceVersionOf(pricing, fallback);
+  }
+
+  /** 价目表内容版本（EX-02）：规范化序列化后取 SHA-256 前 12 位；改价目或兜底价即换版本。 */
+  public get priceVersion(): string {
+    return this.priceVersionValue;
+  }
+
+  private static priceVersionOf(pricing: ReadonlyMap<string, RoutePrice>, fallback: RoutePrice): string {
+    const table: Record<string, RoutePrice> = {};
+    for (const key of [...pricing.keys()].sort()) table[key] = pricing.get(key)!;
+    return createHash('sha256').update(Jcs.serialize({ fallback, pricing: table }), 'utf8').digest('hex').slice(0, 12);
   }
 
   /** 取模型定价：精确匹配 → 最长前缀匹配 → 兜底价。
@@ -192,12 +225,24 @@ export class CostBudget implements CostBudgetPort {
    * @returns 无返回值。
    */
   public record(model: string, usage: ModelUsage): void {
-    this.applyCharge(this.charge(model, usage), 1);
+    const result = this.charge(model, usage);
+    this.applyCharge(result, 1, model);
+    this.trackAttempt({
+      attemptId: this.nextAttemptId(), model, priceVersion: this.priceVersionValue,
+      outcome: 'completed',
+      usageClass: !CostBudget.measured(usage) ? 'unknown' : usage.estimated === true ? 'estimated' : 'reported',
+      promptTokens: result.promptTokens, completionTokens: result.completionTokens, costUsd: result.cost,
+    });
     this.markThresholds();
   }
 
-  /** 一次物理请求的真实用量直接入账，缺少证明的费用在硬预算下继续保留。 */
-  public observe(model: string, usage: ModelUsage | undefined, upperBound: number): void {
+  /** 一次物理请求的真实用量直接入账，缺少证明的费用在硬预算下继续保留。
+   * @param phase 响应阶段：`response-complete` 已收齐（真实费用待核对）；缺省按已派发未收齐处理。
+   */
+  public observe(
+    model: string, usage: ModelUsage | undefined, upperBound: number,
+    phase: 'response-complete' | 'response-incomplete' = 'response-incomplete',
+  ): void {
     const priceSource = this.priceSourceFor(model);
     const measured = usage && CostBudget.measured(usage);
     if (measured && (!this.blocking || priceSource !== 'fallback')) {
@@ -207,16 +252,24 @@ export class CostBudget implements CostBudgetPort {
     if (!measured) this.unmeasuredModelNames.add(model);
     const provisional = usage && this.charge(model, usage);
     if (priceSource === 'fallback') this.unpricedModelNames.add(model);
+    const attemptId = this.nextAttemptId();
     if (this.blocking) {
-      const attemptId = `${this.ledgerId}:${++this.ordinal}`;
       const reservedUsd = priceSource === 'fallback' || !Number.isFinite(upperBound)
         ? null : Math.max(0, upperBound - (provisional?.cost ?? 0));
       this.pending.set(attemptId, {
-        claim: Object.freeze({ attemptId, model, reservedUsd, priceSource }), provisional,
+        claim: Object.freeze({ attemptId, model, reservedUsd, priceSource, priceVersion: this.priceVersionValue }),
+        provisional,
       });
     }
+    this.trackAttempt({
+      attemptId, model, priceVersion: this.priceVersionValue,
+      outcome: phase === 'response-complete' ? 'pending-reconcile' : 'dispatched-incomplete',
+      usageClass: !usage ? 'unknown' : measured ? 'reported' : 'estimated',
+      promptTokens: provisional?.promptTokens ?? 0, completionTokens: provisional?.completionTokens ?? 0,
+      costUsd: provisional?.cost ?? 0,
+    });
     if (provisional) {
-      this.applyCharge(provisional, 1);
+      this.applyCharge(provisional, 1, model);
       this.markThresholds();
     }
   }
@@ -231,9 +284,20 @@ export class CostBudget implements CostBudgetPort {
       actual.cost = billedUsd;
       actual.saved = 0;
     } else if (billedUsd !== undefined) return false;
-    if (!this.pending.delete(attemptId)) return false;
-    if (entry.provisional) this.applyCharge(entry.provisional, -1);
-    this.applyCharge(actual, 1);
+    // 能取到 entry 就必然还在账本里，单线程同步路径 delete 不可能失败。
+    this.pending.delete(attemptId);
+    if (entry.provisional) this.applyCharge(entry.provisional, -1, entry.claim.model);
+    // 核对后的费用（价目表折算或真实账单）都算已核数字。
+    actual.trusted = true;
+    this.applyCharge(actual, 1, entry.claim.model);
+    const index = this.ledger.findLastIndex(record => record.attemptId === attemptId &&
+      (record.outcome === 'pending-reconcile' || record.outcome === 'dispatched-incomplete'));
+    if (index >= 0) {
+      this.ledger[index] = {
+        ...this.ledger[index]!, outcome: 'completed', usageClass: 'reported',
+        promptTokens: actual.promptTokens, completionTokens: actual.completionTokens, costUsd: actual.cost,
+      };
+    }
     if (this.spentValue < this.limitUsd) this.exceededFlag = false;
     if (this.spentValue < this.softLimitUsd) this.softFlag = false;
     this.markThresholds();
@@ -249,7 +313,7 @@ export class CostBudget implements CostBudgetPort {
       count(usage.totalTokens) && usage.totalTokens >= usage.promptTokens + usage.completionTokens;
   }
 
-  private charge(model: string, usage: ModelUsage) {
+  private charge(model: string, usage: ModelUsage): ChargeResult {
     const promptTokens = TokenCount.of(usage.promptTokens);
     const completionTokens = TokenCount.of(usage.completionTokens);
     const cacheWrite = usage.cacheWritePromptTokens ?? usage.cacheCreationPromptTokens;
@@ -284,15 +348,57 @@ export class CostBudget implements CostBudgetPort {
       outputCost;
     // 无缓存时的等价成本：仅用于量化「缓存省了多少」，不参与花费累计。
     const noCacheCost = (promptTokens / 1_000_000) * price.inputPer1M + outputCost;
-    return { promptTokens, completionTokens, cached, cost, saved: Math.max(0, noCacheCost - cost) };
+    return {
+      promptTokens, completionTokens, cached, cacheWrite: cacheCreate, cost,
+      saved: Math.max(0, noCacheCost - cost),
+      // 端点回传可计量用量且命中价目表才可作已核数字；估算用量与兜底单价只能算估算。
+      trusted: usage.estimated !== true && resolution.source !== 'fallback' && CostBudget.measured(usage),
+    };
   }
 
-  private applyCharge(entry: ReturnType<CostBudget['charge']>, sign: 1 | -1): void {
+  private applyCharge(entry: ChargeResult, sign: 1 | -1, model: string): void {
     this.promptTokens += sign * entry.promptTokens;
     this.completionTokens += sign * entry.completionTokens;
     this.cachedTokens += sign * entry.cached;
     this.savedUsdValue = Math.max(0, this.savedUsdValue + sign * entry.saved);
     this.spentValue = Math.max(0, this.spentValue + sign * entry.cost);
+    const summary = this.perModel.get(model) ?? {
+      promptTokens: 0, completionTokens: 0, cachedPromptTokens: 0, cacheWritePromptTokens: 0,
+      verifiedCostUsd: 0, estimatedCostUsd: 0,
+    };
+    summary.promptTokens = Math.max(0, summary.promptTokens + sign * entry.promptTokens);
+    summary.completionTokens = Math.max(0, summary.completionTokens + sign * entry.completionTokens);
+    summary.cachedPromptTokens = Math.max(0, summary.cachedPromptTokens + sign * entry.cached);
+    summary.cacheWritePromptTokens = Math.max(0, summary.cacheWritePromptTokens + sign * entry.cacheWrite);
+    if (entry.trusted) {
+      summary.verifiedCostUsd = Math.max(0, summary.verifiedCostUsd + sign * entry.cost);
+    } else {
+      summary.estimatedCostUsd = Math.max(0, summary.estimatedCostUsd + sign * entry.cost);
+    }
+    const settled = Object.values(summary).every(value => value === 0);
+    if (settled) this.perModel.delete(model); else this.perModel.set(model, summary);
+  }
+
+  /** 账本内下一次尝试的标识（同一账本内唯一，与待核对凭据同源）。 */
+  private nextAttemptId(): string {
+    return `${this.ledgerId}:${++this.ordinal}`;
+  }
+
+  /** 追加一条费用轨迹；超出上限丢弃最旧（有界队列）。 */
+  private trackAttempt(record: ModelAttemptRecord): void {
+    this.ledger.push(Object.freeze(record));
+    if (this.ledger.length > ATTEMPT_LEDGER_LIMIT) {
+      this.ledger.splice(0, this.ledger.length - ATTEMPT_LEDGER_LIMIT);
+    }
+  }
+
+  /** 校验未通过、请求未发出：记一条 not-dispatched 轨迹后原样抛错。 */
+  private trackNotDispatched(model: string): void {
+    this.trackAttempt({
+      attemptId: this.nextAttemptId(), model, priceVersion: this.priceVersionValue,
+      outcome: 'not-dispatched', usageClass: 'unknown',
+      promptTokens: 0, completionTokens: 0, costUsd: 0,
+    });
   }
 
   /** 预算内断言（fail-closed）：已熔断且为阻断模式时抛错，阻断下一次模型调用；软预算（blocking=false）则为空操作。
@@ -302,6 +408,7 @@ export class CostBudget implements CostBudgetPort {
   public ensureWithin(model: string): void {
     if (this.blocking && (this.pending.size + this.inFlight >= this.pendingLimit ||
         this.pendingReserve() === null)) {
+      this.trackNotDispatched(model);
       throw new BudgetExceededError('模型费用待核对或预算凭据已满，阻止新派发', {
         limitUsd: this.limitUsd, spentUsd: this.spentValue, model,
       });
@@ -309,6 +416,7 @@ export class CostBudget implements CostBudgetPort {
     if (!this.blocking || !this.exceededFlag) {
       return;
     }
+    this.trackNotDispatched(model);
     throw new BudgetExceededError(
       `成本硬预算已耗尽（\$${String(this.spentValue.toFixed(4))} / \$${String(this.limitUsd.toFixed(4))}），阻断模型调用「${String(model)}」`,
       { limitUsd: this.limitUsd, spentUsd: this.spentValue, model },
@@ -414,6 +522,11 @@ export class CostBudget implements CostBudgetPort {
       // 2026-11-08 审计 P0-3：畸形 usage 已被 0 收窄，快照必须自报「这些模型少记了」，
       // 且所有数值字段都保证有限（JSON 里不会出现 null/NaN）。
       unmeasuredModels: this.unmeasuredModels,
+      priceVersion: this.priceVersionValue,
+      usageByModel: [...this.perModel.entries()]
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([model, summary]) => Object.freeze({ model, ...summary })),
+      attempts: [...this.ledger],
       ...(this.pending.size ? { pendingUsage: [...this.pending.values()].map(entry => entry.claim) } : {}),
     };
   }

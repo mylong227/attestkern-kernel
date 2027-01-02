@@ -1,3 +1,5 @@
+import type { ModelAttemptRecord } from '../../contracts/ports/model/modelAttemptRecord.ts';
+import type { ModelUsageSummary } from '../../contracts/ports/model/modelUsageSummary.ts';
 import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
 import type { VerificationPlan } from '../../contracts/ports/runtime/completionGate/verificationPlan.ts';
 import { ErrorCode } from '../../contracts/errors/attestError.ts';
@@ -15,6 +17,12 @@ export class TaskResult {
     readonly mock: boolean;
     plan(paths: readonly string[]): VerificationPlan;
     revision(): Promise<string | undefined>;
+    /** 读取当前费用读数（EX-02）：按模型汇总、价目表版本与费用轨迹；未配预算为 undefined。 */
+    usage?(): {
+      readonly byModel?: readonly ModelUsageSummary[];
+      readonly priceVersion?: string;
+      readonly attempts?: readonly ModelAttemptRecord[];
+    } | undefined;
   }) {}
 
   public async project(result: AgentResult, failure?: TaskError): Promise<AttestTaskResult> {
@@ -36,11 +44,17 @@ export class TaskResult {
     });
     const status = this.status(result, report.reasons, failure);
     const error = this.error(result, report.reasons, failure);
+    const usage = this.scope.usage?.();
     return this.snapshot(result, {
       status, deliverable: engineering ? report.deliverable : null,
       reasons: Object.freeze(report.reasons),
       persistence: report.persisted === null ? 'unknown' : report.persisted ? 'committed' : 'failed',
-      usage: Object.freeze({ tokens: result.usageTokens ?? null }),
+      usage: Object.freeze({
+        tokens: result.usageTokens ?? null,
+        ...(usage?.byModel?.length ? { byModel: usage.byModel } : {}),
+        ...(usage?.priceVersion !== undefined ? { priceVersion: usage.priceVersion } : {}),
+        ...(usage?.attempts?.length ? { attempts: usage.attempts } : {}),
+      }),
       ...(error && { error: Object.freeze(error) }),
     });
   }

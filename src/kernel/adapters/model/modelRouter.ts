@@ -101,17 +101,18 @@ export class ModelRouter implements ModelPort {
     const call = callbacks ? entry.adapter.stream!(request, callbacks) : entry.adapter.generate(request);
     return call.then((output) => {
       this.recordBandit(index, true, Date.now() - started);
-      this.account(index, 'selected', output.usage);
+      this.account(index, 'selected', output.usage, this.lastSelectionReason);
       return output;
     }, (error: unknown) => {
       this.recordBandit(index, false, Date.now() - started);
       this.account(index, error instanceof BudgetExceededError ? 'budget' : 'failed',
-        error instanceof ModelCallError || error instanceof BudgetExceededError ? error.usage : undefined);
+        error instanceof ModelCallError || error instanceof BudgetExceededError ? error.usage : undefined,
+        this.lastSelectionReason);
       throw error;
     });
   }
 
-  private account(index: number, result: 'selected' | 'budget' | 'failed', usage?: ModelUsage): void {
+  private account(index: number, result: 'selected' | 'budget' | 'failed', usage?: ModelUsage, routeReason?: string): void {
     const { model, adapter, pricing } = this.options.entries[index]!;
     if (usage) this.recordUsage(model, usage.promptTokens, usage.completionTokens);
     // 下标在启动快照内稳定。诊断不记录端点地址、提示、提供方错误或未经脱敏的模型名。
@@ -119,6 +120,7 @@ export class ModelRouter implements ModelPort {
       index, result, priceSource: adapter instanceof BudgetedModel ? adapter.priceSource : pricing ? 'entry' : 'none',
       promptTokens: usage?.promptTokens, completionTokens: usage?.completionTokens,
       usageSource: !usage ? 'unknown' : usage.estimated ? 'estimated' : 'reported',
+      ...(routeReason ? { routeReason } : {}),
     });
   }
 
@@ -198,13 +200,15 @@ export class ModelRouter implements ModelPort {
       const { adapter } = ArrayAt.at(this.options.entries, index);
       try {
         const output = await (stream ? adapter.stream!(request, stream) : adapter.generate(request));
-        this.account(index, 'selected', output.usage);
-        this.lastSelectionReason = [...decisions, `selected=${index}`].join(' ');
+        const reason = [...decisions, `selected=${index}`].join(' ');
+        this.account(index, 'selected', output.usage, reason);
+        this.lastSelectionReason = reason;
         return { ...output, usage: TokenCount.mergeUsage(usage, output.usage), attempts: attempts + (output.attempts ?? 1) };
       } catch (error) {
         failure = error;
         const known = error instanceof ModelCallError || error instanceof BudgetExceededError ? error.usage : undefined;
-        this.account(index, error instanceof BudgetExceededError ? 'budget' : 'failed', known);
+        const reason = [...decisions, `${index}:${error instanceof BudgetExceededError ? 'budget' : 'failed'}`].join(' ');
+        this.account(index, error instanceof BudgetExceededError ? 'budget' : 'failed', known, reason);
         usage = TokenCount.mergeUsage(usage, known);
         decisions.push(`${index}:${error instanceof BudgetExceededError ? 'budget' : 'failed'}`);
         this.lastSelectionReason = decisions.join(' ');

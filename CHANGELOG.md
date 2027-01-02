@@ -1,5 +1,11 @@
 ## Unreleased
 
+### EX-02 可预测的路由、费用与取消
+
+- 费用可解释三件套进入 `BudgetSnapshot` 与任务结果 `usage`：`priceVersion`（价目表内容版本，待核对凭据与费用轨迹同源携带，改价目即换版本）、`usageByModel`（按模型汇总 token 与费用，已核与估算分列，核对后估算就地转入已核）、`attempts`（最近 256 次调用的费用轨迹：`completed` / `dispatched-incomplete` / `pending-reconcile` / `not-dispatched`，只保存脱敏标识）。缺实测用量或兜底单价的部分以 `usageClass` 明示，绝不混充已核数字。
+- 两条验收数值示例落为回归：预算 1.00 已核 0.30、备选预占需 0.80 不得发起；备选只需 0.50 实耗 0.40 时总额 0.70。并发两请求不得同时花掉同一余额，一次尝试只结算一次。
+- 路由决策日志附带 `routeReason`。详见 [API](docs/API.md#模型路由费用和长任务) 与 [模型访问模块](docs/modules/model-access.md)。
+
 ### EX-01 跨模型语义一致
 
 - 新增模型能力矩阵：`capabilities().modelCapabilities` 按「适配器协议 / 端点类型 / 提供商 / 模型版本」逐行给出十三轴证据（`declared` / `controlled-pass` / `real-verified` / `unsupported` / `unknown`），证据不跨模型版本继承，声明不冒充验证。

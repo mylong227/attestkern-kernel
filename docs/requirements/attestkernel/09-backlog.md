@@ -28,7 +28,7 @@
 |---|---|---|---|
 | 一、收口 | 补-1 ～ 补-8：修门禁、真实包验证、补记录、修文档、评审整改 | 无 | ✅ |
 | 二、SDK-02 收尾 | 补-9 ～ 补-12：任务入口补齐 4 个未覆盖旧键 | 批次一的代码项过完整 verify | ✅ |
-| 三、关闭阶段 B | SDK-04 `session` 组、EX-01、EX-02、SA-02 | 批次一、二完成 | ◐（`session` 组与 EX-01 已合入并通过 verify #6；EX-02、SA-02 待做） |
+| 三、关闭阶段 B | SDK-04 `session` 组、EX-01、EX-02、SA-02 | 批次一、二完成 | ◐（`session` 组、EX-01、EX-02 已合入并通过 verify #7；SA-02 待做） |
 | 四、阶段 C | SDK-04 其余三组、SDK-05、EX-03/04、SA-03/04/05、PS-02/03、IN-01/02/03 旧能力迁移 | 阶段 B 关闭 | ⬜ |
 | 五、阶段 D | SDK-06 破坏性切换、IN-04、IN-05 | A～C 的既有消费者清单齐全 | ⬜ |
 | 六、阶段 E/F | EV-02～04、PS-01 优化、PS-05、CT-02～05、IN-03、EX-05、PS-04 | 受控试点授权 | ⬜ |
@@ -192,7 +192,7 @@ vitest 只要有测试失败就不输出覆盖率汇总、不做阈值判定，�
 - 真实授权下每版本跑简短问答、只读查询、一次工具返回、取消、用量对账，再抽 EV-02 题。
 - **验收**：必需语义测试全过；替换已验证模型只改一个输入值；每个支持声明可查版本与结果。`tests/unit/modelStreamIntegrity.test.ts`。依赖 EV-02、SDK-02。
 
-**EX-02　可预测的路由、费用与取消 · P0 · 阶段 B · ⬜**
+**EX-02　可预测的路由、费用与取消 · P0 · 阶段 B · ✅**
 - 每次尝试关联任务、回合、步骤、模型、价表版本、路由理由、结束原因；区分未发 / 已发未收齐 / 已完成 / 费用待核。
 - 复用预占与结算：校验失败不发请求；预算不足不污染熔断统计。
 - 同步重试 + 备选总次数受限，传同一取消信号与剩余期限；不把两家结果拼成同一可执行参数。
@@ -442,3 +442,5 @@ vitest 只要有测试失败就不输出覆盖率汇总、不做阈值判定，�
 | 2027-01-02 | verify #5 | 批次一 + 批次二 + 补-1c + SDK-04 `session` 组 | `VERIFY_EXIT=0`，23 个阶段全部执行；coverage 1174 个文件全过、无 `does not meet`、无超时；stress 9/9（200 步三轮合计 20.7s）；conformance 85；mutation 16/16 | — |
 | 2027-01-02 | EX-01 | 能力矩阵（[modelCapabilityMatrix.ts](../../../src/kernel/adapters/model/capability/modelCapabilityMatrix.ts) 等 6 个新模块与契约）、`caps` 十三轴、编解码器基线、派发前门禁 `ModelCapabilityGate`、任务入场检查 `requireModel`；新增 [modelSemanticParity.test.ts](../../../tests/unit/modelSemanticParity.test.ts)（五种协议归一比较）、[modelCapabilityMatrix.test.ts](../../../tests/unit/modelCapabilityMatrix.test.ts)、[sdkModelCapabilities.test.ts](../../../tests/contract/sdkModelCapabilities.test.ts)、[modelStreamIntegrity.test.ts](../../../tests/unit/modelStreamIntegrity.test.ts) 终止标记后迟到分片；顺带修 `ShellChildEnv.clean()` 引号路径解析、`TaskError` 入场包装、`PluginWorkerLimits.SHUTDOWN_GRACE_MS` 高负载假超时与 `pluginReleaseIntegrity` 等待上限 | 类型 / 16 项静态门禁 / 快照全 0；coverage 1177 个文件、8849 用例；契约测试导入门禁 0 违规；`api:check` 601 符号 + 2607 声明纯增量；API.md、model-access.md、CHANGELOG 同步；见 verify #6 | 真实端点验证需授权凭据，当前只记 `controlled-pass` 与 `declared`；`real-verified` 留待评测侧登记 |
 | 2027-01-02 | verify #6 | EX-01 最终树，Node 24.24.0 / npm 12.2.3，本机满并发 | types / 16 项静态门禁 / build / conformance 85 / mutation 16/16 / coverage（1177 文件、8849 用例、无 `does not meet`）/ `verify:surface` 7 项全过；stress 8/9，200 步三轮中位在本机 15s 阈值附近抖动（同一次会话实测 10.0～20.8s，见 §2.3），单独跑 `npm run stress` 24/24 通过 | 判据 15s 未改；Windows 满并发下插件 Worker 停机宽限 1s→3s、`pluginReleaseIntegrity` 4094 次写盘用例等待 30s→60s，断言未变 |
+| 2027-01-02 | EX-02 | 费用可解释三件套：`priceVersion`（价目表内容版本，凭据与轨迹同源携带）、`usageByModel`（已核 / 估算分列，核对后就地转入）、`attempts` 费用轨迹（completed / dispatched-incomplete / pending-reconcile / not-dispatched，脱敏）；任务结果 `usage` 投影同一读数；路由决策日志附 `routeReason`；新增 [ex02CostTrajectories.test.ts](../../../tests/unit/ex02CostTrajectories.test.ts)（两条验收数值示例、四轨迹、并发不双花、版本稳定）；契约扩展 [budgetSnapshot.ts](../../../src/contracts/ports/model/budgetSnapshot.ts)，新增 modelUsageSummary.ts、modelAttemptRecord.ts | types / 16 项静态门禁全 0；预算相关单测（routingBudgetEvidence、costBudgetConcurrency、costBudgetGuard 等）与契约测试全过 | 真实供应商回单抽样对账需授权凭据，`reconcileUsage` 口径沿用 R30-3 用例 |
+| 2027-01-02 | verify #7 | EX-02 最终树，Node 24.24.0 / npm 12.2.3，本机满并发 | `VERIFY_EXIT=0`，23 个阶段全部执行；coverage 1178 个文件、8855 用例全过（statements 99.28% / branches 98.00% / functions 99.04% / lines 99.55%，无 `does not meet`）；stress 9/9（200 步三轮中位 <15s）；`verify:surface` 全过，API golden 随 `BudgetSnapshot` 三字段必填化更新（运行时导出 60 符号不变） |

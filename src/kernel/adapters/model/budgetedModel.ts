@@ -101,8 +101,7 @@ export class BudgetedModel implements ModelPort {
         }
         throw error;
       }
-      return this.account(request, output, reservation);
-    });
+      return this.account(request, output, reservation);    });
   }
 
   /**
@@ -113,7 +112,8 @@ export class BudgetedModel implements ModelPort {
    */
   private account(request: ModelRequest, out: ModelOutput, reservation: number): ModelOutput {
     const usage = out.usage ?? this.estimate(request, out);
-    this.budget.observe(this.name, usage, reservation);
+    // 响应已收齐：缺实测用量或单价不可信时费用待核对（EX-02 台账记 pending-reconcile）。
+    this.budget.observe(this.name, usage, reservation, 'response-complete');
     if (out.usage === undefined) {
       log.warn('model.usage.estimated', {
         model: this.name,

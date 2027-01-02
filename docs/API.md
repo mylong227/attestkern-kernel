@@ -245,6 +245,7 @@ if (observed.revision && plan.planId && plan.gaps.length === 0) {
 - 主模型在输出前遇到 503 或 529 时可调用显式备用端口。按端口的 `name` 配置 `routePricing`，主、备模型共用同一账本。文本或工具参数已交付后，外层不再切换端口或重新压缩请求。
 - 硬预算为每次实际调用预占费用，未给输出上限时把预占采用的上限传给底层。配置文件中的 `cost.costBudgetOnExceed` 或 SDK 的 `config.costBudgetOnExceed` 支持原来的 `'fail'`、`'warn'` 和 `{ mode: 'fail', pendingLimit: 256 }`。硬预算默认最多同时保留 256 个在途和未决请求，可设为 1 到 65536 的整数。未决条目不按时间自动释放。重试或切换被预算阻止时，`BudgetExceededError.usage` 保留已知用量，`attempts` 只计已发请求。回合返回 `usd_budget` 或 `cost_envelope` 时，用本地未完成提示交接，无需额外的模型总结请求。
 - 可信宿主通过 `const billing = kernel.config.budgetDegrade?.billing` 读取 `billing?.snapshot()`。余额已扣在途和未决预留。按 `pendingUsage` 中的 `attemptId` 向供应方核实，调用 `billing.reconcileUsage(attemptId, usage)`。仅有兜底价时第三个参数必须提供实际美元金额，未核实前阻断后续付费请求。已有可信价格时不能另传金额。仅首次接受真实用量返回 `true`。软预算继续披露未知用量和价格，不阻断派发。账本属于本运行时，进程替换前由宿主核对并留存，重启不会接续原账本。
+- 费用可解释：快照带 `priceVersion`（价目表内容版本，改价目即换版本）、`usageByModel`（按模型汇总输入、输出、缓存 token 与费用，`verifiedCostUsd` 只收端点回传用量且命中价目表或经账单核对的费用，估算用量与兜底单价一律记入 `estimatedCostUsd`）与 `attempts`（最近 256 次调用的费用轨迹：`completed` 已完成、`dispatched-incomplete` 已发未收齐、`pending-reconcile` 费用待核、`not-dispatched` 请求未发，每条含尝试标识与价目表版本；无读数的费用记 0 并以 `usageClass: 'unknown'` 标注，不代表免费）。配置费用预算时，任务入口结果 `usage` 附带同样的 `byModel` / `priceVersion` / `attempts` 读数，缺实测用量或兜底单价的部分只能当参考。
 - 压缩后保留原始用户文本、角色和先后顺序。重建摘要按助手历史呈现，不授予权限。审批、预算、当前策略按本次请求重新检查。自然语言“只改 A”要配合真实的路径策略或审批。窗口不足先移除可选摘要，仍放不下则以 `BUDGET_EXCEEDED` 停止，不能依靠截断授权或拆散工具对继续。
 
 #### 子任务交接与父级验收

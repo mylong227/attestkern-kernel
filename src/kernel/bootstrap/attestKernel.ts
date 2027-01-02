@@ -630,6 +630,12 @@ export class AttestKernel {
             mock: parts.model.name === 'mock' || kernel.capabilities().readiness?.model === 'mock',
             plan: paths => kernel.planVerification(paths),
             revision: () => kernel.revision.observe(kernel.workspaceRoot),
+            usage: () => {
+              const snapshot = kernel.config.budgetDegrade?.billing?.snapshot();
+              return snapshot === undefined ? undefined : {
+                byModel: snapshot.usageByModel, priceVersion: snapshot.priceVersion, attempts: snapshot.attempts,
+              };
+            },
           }));
         });
       } catch (cause) {

@@ -19,6 +19,7 @@
 - [ConfigBuilder.buildRouterAdapter](../../src/kernel/config/configBuilder.ts) 按路由条目、`providerPresets`、`endpointDefaults` 的顺序选择端点。预设与缺省端点分别读取 `defaults/providers.json` 和 `defaults/endpoints.json`。
 - [RouterEntryPricing](../../src/kernel/adapters/model/routerEntryPricing.ts)归一化每千或每百万 token 的价格。路由与预算都调用它，随包价格表也复用其有限数和非负检查。`RoutePricing` 选费率，`BudgetedModel` 和 `CostBudget` 管理预留与结算。
 - [ModelTransportStack](../../src/kernel/adapters/model/modelTransportStack.ts)在单次计费层外依次包装重试和熔断。每次调用独立预占额度，失败时已知用量立即入账，成功时缺失的用量先估算再合并。预算拒绝不计入下游故障。取消走 `CancelledModelCallError`。缺省适配器标识沿用模型注册表的 `MOCK_ADAPTER_ID`。
+- [CostBudget](../../src/kernel/adapters/model/costBudget.ts)同时维护三种可解释读数（EX-02）：`priceVersion`（价目表内容版本，待核对凭据与费用轨迹都携带它，对账时可发现价目漂移与计费单位冲突）、`usageByModel`（按模型汇总 token 与费用，`verifiedCostUsd` 只收端点回传用量且命中价目表或经账单核对的费用，估算与兜底单价记入 `estimatedCostUsd`，核对后估算就地转入已核）与 `attempts`（有界费用轨迹：`completed` 单次成功、`dispatched-incomplete` 已付费失败、`pending-reconcile` 响应已收齐但费用待核对、`not-dispatched` 校验未派发即拒绝，只保存脱敏标识）。`TaskResult` 在配置费用预算时把同一份读数投影进 `usage`。路由决策日志 `model.route.decision` 附带 `routeReason`。
 - `ModelRequestGuard`、`RequestStallGuard` 管请求与停滞。调用方取消与空闲超时以先发生者为准，取消后到达的计时回调不能触发重试。`ModelHttpErrors` 归类 HTTP 错误，`SseParser`、`SseFrames` 解析事件流。聊天补全、Responses、Anthropic、Gemini 和 llama.cpp 各自保留请求格式、工具增量、结束标识与用量解码。
 
 ## 能力矩阵

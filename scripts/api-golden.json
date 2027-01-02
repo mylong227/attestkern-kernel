@@ -1082,6 +1082,9 @@
         "    readonly persistence: 'committed' | 'failed' | 'unknown';",
         "    readonly usage: {",
         "        readonly tokens: number | null;",
+        "        readonly byModel?: readonly ModelUsageSummary[];",
+        "        readonly priceVersion?: string;",
+        "        readonly attempts?: readonly ModelAttemptRecord[];",
         "    };",
         "    readonly error?: {",
         "        readonly code: ErrorCodeValue;",
@@ -1498,7 +1501,11 @@
         "        readonly model: string;",
         "        readonly reservedUsd: number | null;",
         "        readonly priceSource: 'exact' | 'prefix' | 'fallback';",
+        "        readonly priceVersion: string;",
         "    }[];",
+        "    readonly priceVersion: string;",
+        "    readonly usageByModel: readonly ModelUsageSummary[];",
+        "    readonly attempts: readonly ModelAttemptRecord[];",
         "}"
       ],
       "BuildPolicySnapshotInput": [
@@ -3744,6 +3751,18 @@
       "ModelAdapterId": [
         "export type ModelAdapterId = (typeof MODEL_ADAPTER_IDS)[number];"
       ],
+      "ModelAttemptRecord": [
+        "export interface ModelAttemptRecord {",
+        "    readonly attemptId: string;",
+        "    readonly model: string;",
+        "    readonly priceVersion: string;",
+        "    readonly outcome: 'not-dispatched' | 'dispatched-incomplete' | 'completed' | 'pending-reconcile';",
+        "    readonly usageClass: 'reported' | 'estimated' | 'unknown';",
+        "    readonly promptTokens: number;",
+        "    readonly completionTokens: number;",
+        "    readonly costUsd: number;",
+        "}"
+      ],
       "ModelCallError": [
         "export declare class ModelCallError extends AttestError {",
         "    readonly usage?: ModelUsage | undefined;",
@@ -3908,6 +3927,17 @@
         "    readonly cacheWritePromptTokens?: number | undefined;",
         "    readonly cacheCreationPromptTokens?: number | undefined;",
         "    readonly estimated?: boolean | undefined;",
+        "}"
+      ],
+      "ModelUsageSummary": [
+        "export interface ModelUsageSummary {",
+        "    readonly model: string;",
+        "    readonly promptTokens: number;",
+        "    readonly completionTokens: number;",
+        "    readonly cachedPromptTokens: number;",
+        "    readonly cacheWritePromptTokens: number;",
+        "    readonly verifiedCostUsd: number;",
+        "    readonly estimatedCostUsd: number;",
         "}"
       ],
       "MoireMeta": [
@@ -7286,6 +7316,9 @@
         "    readonly persistence: 'committed' | 'failed' | 'unknown';",
         "    readonly usage: {",
         "        readonly tokens: number | null;",
+        "        readonly byModel?: readonly ModelUsageSummary[];",
+        "        readonly priceVersion?: string;",
+        "        readonly attempts?: readonly ModelAttemptRecord[];",
         "    };",
         "    readonly error?: {",
         "        readonly code: ErrorCodeValue;",
@@ -7643,7 +7676,11 @@
         "        readonly model: string;",
         "        readonly reservedUsd: number | null;",
         "        readonly priceSource: 'exact' | 'prefix' | 'fallback';",
+        "        readonly priceVersion: string;",
         "    }[];",
+        "    readonly priceVersion: string;",
+        "    readonly usageByModel: readonly ModelUsageSummary[];",
+        "    readonly attempts: readonly ModelAttemptRecord[];",
         "}"
       ],
       "BuildPolicySnapshotInput": [
@@ -9819,6 +9856,18 @@
       "ModelAdapterId": [
         "export type ModelAdapterId = (typeof MODEL_ADAPTER_IDS)[number];"
       ],
+      "ModelAttemptRecord": [
+        "export interface ModelAttemptRecord {",
+        "    readonly attemptId: string;",
+        "    readonly model: string;",
+        "    readonly priceVersion: string;",
+        "    readonly outcome: 'not-dispatched' | 'dispatched-incomplete' | 'completed' | 'pending-reconcile';",
+        "    readonly usageClass: 'reported' | 'estimated' | 'unknown';",
+        "    readonly promptTokens: number;",
+        "    readonly completionTokens: number;",
+        "    readonly costUsd: number;",
+        "}"
+      ],
       "ModelCapabilityAxis": [
         "export type ModelCapabilityAxis = (typeof MODEL_CAPABILITY_AXES)[number];"
       ],
@@ -9960,6 +10009,17 @@
         "    readonly cacheWritePromptTokens?: number | undefined;",
         "    readonly cacheCreationPromptTokens?: number | undefined;",
         "    readonly estimated?: boolean | undefined;",
+        "}"
+      ],
+      "ModelUsageSummary": [
+        "export interface ModelUsageSummary {",
+        "    readonly model: string;",
+        "    readonly promptTokens: number;",
+        "    readonly completionTokens: number;",
+        "    readonly cachedPromptTokens: number;",
+        "    readonly cacheWritePromptTokens: number;",
+        "    readonly verifiedCostUsd: number;",
+        "    readonly estimatedCostUsd: number;",
         "}"
       ],
       "MoireMeta": [
@@ -17383,7 +17443,11 @@
         "        readonly model: string;",
         "        readonly reservedUsd: number | null;",
         "        readonly priceSource: 'exact' | 'prefix' | 'fallback';",
+        "        readonly priceVersion: string;",
         "    }[];",
+        "    readonly priceVersion: string;",
+        "    readonly usageByModel: readonly ModelUsageSummary[];",
+        "    readonly attempts: readonly ModelAttemptRecord[];",
         "}"
       ],
       "BuildPolicySnapshotInput": [
@@ -19509,6 +19573,18 @@
       "ModelAdapterId": [
         "export type ModelAdapterId = (typeof MODEL_ADAPTER_IDS)[number];"
       ],
+      "ModelAttemptRecord": [
+        "export interface ModelAttemptRecord {",
+        "    readonly attemptId: string;",
+        "    readonly model: string;",
+        "    readonly priceVersion: string;",
+        "    readonly outcome: 'not-dispatched' | 'dispatched-incomplete' | 'completed' | 'pending-reconcile';",
+        "    readonly usageClass: 'reported' | 'estimated' | 'unknown';",
+        "    readonly promptTokens: number;",
+        "    readonly completionTokens: number;",
+        "    readonly costUsd: number;",
+        "}"
+      ],
       "ModelInvoker": [
         "export type ModelInvoker = (model: ModelPort, request: ModelRequest) => Promise<ModelOutput>;"
       ],
@@ -19616,6 +19692,17 @@
         "    readonly cacheWritePromptTokens?: number | undefined;",
         "    readonly cacheCreationPromptTokens?: number | undefined;",
         "    readonly estimated?: boolean | undefined;",
+        "}"
+      ],
+      "ModelUsageSummary": [
+        "export interface ModelUsageSummary {",
+        "    readonly model: string;",
+        "    readonly promptTokens: number;",
+        "    readonly completionTokens: number;",
+        "    readonly cachedPromptTokens: number;",
+        "    readonly cacheWritePromptTokens: number;",
+        "    readonly verifiedCostUsd: number;",
+        "    readonly estimatedCostUsd: number;",
         "}"
       ],
       "MoireMeta": [
